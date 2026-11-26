@@ -295,3 +295,16 @@ Feature: Shell words
 
   Scenario: a rule select's value becomes an action, or nothing for the wider rule
     Then the rule choices "allow,ask,deny,inherit,anything" become "allow,ask,deny,none,none"
+
+  Scenario Outline: a stack's button says how many applets it opens and how many it installs
+    Then a stack of <total> applets in "<title>" opening <opens> reads "<words>"
+    And its button is labelled "<label>"
+    And its install button reads "<install>" labelled "<installLabel>"
+
+    Examples:
+      | title        | total | opens | words                   | label                                                       | install      | installLabel                                             |
+      | Rocket Stack | 7     | 1     | Open 1 · install 6 more | Open 1 of the 7 in Rocket Stack, installing the other 6     | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
+      | Rocket Stack | 7     | 7     | Open all 7              | Open all 7 applets in Rocket Stack                          | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
+      | Rocket Stack | 7     | 0     | Install all 7           | Install all 7 applets in Rocket Stack without opening any   | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
+      | Solo         | 1     | 1     | Open it                 | Open the applet in Solo                                     | Install it    | Install the applet in Solo without opening it             |
+      | Solo         | 1     | 0     | Install it              | Install the applet in Solo without opening it               | Install it    | Install the applet in Solo without opening it             |

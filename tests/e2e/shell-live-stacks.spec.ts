@@ -42,7 +42,7 @@ test('a live stack larger than the admission queue opens every selected applet',
   await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
-  await page.getByRole('button', { name: 'Open 17 of the 17 in Large stack, installing the rest' }).click();
+  await page.getByRole('button', { name: 'Open all 17 applets in Large stack' }).click();
   await page.getByRole('button', { name: 'Open all 17' }).click();
   await expect(page.locator('section.window[data-status="running"]')).toHaveCount(17);
   await expect(page.locator('iframe[data-window-id]')).toHaveCount(17);
@@ -83,14 +83,14 @@ test('only the live stack being opened says it is opening, and the others keep t
   await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
-  const alpha = page.getByRole('button', { name: 'Open 1 of the 1 in Alpha, installing the rest' });
-  const beta = page.getByRole('button', { name: 'Open 2 of the 2 in Beta, installing the rest' });
-  await expect(alpha).toHaveText('Open all');
-  await expect(beta).toHaveText('Open all');
+  const alpha = page.getByRole('button', { name: 'Open the applet in Alpha' });
+  const beta = page.getByRole('button', { name: 'Open all 2 applets in Beta' });
+  await expect(alpha).toHaveText('Open it');
+  await expect(beta).toHaveText('Open all 2');
 
   await beta.click();
   await expect(beta).toHaveText('Opening…');
-  await expect(alpha).toHaveText('Open all');
+  await expect(alpha).toHaveText('Open it');
   await expect(alpha).toBeDisabled();
   await proof(page, '01-one-stack-opening');
 
@@ -98,7 +98,7 @@ test('only the live stack being opened says it is opening, and the others keep t
   const review = page.getByRole('article');
   await expect(review).toContainText('Beta');
   await review.getByRole('button', { name: 'Back' }).click();
-  await expect(alpha).toHaveText('Open all');
-  await expect(beta).toHaveText('Open all');
+  await expect(alpha).toHaveText('Open it');
+  await expect(beta).toHaveText('Open all 2');
   await expect(beta).toBeEnabled();
 });

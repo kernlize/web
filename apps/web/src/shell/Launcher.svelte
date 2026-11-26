@@ -121,6 +121,27 @@
     await look({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays }, member.ref);
   }
 
+  /** Install every applet of a stack, opening none of them: the whole stack waits in Yours. */
+  async function installAll(stack: AppletStack): Promise<void> {
+    await pickStack(stack, []);
+  }
+
+  /** Install one applet of a stack on its own, opening nothing. */
+  async function installMember(_stack: AppletStack, member: StackMember): Promise<void> {
+    info = null;
+    error = null;
+    busy = true;
+    try {
+      const summary = await kernl.resolve({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays });
+      kernl.install(summary);
+      info = `${summary.title} is installed. Open it from Yours, or let another applet ask for it.`;
+    } catch (reason) {
+      error = explainOpenFailure(reason);
+    } finally {
+      busy = false;
+    }
+  }
+
   /** The person answered for the stack: write its grants and open the ticked applets in turn. */
   async function openPending(choices: StackChoices, remember: boolean): Promise<void> {
     const stack = pending;
@@ -179,7 +200,7 @@
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so Scrolls shows the built-in and two samples.</p>{/if}
       <ScrollBrowser {kernl} {onrelays} onused={() => (tab = 'store')} />
     {:else if tab === 'stacks'}
-      <StackBrowser {kernl} {busy} opening={openingStack} onopenstack={pickStack} onopenmember={openMember} />
+      <StackBrowser {kernl} {busy} opening={openingStack} onopenstack={pickStack} oninstallstack={installAll} onopenmember={openMember} oninstallmember={installMember} />
     {:else if tab === 'installed'}
       <InstalledApplets {kernl} {mode} {busy} onopen={resolve} />
     {:else}
