@@ -127,12 +127,12 @@ export class WindowStore {
   }
 
   /** Open a window (or replace one) and wait for its frame to consume the plan. */
-  async openAndMount(plan: MountPlan, replace?: string): Promise<void> {
+  async openAndMount(plan: MountPlan, replace?: string, options?: { readonly focus?: boolean }): Promise<void> {
     const { windowId } = plan;
     let failure: { reason: unknown } | undefined;
     this.#mountFailures.set(windowId, (reason) => (failure = { reason }));
     try {
-      if (replace === undefined) this.open(plan);
+      if (replace === undefined) this.open(plan, options);
       else await this.reload(replace, plan);
       // The iframe layer attaches the new frame in this update, not in open().
       await tick();

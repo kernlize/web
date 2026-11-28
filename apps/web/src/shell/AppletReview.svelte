@@ -20,11 +20,11 @@
     onperson?: (pubkey: string) => void;
     /** Called after the user's grant choices were written. Throw to show an error. */
     onconfirm?: (summary: AppletSummary) => Promise<void>;
-    /** An applet link keeps this review in scope until the new window mounts. */
-    linked?: { readonly source: string; readonly start: (apply: () => void) => Promise<void> };
+    /** A request from another applet keeps this review in scope until the new window mounts. */
+    requested?: { readonly heading: string; readonly start: (apply: () => void) => Promise<void> };
   }
 
-  const { kernl, summary, action, storage, onback, onperson, onconfirm, linked }: Props = $props();
+  const { kernl, summary, action, storage, onback, onperson, onconfirm, requested }: Props = $props();
 
   const input: GrantInput = {
     requires: summary.requires,
@@ -64,7 +64,7 @@
     busy = true;
     error = null;
     try {
-      if (linked) await linked.start(apply);
+      if (requested) await requested.start(apply);
       else {
         apply();
         await onconfirm?.(summary);
@@ -79,21 +79,21 @@
 
 <article class="summary" aria-live="polite">
   <header>
-    <h3>{#if linked}{linked.source} wants to {action === 'Open' ? 'open' : 'install and open'}{' '}{/if}{summary.title}</h3>
-    <p class="shell-muted">{#if linked}<span title={summary.publisher}>Publisher: {abbreviate(summary.publisher)}</span>{:else}<Publisher {kernl} applet={summary} {onperson} avatar />{/if}</p>
+    <h3>{requested?.heading ?? summary.title}</h3>
+    <p class="shell-muted">{#if requested}<span title={summary.publisher}>Publisher: {abbreviate(summary.publisher)}</span>{:else}<Publisher {kernl} applet={summary} {onperson} avatar />{/if}</p>
   </header>
   {#if summary.description}<p>{summary.description}</p>{/if}
   {#if accepts}<p class="shell-muted">Other applets can ask it to {accepts}.</p>{/if}
   {#if groups.length}
-    <GrantList {groups} frozen={linked !== undefined && (busy || record?.blocked === true)} onchange={(row, group, on) => change(row.domain, group, on)} />
+    <GrantList {groups} frozen={requested !== undefined && (busy || record?.blocked === true)} onchange={(row, group, on) => change(row.domain, group, on)} />
   {:else}
-    <p class="shell-muted">{linked ? 'No permissions requested.' : 'This applet asks for nothing beyond the baseline.'}</p>
+    <p class="shell-muted">{requested ? 'No permissions requested.' : 'This applet asks for nothing beyond the baseline.'}</p>
   {/if}
-  {#if error || (linked && record?.blocked)}<p class="shell-error" role="alert">{error ?? 'You blocked this applet. Unblock it from its grants first.'}</p>{/if}
+  {#if error || (requested && record?.blocked)}<p class="shell-error" role="alert">{error ?? 'You blocked this applet. Unblock it from its grants first.'}</p>{/if}
   <div class="shell-actions">
-    <button type="button" class="shell-button primary" onclick={confirm} disabled={busy || (linked !== undefined && (missingRequired || record?.blocked))}>{action}</button>
-    <button type="button" class="shell-button quiet" onclick={onback} disabled={busy}>{linked ? 'Cancel' : 'Back'}</button>
-    {#if storage && (!linked || groups.length)}
+    <button type="button" class="shell-button primary" onclick={confirm} disabled={busy || (requested !== undefined && (missingRequired || record?.blocked))}>{action}</button>
+    <button type="button" class="shell-button quiet" onclick={onback} disabled={busy}>{requested ? 'Cancel' : 'Back'}</button>
+    {#if storage && (!requested || groups.length)}
       <label class="remember">
         <input type="checkbox" bind:checked={remember} onchange={() => storage && writeRemember(storage, remember)} />
         <span>Remember grants</span>

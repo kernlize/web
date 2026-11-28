@@ -1,0 +1,16 @@
+Feature: Grant review for installed intent handlers
+
+  Scenario: the entry point asks a never-opened stack member to take a request
+    Given the person opened only Notes from the Basics stack
+    When Notes asks Profiles to open a profile
+    Then Profiles stays closed until the person approves its grants
+    When the person approves the grants
+    Then Profiles opens and receives that same request
+    And a later intent to the granted handler does not ask again
+
+  Scenario: the person cancels the grants review for a stack handler
+    Given the person opened only Notes from the Basics stack
+    When Notes asks Profiles to open a profile
+    And the person cancels the grants review
+    Then Profiles stays closed and receives no grants or request
+

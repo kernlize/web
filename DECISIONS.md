@@ -1233,15 +1233,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** Low. Ignoring `start` tags puts the launcher back to ticking everything; the install/open split is two calls in one place.
 
-## D-074 · An applet woken by a request opens visibly, with its existing grants
+## D-074 · A handler missing its receiving grant is reviewed before it opens
 
-**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened.
+**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened. An earlier port opened it with only existing grants, which meant the request could not reach it.
 
-**Decision.** Resolve and verify the handler, plan it with its existing grants and open a normal window. Neither installation nor another applet's request authorizes new grants. An updated artifact has its own identity and does not inherit the old artifact's grants.
+**Decision.** When an accepted intent needs a new window, resolve and verify the handler and check that it still takes the requested convention. If it lacks the receiving grant, pause delivery and ask the person to review grants for that exact release. Only approval can write grants. On approval, mount under those grants and deliver the original request; on cancellation or source closure, drop the pending review. A handler that already has the receiving grant opens without this review. An updated artifact has its own identity and does not inherit the old artifact's grants.
 
-**Consequences.** A handler without the receiving grant cannot take a request. The shell reports that failure; the person can open the handler through the review to grant what it needs, then retry.
-
-**Reversal cost.** A different policy must still ask the person before writing grants for the verified handler.
+**Consequences.** A remembered handler choice does not grant permissions. The person can open a stack's entry point and use a support applet on demand without opening it separately and retrying the request.
 
 ## D-075 · Controllers reach an applet through the shell, live only in the window being used
 

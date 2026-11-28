@@ -5,7 +5,7 @@ import type { AccountManager, IAccount } from 'applesauce-accounts';
 import type { ShellBridge, ShellEnvironment } from '@kehto/shell';
 import type { Capability } from '@kehto/runtime';
 import type { PermissionRuleAction, PermissionRules } from '@kehto/firewall';
-import type { CvmRegistryFamily } from '@kehto/services';
+import type { CvmRegistryFamily, IntentDispatchParams } from '@kehto/services';
 import type { AppletMessage } from './applets/traffic.js';
 import type { NappletArtifactCache, NappletManifest } from '@kehto/nip/5d';
 import type { IntentBehavior, IntentResult, NostrEvent } from '@napplet/core';
@@ -425,8 +425,12 @@ export interface KernlHost {
    * `blocked`, `firewall`). `details` carries what else is known about the stop.
    */
   onRevoked(windowId: string, reason: string, details?: AppletStopDetails): void;
-  /** Open the applet under its existing grants, preserving the foreground when focus is false; resolve its window id, or undefined when it did not open. */
-  openApplet?(address: string, options?: { readonly focus?: boolean }): Promise<string | undefined>;
+  /** Open a verified handler under its existing or explicitly reviewed grants. Preserve the foreground when focus is false, and return undefined if it did not open. */
+  openApplet?(address: string, options?: {
+    readonly focus?: boolean;
+    /** The exact contract and originating window, so a review applies only to this request. */
+    readonly intent?: Pick<IntentDispatchParams, 'handler' | 'convention' | 'sourceWindowId'>;
+  }): Promise<string | undefined>;
   /** Bring a running applet's window to the front. */
   focusApplet?(windowId: string): void;
   /** Verify an artifact blob. Defaults to `fetch` over the manifest's servers. */
