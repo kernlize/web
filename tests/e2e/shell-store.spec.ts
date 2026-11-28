@@ -163,7 +163,7 @@ test('the stacks tab lists the stacks people published and opens only the applet
   await expect(listed).toHaveCount(2);
   await expect(listed.first().getByRole('checkbox')).toBeChecked();
   await expect(listed.last().getByRole('checkbox')).not.toBeChecked();
-  await expect(stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' })).toHaveText('Open 1 · install 1 more');
+  await expect(stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' })).toHaveText('Open 1 · install 1');
   await expect(stacks.first().getByRole('button', { name: 'Install all 2 applets in Basics without opening any' })).toHaveText('Install all 2');
 
   await stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' }).click();
@@ -187,7 +187,7 @@ test('only the stack being opened says it is opening', async ({ page }) => {
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
   const buttons = page.getByRole('list', { name: 'Stacks' }).locator('button.primary');
-  await expect(buttons).toHaveText(['Open 1 · install 1 more', 'Open it']);
+  await expect(buttons).toHaveText(['Open 1 · install 1', 'Open it']);
 
   // A stack is looked up applet by applet, so its button says it is opening for a moment. Read the
   // words one frame after the click, inside the page, while that look-up is still running: they
@@ -199,13 +199,13 @@ test('only the stack being opened says it is opening', async ({ page }) => {
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
     return opened.map((button) => button.textContent?.trim());
   });
-  expect(words).toEqual(['Open 1 · install 1 more', 'Opening…']);
+  expect(words).toEqual(['Open 1 · install 1', 'Opening…']);
 
   // The stack the person picked is the one the review names, and going back leaves no button saying it is opening.
   const review = page.getByRole('article');
   await expect(review).toContainText('1 applet in Live');
   await review.getByRole('button', { name: 'Back' }).click();
-  await expect(buttons).toHaveText(['Open 1 · install 1 more', 'Open it']);
+  await expect(buttons).toHaveText(['Open 1 · install 1', 'Open it']);
 });
 
 test('a stack can be installed without opening a window', async ({ page }) => {

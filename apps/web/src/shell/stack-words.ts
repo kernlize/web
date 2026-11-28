@@ -10,10 +10,10 @@
  *
  * @param opens - Applets the person ticked, which open a window.
  * @param total - Applets in the stack; every one of them is installed.
- * @returns The button's words, such as `Open 1 · install 6 more`.
+ * @returns The button's words, such as `Open 1 · install 6`.
  * @example
  * ```ts
- * stackOpenWords(1, 7); // 'Open 1 · install 6 more'
+ * stackOpenWords(1, 7); // 'Open 1 · install 6'
  * stackOpenWords(7, 7); // 'Open all 7'
  * stackOpenWords(0, 7); // 'Install all 7'
  * ```
@@ -22,7 +22,7 @@ export function stackOpenWords(opens: number, total: number): string {
   if (total <= 1) return opens === 0 ? 'Install it' : 'Open it';
   if (opens === 0) return `Install all ${total}`;
   const installs = total - opens;
-  return installs === 0 ? `Open all ${total}` : `Open ${opens} · install ${installs} more`;
+  return installs === 0 ? `Open all ${total}` : `Open ${opens} · install ${installs}`;
 }
 
 /**

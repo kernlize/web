@@ -303,7 +303,7 @@ Feature: Shell words
 
     Examples:
       | title        | total | opens | words                   | label                                                       | install      | installLabel                                             |
-      | Rocket Stack | 7     | 1     | Open 1 · install 6 more | Open 1 of the 7 in Rocket Stack, installing the other 6     | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
+      | Rocket Stack | 7     | 1     | Open 1 · install 6      | Open 1 of the 7 in Rocket Stack, installing the other 6     | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
       | Rocket Stack | 7     | 7     | Open all 7              | Open all 7 applets in Rocket Stack                          | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
       | Rocket Stack | 7     | 0     | Install all 7           | Install all 7 applets in Rocket Stack without opening any   | Install all 7 | Install all 7 applets in Rocket Stack without opening any |
       | Solo         | 1     | 1     | Open it                 | Open the applet in Solo                                     | Install it    | Install the applet in Solo without opening it             |
