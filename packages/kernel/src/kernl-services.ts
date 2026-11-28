@@ -122,6 +122,48 @@ function withShellWrites(entry: RelayListEntry, tiers: KernlServiceDeps['tiers']
 }
 
 /**
+ * How long an Outbox read waits for an author's NIP-65 relay list.
+ *
+ * kehto plans a subscription completely before it opens any relay, so the
+ * answer to this lookup stands in front of every author-routed read (D-087).
+ * On a cold store the lookup runs applesauce's address loader, which gives
+ * each stage ten seconds: a relay that is down, or that does not index the
+ * list, spends all of it, and the read then opens after the applet asking for
+ * it has given up on its own deadline. This bounds when the shell stops
+ * waiting; it never narrows where the shell is willing to read.
+ *
+ * @example
+ * ```ts
+ * OUTBOX_RELAY_LOOKUP_MS; // 1500
+ * ```
+ */
+export const OUTBOX_RELAY_LOOKUP_MS = 1_500;
+
+/**
+ * Settle with `undefined` when `work` has not answered within `ms`.
+ *
+ * The timer is cleared either way, so a lookup that answered does not leave a
+ * shell timer holding the page open.
+ *
+ * @param work - The lookup to bound.
+ * @param ms - How long to wait for it.
+ * @returns The lookup's value, or `undefined` when the budget ran out.
+ * @example
+ * ```ts
+ * await withinBudget(identity.getRelays(pubkey), OUTBOX_RELAY_LOOKUP_MS);
+ * ```
+ */
+async function withinBudget<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
+  let timer!: ReturnType<typeof setTimeout>;
+  const budget = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ms); });
+  try {
+    return await Promise.race([work, budget]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * kehto's outbox router fails a publish unless every one of the author's
  * write relays accepted it. On an open network one server refusing or being
  * down is ordinary, so kernl reports success when any relay accepted, and
@@ -289,13 +331,16 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
     relayPool: createOutboxRelayPool(deps.pool),
     fallbackRelays: [...deps.tiers.get().super],
     async loadRelayLists(pubkeys) {
-      const lists = new Map<string, RelayListEntry>();
-      for (const pubkey of pubkeys) {
-        const entry = toRelayListEntry(await identity.getRelays(pubkey));
+      // Every author is asked at once: one slow list must not add its budget to the next.
+      const resolved = await Promise.all(pubkeys.map(async (pubkey) => {
+        const relays = await withinBudget(Promise.resolve().then(() => identity.getRelays(pubkey)), OUTBOX_RELAY_LOOKUP_MS);
+        return [pubkey, toRelayListEntry(relays ?? {})] as const;
+      }));
+      return new Map(resolved.map(([pubkey, entry]) => [
+        pubkey,
         // Someone who has not said where they write is read from, and publishes to, the servers this shell writes to.
-        lists.set(pubkey, entry.write.length === 0 ? withShellWrites(entry, deps.tiers) : entry);
-      }
-      return lists;
+        entry.write.length === 0 ? withShellWrites(entry, deps.tiers) : entry,
+      ]));
     },
     // Under the firewall kehto plans a publish before signing, and plans it for the author this returns; left out, the plan has no relays and every publish is refused as `publish denied`.
     getSignerPubkey: () => publishingPubkey(deps.auth),

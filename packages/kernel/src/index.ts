@@ -137,7 +137,7 @@ export { KEY_REPEAT_WINDOW_MS, createForwardedKeys, type ForwardedKeys } from '.
 export { createKeymapHold, type KeymapHold, type KeymapHoldOptions } from './guard/keymap-hold.js';
 export { createKernlMedia, type KernlMedia, type KernlMediaOptions, type MediaSessionView, type MediaUserCommand } from './media/kernl-media.js';
 export { DEFAULT_MEDIA_SETTINGS, MEDIA_SETTING_CHOICES, MEDIA_SETTINGS_KEY, mediaSettingsFrom, readMediaSettings, writeMediaSettings, type MediaAppletClosed, type MediaAutoplay, type MediaConcurrency, type MediaHiddenWindows, type MediaSettings, type MediaTakeover, type MediaVideoPlacement } from './media/settings.js';
-export { LINK_PROTOCOLS, acceptAnyRelay, createKernlServices, fetchThroughFirewall, isTheme, resourceErrorFor, resourceInitFor, shellRelayOrigins, type KernlServiceDeps, type KernlServices } from './kernl-services.js';
+export { LINK_PROTOCOLS, OUTBOX_RELAY_LOOKUP_MS, acceptAnyRelay, createKernlServices, fetchThroughFirewall, isTheme, resourceErrorFor, resourceInitFor, shellRelayOrigins, type KernlServiceDeps, type KernlServices } from './kernl-services.js';
 export { createShellAdapter, type ShellAdapterDeps } from './kernl-adapter.js';
 export { createAppletLifecycle, grantNarrowingReason, resolveWindow, type AppletLifecycle, type LifecycleContext } from './kernl-lifecycle.js';
 export { createKernel, toSession, type SessionCard } from './kernl.js';

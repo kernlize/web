@@ -74,6 +74,8 @@ export interface FakePool extends ApplesaucePool {
   readonly silent: Set<string>;
   /** When true, `request` errors instead of completing. */
   failRequests: boolean;
+  /** When set, `request` answers this many milliseconds late, as a relay-list lookup over a cold store does. */
+  requestDelayMs: number;
 }
 
 export function createFakePool(): FakePool {
@@ -85,6 +87,7 @@ export function createFakePool(): FakePool {
     refusing: new Set<string>(),
     silent: new Set<string>(),
     failRequests: false,
+    requestDelayMs: 0,
     req(relays, filters) {
       const urls = relays as string[];
       pool.calls.push({ method: 'req', relays: urls, filters: filters as NostrFilter[] });
@@ -100,7 +103,16 @@ export function createFakePool(): FakePool {
       if (pool.failRequests) {
         return new Observable<NostrEvent>((observer) => observer.error(new Error('relay down'))) as ReturnType<ApplesaucePool['request']>;
       }
-      return of(...pool.events) as ReturnType<ApplesaucePool['request']>;
+      const events = of(...pool.events) as ReturnType<ApplesaucePool['request']>;
+      if (pool.requestDelayMs <= 0) return events;
+      const late = new Observable<NostrEvent>((observer) => {
+        const timer = setTimeout(() => {
+          const subscription = events.subscribe(observer);
+          observer.add(() => subscription.unsubscribe());
+        }, pool.requestDelayMs);
+        observer.add(() => clearTimeout(timer));
+      });
+      return late as ReturnType<ApplesaucePool['request']>;
     },
     async publish(relays, event) {
       const urls = relays as string[];
