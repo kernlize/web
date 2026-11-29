@@ -70,6 +70,14 @@ describe('boot', () => {
     expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: expect.anything() });
   });
 
+  it('runs scrolls on the shell’s engine, on this thread where the page has no Worker', async () => {
+    const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
+    await boot(host, new URLSearchParams());
+    const options = modules.mock.calls.at(-1)?.[0] as { scrolls: { engine: () => { canInterrupt: boolean } } };
+    vi.stubGlobal('Worker', undefined);
+    expect(options.scrolls.engine().canInterrupt).toBe(false);
+  });
+
   it('leaves the settings form to the host\'s settings renderer, which the settings module draws through', async () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
     await boot(host, new URLSearchParams());
