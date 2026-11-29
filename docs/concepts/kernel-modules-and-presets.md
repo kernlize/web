@@ -88,7 +88,7 @@ Where a module has parts with heavy libraries, each part is its own import. The 
 
 ## Presets
 
-A preset is a module list with its options. `kernlPreset(options)` from `@kernlize/preset` is kernl.run's: theme, profiles, people, social, messaging, directory, mailboxes, files, settings, catalog, stacks, keys, gamepad, intents, bridges, downloads, multiplayer and cache, in that order, typed so the shell gets each module's api. `createKernl({ host })` with no module list loads it, so a host that names none gets kernl.run's shell.
+A preset is a module list with its options. `kernlPreset(options)` from `@kernlize/preset` is kernl.run's: theme, profiles, people, social, messaging, directory, mailboxes, files, settings, scrolls, catalog, stacks, keys, gamepad, intents, bridges, downloads, multiplayer and cache, in that order, typed so the shell gets each module's api. `createKernl({ host })` with no module list loads it, so a host that names none gets kernl.run's shell.
 
 `previewPreset` is the same kernel and modules over parts that live in the page: relays in memory, sample applets signed at build time, scripted correspondents. kernl.run's preview runs it, so the preview and the live shell are one implementation.
 
