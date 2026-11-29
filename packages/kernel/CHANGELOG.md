@@ -1,5 +1,11 @@
 # @kernlize/kernel
 
+## 0.4.0
+
+### Minor Changes
+
+- 8519df0: Allow hosts to back public Outbox observations with asynchronous storage. The web shell uses IndexedDB and keeps observations without a time limit, evicting the least recently observed events when the shared 100 MiB budget would be exceeded.
+
 ## 0.3.0
 
 ### Minor Changes
