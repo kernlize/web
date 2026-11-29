@@ -1,5 +1,18 @@
 # @kernlize/modules
 
+## 0.5.0
+
+### Minor Changes
+
+- 2ced0dd: `kernl.catalog.versions(coordinate)` and `streamVersions` list every version of one applet its publisher published: its own manifest and each pinned version that names it. `versionCoordinate` gives the coordinate from a manifest.
+- 5d29815: `kernl.intents.open(convention, { payload, behavior })` hands work to an applet on the shell's own behalf, routed like an applet's request; the handler hears `SHELL_SENDER` as the sender. `HandlerPrompt.source` is absent when the shell asked. `kernl.profiles.verifyNip05(address, pubkey)` and `createNip05Verifier` check a NIP-05 address against its domain.
+
+### Patch Changes
+
+- Updated dependencies [5d29815]
+- Updated dependencies [7b6e772]
+  - @kernlize/kernel@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes

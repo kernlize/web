@@ -1,5 +1,13 @@
 # @kernlize/ui-model
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [5d29815]
+- Updated dependencies [7b6e772]
+  - @kernlize/kernel@0.5.0
+
 ## 0.3.2
 
 ### Patch Changes
