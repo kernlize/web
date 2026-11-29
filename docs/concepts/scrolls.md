@@ -27,7 +27,7 @@ slot('store') → the built-in, or one event id
 ```
 
 - **The built-in reproduces the old query.** `scrolls/store` asks the apps and super tiers for `{kinds:[35129,15129],limit:500}` and for the withdrawals (`{kinds:[5],"#k":["35129","15129"]}`), as the store did before. A test checks the bytes the shell ships against that.
-- **Relays.** A request that names its own relays goes there, at most eight. Otherwise it goes to the relays kernl would use for it anyway. Its `authors` add their write relays, and its `#p` keys add their read relays (NIP-65), for at most 20 keys. They add to kernl's relays and never replace them.
+- **Relays.** A request that names its own relays goes there, at most eight; a name that is not a `ws(s)://` address is dropped. Otherwise it goes to the relays kernl would use for it anyway. Its `authors` add their write relays, and its `#p` keys add their read relays (NIP-65), for at most 20 keys. They add to kernl's relays and never replace them.
 - **Fit.** A scroll fits the store when every parameter it requires is one the store fills by name: `me` (you), `limit`, and `publishers` (comma-separated hex keys, since NIP-5C has no list type). The Scrolls tab lists scrolls that fit; "Show all" lists the rest and says what each one needs.
 - **Swap.** Choosing a scroll runs it once without the network: every request is answered at once and empty. The confirm shows the first requests it makes. Using it saves a pointer to its event id. Kind 1227 is a regular event, so those bytes never change; a publisher's new version is a new choice.
 - **Failure.** A scroll that cannot be found, is not a scroll, or stops leaves the store empty with one line saying why, and offers the built-in. kernl does not quietly fall back.
@@ -37,7 +37,8 @@ slot('store') → the built-in, or one event id
 | Limit | Default | When it trips |
 | --- | --- | --- |
 | Work per call | 5 s | the worker is terminated (`unavailable:scroll-timeout`) |
-| Whole run | 30 s | the run stops (`unavailable:scroll-deadline`); what it displayed stays in the run |
+| One request | 15 s | the request ends as if at EOSE (`SCROLL_REQUEST_TIMEOUT_MS`) |
+| Whole run | 30 s | the run stops (`unavailable:scroll-deadline`); what it displayed stays listed |
 | Memory | 16 MB | checked after each call (`unavailable:scroll-memory`) |
 | Open requests | 64 | `subscribe` traps (`unavailable:scroll-subscriptions`) |
 | Live handles | 100 000 | traps (`unavailable:scroll-handles`) |

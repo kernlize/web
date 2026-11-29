@@ -35,6 +35,7 @@ interface Exports {
 
 const HEX = /^[0-9a-f]{64}$/;
 const TAG_LETTER = /^[a-zA-Z]$/;
+const RELAY_URL = /^wss?:\/\/[^\s/]+(\/\S*)?$/;
 const decoder = new TextDecoder();
 const encoder = new TextEncoder();
 
@@ -251,7 +252,9 @@ class ScrollHost {
       req_set_search: (req, ptr, len) => void (this.draft(req).search = this.text(ptr, len)),
       req_add_relay: (req, ptr, len) => {
         const draft = this.draft(req);
-        if (draft.relays.size < this.limits.relaysPerRequest) draft.relays.add(this.text(ptr, len));
+        const url = this.text(ptr, len);
+        // Only relay addresses; anything else a scroll names is dropped, not dialled.
+        if (RELAY_URL.test(url) && draft.relays.size < this.limits.relaysPerRequest) draft.relays.add(url);
       },
       // kernl ends every request at EOSE, so the mark changes nothing; it is accepted as the spec defines it.
       req_close_on_eose: (req) => void this.draft(req),

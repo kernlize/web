@@ -57,7 +57,7 @@
     <p class="shell-muted">It runs here, sealed off. It can only ask relays and pick events.</p>
     <p class="shell-muted small">First requests</p>
     {#if preview}
-      {#each preview as step (step.step)}<pre class="req">{step.filters.join('\n')}</pre>{:else}<p class="shell-muted small">None.</p>{/each}
+      {#each preview as step (step.step)}<pre class="req">{step.filters.join('\n')}{step.relays.length ? `\n→ ${step.relays.map((relay) => relay.replace(/^wss?:\/\//, '')).join(', ')}` : ''}</pre>{:else}<p class="shell-muted small">None.</p>{/each}
       <p class="shell-muted small">Later requests depend on what comes back.</p>
     {:else if previewError}
       <p class="shell-error" role="alert">{previewError}</p>

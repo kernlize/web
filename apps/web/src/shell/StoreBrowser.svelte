@@ -140,7 +140,7 @@
 
   {#if entries === null || search === null}
     <p class="shell-muted" role="status">Looking for applets…</p>
-  {:else if current?.state === 'failed'}
+  {:else if current?.state === 'failed' && results.length === 0}
     <p class="shell-muted" role="status">You can still paste an applet address above.</p>
   {:else if failed}
     <p class="shell-error" role="alert">The store could not be reached. You can still paste an applet address above.</p>

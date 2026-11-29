@@ -8,13 +8,14 @@ import type { ScrollDescriptor, ScrollRequest, ScrollRequester } from './types.j
 
 /**
  * How long a scroll's request, a browse or a lookup keeps asking relays that have not finished.
+ * Half the run limit, so one slow relay ends its request well before the run itself is stopped.
  *
  * @example
  * ```ts
  * createScrollRequester({ ...network, timeoutMs: SCROLL_REQUEST_TIMEOUT_MS });
  * ```
  */
-export const SCROLL_REQUEST_TIMEOUT_MS = 30_000;
+export const SCROLL_REQUEST_TIMEOUT_MS = 15_000;
 
 /** At most this many authors have their relay lists looked up for one request. */
 const OUTBOX_AUTHORS = 20;

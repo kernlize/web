@@ -66,7 +66,10 @@ function main() {
       // Written only when the bytes changed, so a build leaves the modules package untouched otherwise.
       const target = join(root, '..', 'packages', 'modules', 'src', 'scrolls', 'built-in.ts');
       const source = builtInSource(bytes, sha256);
-      if (!existsSync(target) || readFileSync(target, 'utf8') !== source) writeFileSync(target, source);
+      const stale = !existsSync(target) || readFileSync(target, 'utf8') !== source;
+      // In CI a stale built-in fails the build: the shell ships the committed bytes, so they must be the built ones.
+      if (stale && process.env.CI) throw new Error('packages/modules/src/scrolls/built-in.ts is stale; run pnpm scrolls:build and commit it');
+      if (stale) writeFileSync(target, source);
     }
   }
   writeFileSync(join(root, 'dist', 'index.json'), `${JSON.stringify(index, null, 2)}\n`);

@@ -186,6 +186,12 @@ describe('the scroll host', () => {
     expect(result.requests[0]?.filter).toEqual({});
   });
 
+  test('drops anything a scroll names that is not a relay address', async () => {
+    const bytes = scrollWat({ onEvent: DISPLAY, run: '(local.set $r (call $req_new)) (call $req_add_relay (local.get $r) (i32.const 180) (i32.const 7)) (call $req_add_relay (local.get $r) (i32.const 128) (i32.const 8)) (drop (call $subscribe (local.get $r)))' });
+    const result = await run(bytes);
+    expect(result.requests[0]?.relays).toEqual(['wss://r1']);
+  });
+
   test('calls _initialize before run', async () => {
     const bytes = scrollWat({ run: '(call $log (i32.const 176) (i32.const 1))', extra: '(func (export "_initialize") (call $log (i32.const 160) (i32.const 5)))' });
     const result = await run(bytes);
