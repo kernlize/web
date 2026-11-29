@@ -1,6 +1,6 @@
 import { lastValueFrom, type Observable, of, throwError, toArray } from 'rxjs';
 import { describe, expect, test } from 'vitest';
-import { finalizeEvent, generateSecretKey } from 'nostr-tools';
+import { finalizeEvent, generateSecretKey } from 'applesauce-core/helpers';
 import type { NostrEvent } from '@napplet/core';
 import { builtInStoreScroll } from '../scrolls/lookup.js';
 import type { ScrollRun, ScrollsApi } from '../scrolls/types.js';
@@ -30,7 +30,8 @@ describe('streamScrollListing', () => {
   test('lists the applets displayed, minus those withdrawn and those that do not verify', async () => {
     const kept = manifest('kept');
     const gone = manifest('gone');
-    const forged = { ...manifest('forged'), sig: '0'.repeat(128) };
+    // A plain copy: the signer marks events it signed as verified, and a forgery must not carry that mark.
+    const forged = { ...(JSON.parse(JSON.stringify(manifest('forged'))) as NostrEvent), sig: '0'.repeat(128) };
     const withdrawal = sign(5, [['e', gone.id]]);
     const note = sign(1, []);
     const lists = await listing(scrollsRunning(of(run([kept, gone, forged]), run([kept, gone, forged, withdrawal, note]))));

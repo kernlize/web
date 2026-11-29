@@ -1,7 +1,7 @@
 import { lastValueFrom, NEVER, Observable, of, throwError, toArray } from 'rxjs';
 import { describe, expect, test, vi } from 'vitest';
 import { addSeenRelay } from 'applesauce-core/helpers';
-import { nip19 } from 'nostr-tools';
+import { neventEncode, noteEncode, npubEncode } from 'applesauce-core/helpers';
 import type { NostrEvent, NostrFilter } from '@napplet/core';
 import { BUILT_IN_STORE_SHA256 } from './built-in.js';
 import { SCROLL_KIND } from './event.js';
@@ -149,19 +149,19 @@ describe('scrollPointer', () => {
   });
 
   test('reads a nevent with relays and author, with or without nostr:', () => {
-    const nevent = nip19.neventEncode({ id: key('1'), relays: ['wss://hint.com'], author: key('c') });
+    const nevent = neventEncode({ id: key('1'), relays: ['wss://hint.com'], author: key('c') });
     expect(scrollPointer(nevent)).toEqual({ id: key('1'), relays: ['wss://hint.com'], author: key('c') });
     expect(scrollPointer(`nostr:${nevent}`)).toEqual({ id: key('1'), relays: ['wss://hint.com'], author: key('c') });
   });
 
   test('reads a note and a nevent without hints', () => {
-    expect(scrollPointer(nip19.noteEncode(key('1')))).toEqual({ id: key('1'), relays: [] });
-    expect(scrollPointer(nip19.neventEncode({ id: key('2') }))).toEqual({ id: key('2'), relays: [] });
+    expect(scrollPointer(noteEncode(key('1')))).toEqual({ id: key('1'), relays: [] });
+    expect(scrollPointer(neventEncode({ id: key('2') }))).toEqual({ id: key('2'), relays: [] });
   });
 
   test('is undefined for anything else', () => {
     expect(scrollPointer('garbage')).toBeUndefined();
-    expect(scrollPointer(nip19.npubEncode(key('c')))).toBeUndefined();
+    expect(scrollPointer(npubEncode(key('c')))).toBeUndefined();
   });
 });
 

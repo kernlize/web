@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { firstValueFrom, NEVER, type Observable, of } from 'rxjs';
 import { describe, expect, test, vi } from 'vitest';
-import { finalizeEvent, generateSecretKey } from 'nostr-tools';
+import { finalizeEvent, generateSecretKey } from 'applesauce-core/helpers';
 import type { NostrEvent, NostrFilter } from '@napplet/core';
 import type { KernelContext, RelayTier } from '@kernlize/kernel';
 import type { CatalogListing } from '../catalog/scroll-listing.js';
