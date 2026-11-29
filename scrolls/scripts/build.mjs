@@ -62,7 +62,12 @@ function main() {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     index.push({ name, file: `${name}.wasm`, size: bytes.length, sha256, template: { kind: SCROLL_KIND, content: bytes.toString('base64'), tags: scrollTags(meta) } });
     process.stdout.write(`✓ ${name.padEnd(10)} ${(bytes.length / 1000).toFixed(1)} kB  sha256 ${sha256.slice(0, 4)}…${sha256.slice(-4)}  → scrolls/dist/${name}.wasm\n`);
-    if (name === BUILT_IN) writeFileSync(join(root, '..', 'packages', 'modules', 'src', 'scrolls', 'built-in.ts'), builtInSource(bytes, sha256));
+    if (name === BUILT_IN) {
+      // Written only when the bytes changed, so a build leaves the modules package untouched otherwise.
+      const target = join(root, '..', 'packages', 'modules', 'src', 'scrolls', 'built-in.ts');
+      const source = builtInSource(bytes, sha256);
+      if (!existsSync(target) || readFileSync(target, 'utf8') !== source) writeFileSync(target, source);
+    }
   }
   writeFileSync(join(root, 'dist', 'index.json'), `${JSON.stringify(index, null, 2)}\n`);
   process.stdout.write(`wrote scrolls/dist/index.json (${index.length} unsigned kind ${SCROLL_KIND} templates)\n`);

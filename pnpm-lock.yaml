@@ -603,6 +603,9 @@ importers:
       assemblyscript:
         specifier: 0.28.21
         version: 0.28.21
+      nostr-tools:
+        specifier: ^2.26.1
+        version: 2.26.1(typescript@6.0.3)
 
 packages:
 
@@ -9849,6 +9852,17 @@ snapshots:
       '@scure/bip39': 2.0.1
     optionalDependencies:
       typescript: 5.9.3
+
+  nostr-tools@2.26.1(typescript@6.0.3):
+    dependencies:
+      '@noble/ciphers': 2.1.1
+      '@noble/curves': 2.0.1
+      '@noble/hashes': 2.0.1
+      '@scure/base': 2.0.0
+      '@scure/bip32': 2.0.1
+      '@scure/bip39': 2.0.1
+    optionalDependencies:
+      typescript: 6.0.3
 
   npm-run-path@5.3.0:
     dependencies:

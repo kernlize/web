@@ -7,11 +7,13 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "turbo run build --filter=\"./packages/*\" --filter=\"./applets/*\"",
+    "build": "turbo run build --filter=\"./packages/*\" --filter=\"./applets/*\" --filter=\"./scrolls\"",
+    "scrolls:build": "pnpm --filter @kernlize/scrolls build",
+    "scrolls:publish": "node scrolls/scripts/publish.mjs",
     "type-check": "turbo run type-check --filter=\"./packages/*\"",
     "test": "vitest run --coverage",
     "test:watch": "vitest",
-    "test:applets": "pnpm --filter \"./applets/*\" verify",
+    "test:applets": "pnpm --filter \"./applets/*\" --filter ./scrolls verify",
     "test:e2e": "pnpm site:build && pnpm example:build && playwright test",
     "example:build": "npm ci --prefix examples/minimal-host --no-audit --no-fund && npm run --prefix examples/minimal-host build",
     "docs:dev": "pnpm --filter @kernlize/docs dev",

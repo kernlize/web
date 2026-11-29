@@ -13,6 +13,7 @@
     "verify": "node --test tests/"
   },
   "devDependencies": {
-    "assemblyscript": "0.28.21"
+    "assemblyscript": "0.28.21",
+    "nostr-tools": "^2.26.1"
   }
 }
