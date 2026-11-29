@@ -32,6 +32,7 @@ import './stacks.js';
 import './intents.js';
 import './intent-routing.js';
 import './kernl-intents.js';
+import './nip05.js';
 import './crypto-fallback.js';
 import './live-lookup.js';
 import './builtin.js';

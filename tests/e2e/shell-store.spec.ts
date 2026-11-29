@@ -40,7 +40,7 @@ test('the store searches loosely, filters by topic and still opens a pasted addr
   await expect(page.getByRole('region', { name: 'Applets window' }).getByRole('heading', { name: 'Pulse' })).toBeVisible();
 });
 
-test('in the preview, the store names the samples publisher, whose name opens a profile applet, and Info lists the one version it has without reaching the network', async ({ page }) => {
+test('in the preview, the store names the samples publisher, whose name shows their applets and a way to their profile, and Info lists the one version it has without reaching the network', async ({ page }) => {
   const outside: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -51,8 +51,13 @@ test('in the preview, the store names the samples publisher, whose name opens a 
   await openStore(page);
   const notes = page.getByRole('list', { name: 'Applets' }).getByRole('listitem').filter({ hasText: 'Notes' });
   await expect(notes).toContainText('by kernl samples');
-  // The publisher's name asks for their profile, and the preview's Profiles sample, picked from the store, takes it.
+  // The publisher's name shows their page: a short profile and their applets. View profile asks for it, and
+  // the preview's Profiles sample, picked from the store, takes it.
   await notes.getByRole('button', { name: 'kernl samples' }).click();
+  const author = page.getByRole('region', { name: 'Author' });
+  await expect(author.getByRole('heading', { name: 'kernl samples' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Applets window' }).getByRole('list', { name: 'Applets' }).getByRole('listitem')).toHaveCount(3);
+  await author.getByRole('button', { name: 'View profile' }).click();
   const chooser = page.getByRole('dialog', { name: 'Choose an applet' });
   await expect(chooser).toContainText('Open a profile with which applet?');
   await chooser.getByRole('listitem').filter({ hasText: 'Profiles' }).getByRole('button', { name: 'Open' }).click();
@@ -61,7 +66,7 @@ test('in the preview, the store names the samples publisher, whose name opens a 
   await expect(page.frameLocator('iframe[data-window-id]').first().getByText(/^Another applet asked this applet to open a profile for [0-9a-f]{8}….$/)).toBeVisible();
 
   // Profiles now sits over the store, so the click is dispatched to the button rather than at its position.
-  await notes.getByRole('button', { name: 'Open' }).dispatchEvent('click');
+  await page.getByRole('region', { name: 'Applets window' }).getByRole('button', { name: 'Open Notes' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Run' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Info for Notes' }).click();
   const info = page.getByRole('dialog', { name: 'About Notes' });
@@ -206,4 +211,18 @@ test('a stack reuses an equivalent window and replaces it for widened or tempora
   await page.getByRole('tab', { name: 'Stacks' }).click();
   await page.getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the rest' }).click();
   await expect(page.getByRole('checkbox', { name: /notifications NOTIFY/i })).toBeChecked();
+});
+
+test('at phone width the store tabs scroll within the window, and Authors lists the preview publisher', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 760 });
+  await openStore(page);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  const authors = page.getByRole('tab', { name: 'Authors' });
+  await authors.click();
+  await expect(authors).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('list', { name: 'Authors' }).getByRole('listitem')).toHaveText([/kernl samples\s*3 applets/]);
+  const yours = page.getByRole('tab', { name: 'Yours' });
+  await yours.scrollIntoViewIfNeeded();
+  await expect(yours).toBeInViewport();
+  if (process.env.KERNL_PROOFS_DIR) await page.screenshot({ path: `${process.env.KERNL_PROOFS_DIR}/authors-phone-light.png` });
 });

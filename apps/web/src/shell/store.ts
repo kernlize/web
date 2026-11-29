@@ -1,4 +1,4 @@
-import type { CatalogEntry, HandlerPrompt } from './contract';
+import { isBuiltInApplet, type CatalogEntry, type HandlerPrompt } from './contract';
 import { domainLabel } from '@kernlize/ui-model';
 
 /** An encoded address anywhere in the text, as the core's `decodePointer` finds it: pasted bare, behind `nostr:`, in a link or in a sentence. */
@@ -79,4 +79,39 @@ export function acceptsWords(conventions: readonly string[]): string {
 export function versionWords(version: { readonly latest: boolean; readonly sourceCommit?: string }): string {
   const what = version.latest ? 'Latest' : 'Pinned';
   return version.sourceCommit ? `${what} · ${version.sourceCommit.slice(0, 7)}` : what;
+}
+
+/** Someone who publishes applets, as the Authors tab lists them. */
+export interface StoreAuthor {
+  readonly pubkey: string;
+  /** How many of the listed applets are theirs. */
+  readonly applets: number;
+  /** When they last published one of them, in seconds. */
+  readonly latest: number;
+}
+
+/**
+ * The people behind the listed applets, most applets first, then most recently
+ * published. Applets that come with the shell have no author to list.
+ *
+ * @param entries - The store's listing.
+ * @returns One row per publisher.
+ * @example
+ * ```ts
+ * authorsOf(entries)[0]; // { pubkey: '3bf0…', applets: 4, latest: 1790000000 }
+ * ```
+ */
+export function authorsOf(entries: readonly Pick<CatalogEntry, 'publisher' | 'address' | 'publishedAt'>[]): readonly StoreAuthor[] {
+  const found = new Map<string, StoreAuthor>();
+  for (const entry of entries) {
+    if (isBuiltInApplet(entry.address)) continue;
+    const known = found.get(entry.publisher);
+    found.set(entry.publisher, { pubkey: entry.publisher, applets: (known?.applets ?? 0) + 1, latest: Math.max(known?.latest ?? 0, entry.publishedAt) });
+  }
+  return [...found.values()].sort((a, b) => b.applets - a.applets || b.latest - a.latest);
+}
+
+/** What a NIP-05 check says beside the address: "valid" once its domain names the person's key. */
+export function nip05Words(status: 'valid' | 'invalid' | 'unreachable' | 'checking'): string {
+  return { valid: 'valid', invalid: 'not valid', unreachable: 'could not be checked', checking: 'checking…' }[status];
 }

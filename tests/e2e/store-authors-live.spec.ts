@@ -14,6 +14,8 @@ const RELAYS = { 'relay.napplet.soy': 'holds', 'purplepag.es': 'holds', 'relay.n
 const PICTURE = 'https://pics.example/ada.png';
 const BLOBS = 'blobs.example';
 const COMMIT = '0123456789abcdef0123456789abcdef01234567';
+/** Long enough that the store's short profile cuts it off. */
+const ABOUT = 'Writes small applets for reading. '.repeat(3) + 'Mostly feeds and readers, all free.\nLives near the sea, reads on the train, and answers mail on Sundays. '.repeat(3);
 
 /** A small two-tone PNG, so the avatar has something to show. */
 function picture(): Buffer {
@@ -89,7 +91,7 @@ function publish(): Published {
   const pinned = manifest(5129, 1_789_000_000, [['a', coordinate], ['source', 'https://git.example/feed'], ['source-commit', COMMIT]], secret, second);
   const older = manifest(5129, 1_788_000_000, [['a', coordinate]], secret, first);
   const stranger = manifest(5129, 1_789_500_000, [['a', coordinate]], generateSecretKey());
-  const profile = finalizeEvent({ kind: 0, created_at: 1_790_000_000, tags: [], content: JSON.stringify({ name: 'Ada Lovelace', picture: PICTURE, nip05: 'ada@example.com', about: 'Writes small applets for reading.' }) }, secret);
+  const profile = finalizeEvent({ kind: 0, created_at: 1_790_000_000, tags: [], content: JSON.stringify({ name: 'Ada Lovelace', picture: PICTURE, nip05: 'ada@example.com', about: ABOUT }) }, secret);
   const applet: SignedApplet = { event, html: APPLET_HTML, hash, pubkey, address: (relays) => nip19.naddrEncode({ kind: 35129, pubkey, identifier: 'feed', relays: [...relays] }) };
   return { applet, extra: [pinned, older, stranger, profile, profileApplet()], blobs };
 }
@@ -114,6 +116,10 @@ async function start(page: Page): Promise<Published> {
     const html = published.blobs.get(route.request().url().split('/').pop() ?? '');
     return html ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: html }) : route.fallback();
   });
+  // Ada's NIP-05 address: her domain names her key.
+  await page.route('https://example.com/.well-known/nostr.json?name=ada', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify({ names: { ada: published.applet.pubkey } }) }),
+  );
   await page.route(PICTURE, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: picture() }));
   await page.goto(`${base}/app/`);
   await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
@@ -126,7 +132,7 @@ async function start(page: Page): Promise<Published> {
 
 const avatarLoaded = (locator: ReturnType<Page['locator']>) => expect.poll(() => locator.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
-test('the store names who published each applet, with their picture, and their name opens a profile applet', async ({ page }) => {
+test("an author's name in the store shows their profile and applets, and Authors lists everyone who publishes", async ({ page }) => {
   const { applet } = await start(page);
   const row = page.getByRole('list', { name: 'Applets' }).getByRole('listitem').filter({ hasText: 'Feed applet' });
   const author = row.getByRole('button', { name: 'Ada Lovelace' });
@@ -135,8 +141,38 @@ test('the store names who published each applet, with their picture, and their n
   await avatarLoaded(author.locator('img'));
   await proof(page, 'store-list-author');
 
-  // Nothing installed opens profiles yet: the shell asks which applet should, from the store.
+  // Their name opens their page in the store: a short profile, then the applets they published.
   await author.click();
+  const store = page.getByRole('region', { name: 'Applets window' });
+  const profile = store.getByRole('region', { name: 'Author' });
+  await expect(profile.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible();
+  await expect(profile).toContainText('ada@example.com');
+  await expect(profile.getByRole('status')).toHaveText('valid');
+  const about = profile.locator('.description');
+  await expect(about).toContainText('Writes small applets for reading.');
+  // The description is cut off after a few lines.
+  expect(await about.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
+  await avatarLoaded(profile.locator('.avatar img'));
+  const theirs = store.getByRole('list', { name: 'Applets' }).getByRole('listitem');
+  await expect(theirs).toHaveCount(1);
+  await expect(theirs).toContainText('Feed applet');
+  await expectClean(page, 'author');
+  await proof(page, 'author');
+
+  // Authors lists everyone behind the listed applets; each opens the same page.
+  await store.getByRole('button', { name: '← Back' }).click();
+  await store.getByRole('tab', { name: 'Authors' }).click();
+  const authors = store.getByRole('list', { name: 'Authors' }).getByRole('listitem');
+  await expect(authors).toHaveCount(2);
+  await expect(authors.filter({ hasText: 'Ada Lovelace' })).toContainText('1 applet');
+  await avatarLoaded(authors.filter({ hasText: 'Ada Lovelace' }).locator('img'));
+  await expectClean(page, 'authors');
+  await proof(page, 'authors');
+  await authors.filter({ hasText: 'Ada Lovelace' }).getByRole('button').click();
+  await expect(profile.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible();
+
+  // View profile asks for their profile: with no profile applet yet, the shell asks which one, from the store.
+  await profile.getByRole('button', { name: 'View profile' }).click();
   const chooser = page.getByRole('dialog', { name: 'Choose an applet' });
   await expect(chooser).toContainText('Open a profile with which applet?');
   const people = chooser.getByRole('listitem').filter({ hasText: 'People' });
@@ -155,15 +191,14 @@ test('the store names who published each applet, with their picture, and their n
   await expect(asked).toHaveText([`Asked to open the profile of ${applet.pubkey}`]);
   await proof(page, 'profile');
 
-  // The review's byline asks the same applet, now the person's choice, with no question.
-  await row.getByRole('button', { name: 'Open' }).dispatchEvent('click');
-  const review = page.getByRole('region', { name: 'Applets window' });
-  await expect(review.getByRole('button', { name: 'Run' })).toBeVisible();
-  await expect(review.getByRole('heading', { name: 'Feed applet', level: 3 })).toBeVisible();
-  const byline = review.getByRole('button', { name: 'Ada Lovelace' });
+  // In the review, where grants are chosen, the byline asks for the profile directly, now with no question.
+  // People sits over the store, so clicks are dispatched to the buttons rather than at their position.
+  await theirs.getByRole('button', { name: 'Open Feed applet' }).dispatchEvent('click');
+  await expect(store.getByRole('button', { name: 'Run' })).toBeVisible();
+  await expect(store.getByRole('heading', { name: 'Feed applet', level: 3 })).toBeVisible();
+  const byline = store.getByRole('button', { name: 'Ada Lovelace' });
   await avatarLoaded(byline.locator('img'));
   await proof(page, 'review-author');
-  // People sits over the store, so the click is dispatched to the name rather than at its position.
   await byline.dispatchEvent('click');
   await expect(asked).toHaveCount(2);
   await expect(page.getByRole('dialog', { name: 'Choose an applet' })).toHaveCount(0);

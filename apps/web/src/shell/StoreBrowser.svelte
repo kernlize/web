@@ -20,9 +20,11 @@
     onchangescroll?: () => void;
     /** Show who published an applet; without it their name is plain text. */
     onperson?: (pubkey: string) => void;
+    /** Only this person's applets, asked of the catalogue relays for them rather than read from the store's scroll. */
+    publisher?: string;
   }
 
-  const { kernl, convention, busy = false, initialText = '', onpick, onaddress, onchangescroll, onperson }: Props = $props();
+  const { kernl, convention, busy = false, initialText = '', onpick, onaddress, onchangescroll, onperson, publisher }: Props = $props();
 
   type CoreSearch = Pick<typeof import('@kernlize/core'), 'searchCatalog' | 'popularTopics'>;
 
@@ -52,11 +54,32 @@
   // An empty list says "nothing yet" only after a moment, or once the scroll has finished.
   const SETTLE_MS = 3000;
 
+  /** A listing that failed says so only when it found nothing first. */
+  function fail(): void {
+    failed = entries === null || entries.length === 0;
+    finished = true;
+    entries ??= [];
+  }
+
   function follow(): () => void {
     entries = null;
     finished = false;
     failed = false;
     const settle = setTimeout(() => (entries ??= []), SETTLE_MS);
+    if (publisher !== undefined) {
+      const theirs = kernl.catalog.stream({ publishers: [publisher] }).subscribe({
+        next: (found) => (entries = found.filter((entry) => entry.publisher === publisher)),
+        error: fail,
+        complete: () => {
+          finished = true;
+          entries ??= [];
+        },
+      });
+      return () => {
+        clearTimeout(settle);
+        theirs.unsubscribe();
+      };
+    }
     // Applets are listed as the store's scroll displays them; the list never waits for the slowest relay (D-077).
     const listing = kernl.catalog.listing().subscribe({
       next: (found) => {
@@ -64,11 +87,7 @@
         if (found.entries.length > 0 || found.state !== 'running') entries = found.entries;
         finished = found.state !== 'running';
       },
-      error: () => {
-        failed = entries === null || entries.length === 0;
-        finished = true;
-        entries ??= [];
-      },
+      error: fail,
     });
     return () => {
       clearTimeout(settle);
@@ -100,7 +119,7 @@
 <div class="store">
   <form class="search" onsubmit={submit} role="search">
     <label class="shell-field">
-      <span>Find an applet</span>
+      <span>{publisher === undefined ? 'Find an applet' : 'Find one of their applets'}</span>
       <input class="shell-input" type="search" bind:value={text} oninput={() => (shown = PAGE)} placeholder="Search, or paste an applet address" autocomplete="off" spellcheck="false" />
     </label>
   </form>

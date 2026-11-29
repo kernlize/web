@@ -412,7 +412,7 @@ When('the person opens the profiles of {string} from the shell at once', (world:
 });
 
 When('the shell asks for {string} itself', (world: CoreWorld, convention: string) => {
-  scratch(world).shellResults = Promise.all([k(world).kernl.intents.open(convention)]);
+  scratch(world).shellResults = k(world).kernl.intents.open(convention).then((result) => [result]);
 });
 
 Then('the shell was told both requests were accepted by {string}', async (world: CoreWorld, handler: string) => {
