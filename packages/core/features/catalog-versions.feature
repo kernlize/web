@@ -14,6 +14,7 @@ Feature: An applet's versions
 
   Scenario: what is not a version of the applet
     Given the fake pool serves applet "chat" at 5 and pinned versions of it signed by someone else, forged, of "notes", rooted at "chat" at 6 and the same one twice at 4
+    And the pool also serves a pinned version at 7 derived from "notes" in the line rooted at "chat"
     When the versions of applet "chat" are listed
     Then the versions are "latest@5,pinned@6,pinned@4"
 

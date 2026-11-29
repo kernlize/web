@@ -74,9 +74,11 @@ function readManifest(event: NostrEvent): NappletManifest | undefined {
   }
 }
 
+// NIP-5D: a snapshot's `a` is the immediate antecedent and `A` the root its line began at. One whose
+// antecedent is another applet is that applet's version, so the root counts only when no antecedent is named.
 function belongs(manifest: NappletManifest, target: Coordinate, coordinate: string): boolean {
   if (manifest.pubkey !== target.pubkey) return false;
-  if (manifest.kind === NAPPLET_KIND_SNAPSHOT) return manifest.parent === coordinate || manifest.root === coordinate;
+  if (manifest.kind === NAPPLET_KIND_SNAPSHOT) return (manifest.parent ?? manifest.root) === coordinate;
   return manifest.kind === target.kind && manifest.dTag === target.identifier;
 }
 
@@ -104,8 +106,9 @@ function listVersions(found: Found, relays: readonly string[]): readonly AppletV
  * Stream every version of one applet its publisher put on the store's relays:
  * the applet's own manifest and each pinned version that names it.
  *
- * Only manifests whose signature verifies and that the applet's publisher
- * signed are listed, so nobody else can add a version to someone's applet.
+ * A pinned version counts when its antecedent (`a`) is the applet, or, when
+ * it names none, its root (`A`). Only manifests whose signature verifies and
+ * that the applet's publisher signed are listed, so nobody else can add a version to someone's applet.
  * The list grows as relays answer and completes when every relay has
  * finished, or at the outer bound; a relay that fails contributes nothing.
  *

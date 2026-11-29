@@ -52,6 +52,10 @@ Given('the fake pool serves applet {string} at {int} and pinned versions of it s
   serve(world, [await applet(dTag, at), await applet(other, 8), await pinned(9, [['a', coordinate]], stranger), forged, await pinned(3, [['a', await named(other)]]), await pinned(rootAt, [['A', await named(rooted)]]), twice, twice]);
 });
 
+Given('the pool also serves a pinned version at {int} derived from {string} in the line rooted at {string}', async (world: CoreWorld, at: number, parent: string, root: string) => {
+  scratch(world).pool.events = [...scratch(world).pool.events, await pinned(at, [['a', await named(parent)], ['A', await named(root)]])];
+});
+
 Given('the fake pool serves applet {string} at {int} with a pinned version at {int} from commit {string}', async (world: CoreWorld, dTag: string, at: number, pin: number, commit: string) => {
   serve(world, [await applet(dTag, at), await pinned(pin, [['a', await named(dTag)], ['source', 'https://git.example/chat'], ['source-commit', commit]])]);
 });
