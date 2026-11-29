@@ -5,6 +5,7 @@
   import { acceptsWords, looksLikeAddress, missingDomains, toggleTopic, topicBubbles } from './store';
   import type { CatalogListing } from '@kernlize/modules/catalog';
   import ScrollChip from './ScrollChip.svelte';
+  import Publisher from './Publisher.svelte';
 
   interface Props {
     kernl: ShellKernl;
@@ -17,9 +18,11 @@
     onaddress: (address: string) => void;
     /** Open the Scrolls tab; given only where the store shows which scroll lists it. */
     onchangescroll?: () => void;
+    /** Show who published an applet; without it their name is plain text. */
+    onperson?: (pubkey: string) => void;
   }
 
-  const { kernl, convention, busy = false, initialText = '', onpick, onaddress, onchangescroll }: Props = $props();
+  const { kernl, convention, busy = false, initialText = '', onpick, onaddress, onchangescroll, onperson }: Props = $props();
 
   type CoreSearch = Pick<typeof import('@kernlize/core'), 'searchCatalog' | 'popularTopics'>;
 
@@ -156,6 +159,7 @@
           </div>
           <div class="text">
             <h4>{entry.title}</h4>
+            <p class="shell-muted small by"><Publisher {kernl} applet={entry} {onperson} avatar /></p>
             {#if entry.description}<p class="description">{entry.description}</p>{/if}
             {#if entry.conventions.length}<p class="shell-muted small">Takes requests to {acceptsWords(entry.conventions)}.</p>{/if}
             {#if missing.length}<p class="small needs">Needs {missing.join(', ')}, which this shell does not offer.</p>{/if}
@@ -309,6 +313,11 @@
 
   .small {
     font-size: 0.82rem;
+  }
+
+  .text h4,
+  .by {
+    margin: 0;
   }
 
   .needs {

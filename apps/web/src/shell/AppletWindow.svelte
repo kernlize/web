@@ -11,11 +11,12 @@
     ongrants: (windowId: string) => void;
     onreload: (windowId: string) => void;
     oninspect: (windowId: string) => void;
+    oninfo: (windowId: string) => void;
     /** Errors and warnings in this applet's messages, for the chrome's Inspect button. */
     marks: TrafficMarks;
   }
 
-  const { win, windows, ongrants, onreload, oninspect, marks }: Props = $props();
+  const { win, windows, ongrants, onreload, oninspect, oninfo, marks }: Props = $props();
   const title = $derived(win.plan.summary.title);
   const problems = $derived(marks.errors + marks.warnings);
   const problemWords = $derived(describeMarks(marks));
@@ -27,6 +28,7 @@
     <span class="shell-badge" title="Applet identity">{shortId(win.plan.summary.identity.hash)}</span>
   {/snippet}
   {#snippet actions()}
+    <button type="button" class="shell-button quiet" onclick={() => oninfo(win.id)} aria-label="About {title}">Info</button>
     <button type="button" class="shell-button quiet inspect" class:errors={marks.errors > 0} onclick={() => oninspect(win.id)} aria-label="Inspect {title}{problemWords ? `, ${problemWords}` : ''}" title={problemWords || undefined}>Inspect{#if problems > 0}<span class="count" data-testid="inspect-count">{problems}</span>{/if}</button>
     {#if !win.revoked}<button type="button" class="shell-button quiet" onclick={() => onreload(win.id)} aria-label="Reload {title}">Reload</button>{/if}
     <button type="button" class="shell-button quiet" onclick={() => ongrants(win.id)} aria-label="Grants for {title}">Grants</button>

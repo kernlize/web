@@ -23,9 +23,11 @@
     onopenall: (problem: string | null) => void;
     /** Open Settings at the servers, where the scroll relays are. */
     onrelays?: () => void;
+    /** Show who published an applet. */
+    onperson?: (pubkey: string) => void;
   }
 
-  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall, onrelays }: Props = $props();
+  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall, onrelays, onperson }: Props = $props();
 
   type Tab = 'store' | 'stacks' | 'scrolls' | 'installed' | 'recent';
 
@@ -134,7 +136,7 @@
   {:else if review}
     {@const { summary, address } = review}
     {#key review}
-      <AppletReview {kernl} {summary} {storage} action="Run" onback={() => (review = null)} onconfirm={(found) => run(found, address)} />
+      <AppletReview {kernl} {summary} {storage} {onperson} action="Run" onback={() => (review = null)} onconfirm={(found) => run(found, address)} />
     {/key}
   {:else}
     <div class="tabs" role="tablist" aria-label="Applets">
@@ -151,7 +153,7 @@
 
     {#if tab === 'store'}
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so the store shows its three sample applets. Sign in to the live shell to browse every published applet.</p>{/if}
-      <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} onchangescroll={() => (tab = 'scrolls')} />
+      <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} onchangescroll={() => (tab = 'scrolls')} {onperson} />
     {:else if tab === 'scrolls'}
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so Scrolls shows the built-in and two samples.</p>{/if}
       <ScrollBrowser {kernl} {onrelays} onused={() => (tab = 'store')} />
@@ -165,7 +167,7 @@
           <li class="shell-card row">
             <div>
               <h4>{entry.title}</h4>
-              <p class="shell-muted"><Publisher {kernl} applet={entry} /></p>
+              <p class="shell-muted"><Publisher {kernl} applet={entry} {onperson} avatar /></p>
             </div>
             <div class="shell-actions">
               <button type="button" class="shell-button" onclick={() => resolve(entry.address)} disabled={busy}>Open</button>

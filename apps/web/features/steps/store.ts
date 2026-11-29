@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { Then } from 'quickpickle';
 import { explainOpenFailure } from '../../src/shell/launcher-reasons.ts';
-import { acceptsWords, looksLikeAddress, missingDomains, rememberWords, requestWords, roleWords, toggleTopic, topicBubbles } from '../../src/shell/store.ts';
+import { acceptsWords, looksLikeAddress, missingDomains, rememberWords, requestWords, roleWords, toggleTopic, topicBubbles, versionWords } from '../../src/shell/store.ts';
 
 const list = (text: string): string[] => (text === '' ? [] : text.split(',').map((part) => part.trim()));
 
@@ -57,6 +57,10 @@ Then('the role {string} reads {string}', (_world: unknown, archetype: string, wo
 
 Then('accepting {string} reads {string}', (_world: unknown, conventions: string, words: string) => {
   expect(acceptsWords(list(conventions))).toBe(words);
+});
+
+Then(/^a (latest|pinned) version from commit "(.*)" reads "(.*)"$/, (_world: unknown, which: string, commit: string, words: string) => {
+  expect(versionWords({ latest: which === 'latest', ...(commit ? { sourceCommit: commit } : {}) })).toBe(words);
 });
 
 function explainWithWarnings(reason: string): { words: string; warnings: unknown[] } {

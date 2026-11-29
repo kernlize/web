@@ -73,3 +73,9 @@ export function acceptsWords(conventions: readonly string[]): string {
     })
     .join(', ');
 }
+
+/** What a version is, in a word or two: "Latest", or "Pinned · 0123abc" when it names its commit. */
+export function versionWords(version: { readonly latest: boolean; readonly sourceCommit?: string }): string {
+  const what = version.latest ? 'Latest' : 'Pinned';
+  return version.sourceCommit ? `${what} · ${version.sourceCommit.slice(0, 7)}` : what;
+}

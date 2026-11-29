@@ -45,6 +45,15 @@ Feature: The applet store's words and filters
     Then accepting "napplet:profile/open,napplet:text-editor/edit,bogus" reads "open a profile, edit a text editor"
     And accepting "" reads ""
 
+  Scenario Outline: a version reads as what it is
+    Then a <which> version from commit "<commit>" reads "<words>"
+
+    Examples:
+      | which  | commit                                   | words            |
+      | latest |                                          | Latest           |
+      | pinned |                                          | Pinned           |
+      | pinned | 0123456789abcdef0123456789abcdef01234567 | Pinned · 0123456 |
+
   Scenario: a failure the store knows is shown in its words, and nothing is logged
     Then opening fails with "unavailable:manifest" and the store says "No applet was found at that address. Check it and try again." without a warning
 
