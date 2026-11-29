@@ -88,7 +88,7 @@ async function listsOf(network: ScrollNetwork, pubkeys: readonly string[], pick:
 /**
  * Answer a scroll's requests over the shell's pool, cache first. A request that names relays goes
  * there. Otherwise it goes to `baseRelays` for its filter, plus the write relays of its `authors`
- * and the read relays of its `#p` keys (NIP-5C relay heuristics, NIP-65), which add to the base
+ * and the read relays of its `#p` and `#P` keys (NIP-5C relay heuristics, NIP-65), which add to the base
  * and never replace it.
  *
  * @param network - The pool, store, relay-list loader and cache.
@@ -103,7 +103,8 @@ export function createScrollRequester(network: ScrollNetwork, baseRelays: (filte
   return (request: ScrollRequest) => {
     if (request.relays.length > 0) return ask(network, request.relays, request.filter);
     const authors = (request.filter.authors ?? []) as string[];
-    const tagged = ((request.filter as Record<string, unknown>)['#p'] ?? []) as string[];
+    const tags = request.filter as Record<string, unknown>;
+    const tagged = [...((tags['#p'] ?? []) as string[]), ...((tags['#P'] ?? []) as string[])];
     const extra = Promise.all([listsOf(network, authors, getOutboxes), listsOf(network, tagged, getInboxes)]);
     return from(extra).pipe(switchMap(([outboxes, inboxes]) => ask(network, [...new Set([...baseRelays(request.filter), ...outboxes, ...inboxes])], request.filter)));
   };

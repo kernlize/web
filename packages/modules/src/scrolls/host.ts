@@ -257,9 +257,10 @@ class ScrollHost {
       req_close_on_eose: (req) => void this.draft(req),
       subscribe: (req) => this.subscribe(req),
       event_get_id: (event) => this.writeBin32(this.event(event).id),
-      event_get_id_hex: (event) => this.writeText(this.event(event).id),
+      // Hex ids and pubkeys are 64 bare characters, the String Convention's stated exception: no length prefix.
+      event_get_id_hex: (event) => this.write(encoder.encode(this.event(event).id), false),
       event_get_pubkey: (event) => this.writeBin32(this.event(event).pubkey),
-      event_get_pubkey_hex: (event) => this.writeText(this.event(event).pubkey),
+      event_get_pubkey_hex: (event) => this.write(encoder.encode(this.event(event).pubkey), false),
       event_get_kind: (event) => this.event(event).kind,
       event_get_created_at: (event) => this.event(event).created_at,
       event_get_content: (event) => this.writeText(this.event(event).content),
