@@ -59,14 +59,15 @@ interface Filter {
   kinds?: number[];
   authors?: string[];
   '#d'?: string[];
+  [tag: `#${string}`]: string[] | undefined;
 }
 
+// Every `#x` filter is a tag match, as a relay applies it (NIP-01); a scroll's `#t` and `#k` requests rely on it.
 function matches(filter: Filter, event: VerifiedEvent): boolean {
   if (filter.ids && !filter.ids.includes(event.id)) return false;
   if (filter.kinds && !filter.kinds.includes(event.kind)) return false;
   if (filter.authors && !filter.authors.includes(event.pubkey)) return false;
-  const identifiers = filter['#d'];
-  return !identifiers || event.tags.some((tag) => tag[0] === 'd' && identifiers.includes(tag[1] ?? ''));
+  return Object.entries(filter).every(([key, values]) => !key.startsWith('#') || !Array.isArray(values) || event.tags.some((tag) => tag[0] === key.slice(1) && values.includes(tag[1] ?? '')));
 }
 
 function answer(socket: WebSocketRoute, behaviour: RelayBehaviour, applet: SignedApplet, onLookup: () => void): void {
