@@ -118,6 +118,7 @@
     "@kernlize/guard": "workspace:^",
     "@kernlize/kernel": "workspace:^",
     "@kernlize/messaging": "workspace:^",
+    "@noble/hashes": "^2.4.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "applesauce-accounts": "^7.1.0",
     "applesauce-common": "^7.1.1",

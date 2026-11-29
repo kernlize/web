@@ -474,6 +474,9 @@ importers:
       '@napplet/shim':
         specifier: '>=0.30.0'
         version: 0.38.1(typescript@5.9.3)
+      '@noble/hashes':
+        specifier: ^2.4.0
+        version: 2.4.0
       '@sqlite.org/sqlite-wasm':
         specifier: 3.54.1-build1
         version: 3.54.1-build1
