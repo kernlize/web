@@ -59,7 +59,7 @@ describe('boot', () => {
     const createKernl = vi.fn(() => ({ pool: {} }));
     const { boot } = await bootWith({ createKernl });
     const live = await boot(host, new URLSearchParams(), theme);
-    expect(modules).toHaveBeenCalledWith({ theme, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: live.downloads.torrent });
+    expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, theme, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: live.downloads.torrent });
     expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, modules: modules.mock.results[0]?.value });
   });
 
@@ -67,7 +67,7 @@ describe('boot', () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
     await boot(host, new URLSearchParams());
     // Named modules are the only readers of the opener: left on `createKernl` it is ignored and the cache is memory only.
-    expect(modules).toHaveBeenCalledWith({ eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: expect.anything() });
+    expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: expect.anything() });
   });
 
   it('leaves the settings form to the host\'s settings renderer, which the settings module draws through', async () => {
