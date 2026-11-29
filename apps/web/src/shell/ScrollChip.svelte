@@ -48,7 +48,7 @@
           </div>
           <span class="state" data-state={listing.state}>{listing.state === 'running' ? 'running' : listing.state === 'done' ? 'done' : 'stopped'}</span>
         </div>
-        {#if scroll}<p class="mono shell-muted">{scrollSize(scroll.size)} · sha256 {shortHash(scroll.sha256)}</p>{/if}
+        {#if scroll?.sha256}<p class="mono shell-muted">{scrollSize(scroll.size)} · sha256 {shortHash(scroll.sha256)}</p>{/if}
         <div class="shell-actions">
           <button type="button" class="shell-button" onclick={() => ((open = false), onchange())}>Change scroll</button>
           {#if scroll && !scroll.builtIn}<button type="button" class="shell-button quiet" onclick={() => ((open = false), onreset())}>Use built-in</button>{/if}

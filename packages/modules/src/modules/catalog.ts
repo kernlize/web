@@ -28,6 +28,10 @@ function scrollListing(context: KernelContext, scrolls: ScrollsApi, options: Loa
     baseRelays: () => catalogRelays(context.tiers),
     hints: (event) => hintsFor(event, catalogRelays(context.tiers)),
     emitMs: options.emitMs ?? CATALOG_EMIT_MS,
+    chosen: () => {
+      const choice = scrolls.slots.get(STORE_SLOT);
+      return choice.kind === 'event' ? { id: choice.id, name: choice.name, builtIn: false, pubkey: choice.pubkey, size: 0, sha256: '' } : undefined;
+    },
   });
 }
 

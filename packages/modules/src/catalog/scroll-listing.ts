@@ -76,6 +76,8 @@ export interface ScrollListingOptions {
   readonly baseRelays: () => readonly string[];
   readonly hints: (event: NostrEvent) => readonly string[];
   readonly emitMs: number;
+  /** The scroll the slot names, for a listing that fails before it could be looked up. */
+  readonly chosen?: () => ListingScroll | undefined;
 }
 
 /**
@@ -99,7 +101,7 @@ export function streamScrollListing(options: ScrollListingOptions): Observable<C
       // Throttled while events pour in; the last state always comes through.
       return merge(runs.pipe(auditTime(options.emitMs)), runs.pipe(last())).pipe(map(listingOf(scroll, options.hints)), catchError((error: unknown) => of(failed(reasonOf(error), scroll))));
     }),
-    catchError((error: unknown) => of(failed(reasonOf(error)))),
+    catchError((error: unknown) => of(failed(reasonOf(error), options.chosen?.()))),
   );
 }
 

@@ -186,6 +186,7 @@
 
   .store {
     display: grid;
+    width: 100%;
     gap: 0.9rem;
     min-width: 0;
   }
