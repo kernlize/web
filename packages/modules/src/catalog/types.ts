@@ -1,6 +1,7 @@
 import type { Observable } from 'rxjs';
 import type { CatalogEntry } from './entry.js';
 import type { LoadCatalogOptions } from './fetch.js';
+import type { CatalogListing } from './scroll-listing.js';
 
 /** The applet store's catalogue. */
 export interface AppletCatalog {
@@ -8,4 +9,10 @@ export interface AppletCatalog {
   load(options?: LoadCatalogOptions): Promise<readonly CatalogEntry[]>;
   /** The same list, emitted again as manifests arrive; completes when every relay has finished. */
   stream(options?: LoadCatalogOptions): Observable<readonly CatalogEntry[]>;
+  /**
+   * The store as the scroll in its slot lists it, with which scroll that is and how its run is
+   * going. Starts again whenever the slot changes, so it never completes. Without the scrolls
+   * module it lists the store's own query, as `stream` does.
+   */
+  listing(options?: LoadCatalogOptions): Observable<CatalogListing>;
 }

@@ -106,3 +106,26 @@ export interface ScrollEngine {
   terminate(): void;
   readonly canInterrupt: boolean;
 }
+
+/** Options for running a scroll through `kernl.scrolls.run`. */
+export interface RunOptions {
+  readonly dryRun?: boolean;
+  /** The relays a request with no relays of its own goes to; the kernel's tier for its kinds by default. */
+  readonly baseRelays?: (filter: NostrFilter) => readonly string[];
+  readonly limits?: Partial<ScrollLimits>;
+}
+
+/** `kernl.scrolls`: find, look up and run scrolls, and choose which one serves each use. */
+export interface ScrollsApi {
+  readonly settings: import('./settings.js').ScrollSettings;
+  readonly slots: import('./slots.js').ScrollSlots;
+  /** The store scroll that ships with kernl. */
+  builtIn(): ScrollDescriptor;
+  /** The built-in, then every scroll on the scroll relays. */
+  browse(): Observable<readonly ScrollDescriptor[]>;
+  /** Look a scroll up by `nevent`, `note` or hex id. Rejects `invalid:scroll-address` or `unavailable:scroll-not-found`. */
+  resolve(address: string): Promise<ScrollDescriptor>;
+  /** The scroll a slot points at, looked up when it is not the built-in. */
+  scrollFor(slot: string): Promise<ScrollDescriptor>;
+  run(scroll: Pick<ScrollDescriptor, 'bytes' | 'params'>, values: Readonly<Record<string, ScrollParamValue>>, options?: RunOptions): Observable<ScrollRun>;
+}

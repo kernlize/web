@@ -105,6 +105,7 @@ export { mailboxesModule } from './modules/mailboxes.js';
 export { filesModule } from './modules/files.js';
 export { settingsModule } from './modules/settings.js';
 export { catalogModule } from './modules/catalog.js';
+export { scrollsModule, type ScrollsModuleOptions } from './modules/scrolls.js';
 export { keysModule } from './modules/keys.js';
 export { intentsModule } from './modules/intents.js';
 export { bridgesModule } from './modules/bridges.js';
@@ -127,8 +128,18 @@ export { PERSON_HINT_TIMEOUT_MS, createPeople, parsePerson, type People, type Pe
 export { locateRecipients, locateSendRecipients } from './messaging/locate-recipients.js';
 export { createProfiles, toProfileCard, type ProfileCard, type ProfileLoader, type ProfilePointer, type Profiles, type ProfilesOptions } from './profiles/profiles.js';
 export { addressOf, newestEntries, toCatalogEntry, type CatalogEntry } from './catalog/entry.js';
-export { CATALOG_EMIT_MS, CATALOG_LIMIT, CATALOG_SETTLE_MS, CATALOG_TIMEOUT_MS, catalogRelays, loadCatalog, streamCatalog, type LoadCatalogOptions } from './catalog/fetch.js';
+export { CATALOG_EMIT_MS, CATALOG_LIMIT, CATALOG_SETTLE_MS, CATALOG_TIMEOUT_MS, catalogRelays, hintsFor, loadCatalog, streamCatalog, type LoadCatalogOptions } from './catalog/fetch.js';
+export { listingScroll, streamScrollListing, type CatalogListing, type ListingScroll, type ScrollListingOptions } from './catalog/scroll-listing.js';
 export { fuzzyScore, popularTopics, searchCatalog, type CatalogQuery, type TopicCount } from './catalog/search.js';
+export { SCROLL_KIND, MAX_SCROLL_BYTES, parseScroll, tryParseScroll } from './scrolls/event.js';
+export { encodeParams } from './scrolls/params.js';
+export { serveScroll, type ScrollPort } from './scrolls/host.js';
+export { DEFAULT_SCROLL_LIMITS, runScroll, type RunScrollOptions } from './scrolls/session.js';
+export { inlineScrollEngine, workerScrollEngine, type ScrollWorker } from './scrolls/engines.js';
+export { SCROLL_REQUEST_TIMEOUT_MS, browseScrolls, builtInStoreScroll, createScrollRequester, resolveScroll, scrollPointer, type ScrollNetwork, type ScrollPointer } from './scrolls/lookup.js';
+export { DEFAULT_SCROLL_RELAYS, createScrollSettings, type ScrollLookup, type ScrollSettings } from './scrolls/settings.js';
+export { createScrollSlots, unfilledParams, type ScrollSlots, type SlotChoice } from './scrolls/slots.js';
+export type * from './scrolls/types.js';
 export { createInstalledApplets, type InstallableApplet, type InstalledApplet, type InstalledApplets, type InstalledContract } from './intents/installed.js';
 export {
   HANDLER_PREFERENCES_KIND,
