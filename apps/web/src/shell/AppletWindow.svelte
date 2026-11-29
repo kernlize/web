@@ -28,7 +28,7 @@
     <span class="shell-badge" title="Applet identity">{shortId(win.plan.summary.identity.hash)}</span>
   {/snippet}
   {#snippet actions()}
-    <button type="button" class="shell-button quiet" onclick={() => oninfo(win.id)} aria-label="About {title}">Info</button>
+    <button type="button" class="shell-button quiet" onclick={() => oninfo(win.id)} aria-label="Info for {title}">Info</button>
     <button type="button" class="shell-button quiet inspect" class:errors={marks.errors > 0} onclick={() => oninspect(win.id)} aria-label="Inspect {title}{problemWords ? `, ${problemWords}` : ''}" title={problemWords || undefined}>Inspect{#if problems > 0}<span class="count" data-testid="inspect-count">{problems}</span>{/if}</button>
     {#if !win.revoked}<button type="button" class="shell-button quiet" onclick={() => onreload(win.id)} aria-label="Reload {title}">Reload</button>{/if}
     <button type="button" class="shell-button quiet" onclick={() => ongrants(win.id)} aria-label="Grants for {title}">Grants</button>

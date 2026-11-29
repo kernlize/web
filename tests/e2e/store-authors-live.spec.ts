@@ -121,15 +121,15 @@ test('the store names who published each applet, with their picture, and shows t
   await expect(profile.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible();
   await expect(profile).toContainText('ada@example.com');
   await expect(profile).toContainText('Writes small applets for reading.');
+  await avatarLoaded(profile.locator('.avatar img'));
+  await expectClean(page, 'profile');
+  await proof(page, 'profile');
   // The identity is shown as the shell shows every key; its shareable form goes to the clipboard, never the page (D-006).
   await profile.getByRole('button', { name: 'Copy' }).click();
   await expect(profile.getByRole('button', { name: 'Copied' })).toBeVisible();
   const copied = nip19.decode(await clipboard(page));
   expect(copied.type).toBe('npub');
-  await expectClean(page, 'profile');
   await expect(profile.getByRole('region', { name: 'Their applets' }).getByRole('listitem')).toHaveCount(1);
-  await avatarLoaded(profile.locator('.avatar img'));
-  await proof(page, 'profile');
 
   // One of their applets opens in the store, where its review links back to them.
   await profile.getByRole('button', { name: 'Open Feed applet' }).click();
@@ -150,15 +150,19 @@ test("an applet window's Info shows its author, description, address and every v
   await expect(page.frameLocator('iframe[data-window-id]').first().locator('#ok')).toHaveText('it runs');
 
   const chrome = page.getByRole('toolbar', { name: 'Feed applet window controls' });
-  await expect(chrome.getByRole('button', { name: 'About Feed applet' })).toHaveText('Info');
-  if (proofs) await chrome.screenshot({ path: `${proofs}/info-button-light.png` });
-  await chrome.getByRole('button', { name: 'About Feed applet' }).click();
+  await expect(chrome.getByRole('button', { name: 'Info for Feed applet' })).toHaveText('Info');
+  if (proofs) {
+    await chrome.screenshot({ path: `${proofs}/info-button-light.png` });
+    // At phone width the bar is compact; Info still fits beside the other buttons.
+    await page.setViewportSize({ width: 390, height: 760 });
+    await expect(chrome.getByRole('button', { name: 'Info for Feed applet' })).toBeInViewport();
+    await chrome.screenshot({ path: `${proofs}/info-button-compact-light.png` });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  await chrome.getByRole('button', { name: 'Info for Feed applet' }).click();
   const info = page.getByRole('dialog', { name: 'About Feed applet' });
   await expect(info).toContainText('A feed of the people you follow, newest first.');
   await expect(info.getByRole('button', { name: 'Ada Lovelace' })).toBeVisible();
-  await info.getByRole('button', { name: 'Copy address' }).click();
-  await expect(info.getByRole('button', { name: 'Copied' })).toBeVisible();
-  expect(nip19.decode(await clipboard(page))).toMatchObject({ type: 'naddr', data: { kind: 35129, pubkey: applet.pubkey, identifier: 'feed' } });
   const versions = info.getByRole('region', { name: 'Versions' }).getByRole('listitem');
   // Its own manifest and its two pinned versions; the stranger's is not one of them.
   await expect(versions).toHaveCount(3);
@@ -170,6 +174,10 @@ test("an applet window's Info shows its author, description, address and every v
   await avatarLoaded(info.locator('img'));
   await expectClean(page, 'applet info');
   await proof(page, 'info');
+  // The address goes to the clipboard, never the page (D-006).
+  await info.getByRole('button', { name: 'Copy address' }).click();
+  await expect(info.getByRole('button', { name: 'Copied' })).toBeVisible();
+  expect(nip19.decode(await clipboard(page))).toMatchObject({ type: 'naddr', data: { kind: 35129, pubkey: applet.pubkey, identifier: 'feed' } });
 
   // A pinned version opens in the store, to run beside this one.
   await versions.nth(1).getByRole('button', { name: /^Open the version/ }).click();
@@ -179,7 +187,7 @@ test("an applet window's Info shows its author, description, address and every v
   await expect(page.frameLocator('iframe[data-window-id]').nth(1).locator('#ok')).toHaveText('it runs, version 2');
 
   // Its author opens their profile from Info too.
-  await page.getByRole('button', { name: 'About Feed applet' }).last().click();
+  await page.getByRole('button', { name: 'Info for Feed applet' }).last().click();
   await page.getByRole('dialog', { name: 'About Feed applet' }).getByRole('button', { name: 'Ada Lovelace' }).click();
   await expect(page.getByRole('dialog', { name: 'Profile' })).toBeVisible();
 });

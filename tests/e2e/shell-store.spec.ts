@@ -40,6 +40,35 @@ test('the store searches loosely, filters by topic and still opens a pasted addr
   await expect(page.getByRole('region', { name: 'Applets window' }).getByRole('heading', { name: 'Pulse' })).toBeVisible();
 });
 
+test('in the preview, the store names the samples publisher, and Info lists the one version it has without reaching the network', async ({ page }) => {
+  const outside: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    // The site's own web fonts are the only page asset from elsewhere; nothing the shell does may be.
+    const fonts = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+    if (/^https?:$/.test(url.protocol) && ![...fonts, '127.0.0.1', 'localhost', base ? new URL(base).hostname : ''].includes(url.hostname)) outside.push(url.href);
+  });
+  await openStore(page);
+  const notes = page.getByRole('list', { name: 'Applets' }).getByRole('listitem').filter({ hasText: 'Notes' });
+  await expect(notes).toContainText('by kernl samples');
+  await notes.getByRole('button', { name: 'kernl samples' }).click();
+  const profile = page.getByRole('dialog', { name: 'Profile' });
+  await expect(profile.getByRole('heading', { name: 'kernl samples' })).toBeVisible();
+  await expect(profile.getByRole('region', { name: 'Their applets' }).getByRole('listitem')).toHaveCount(3);
+  await profile.getByRole('button', { name: 'Close Profile' }).click();
+
+  await notes.getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await page.getByRole('button', { name: 'Info for Notes' }).click();
+  const info = page.getByRole('dialog', { name: 'About Notes' });
+  await expect(info.getByRole('button', { name: 'kernl samples' })).toBeVisible();
+  const versions = info.getByRole('region', { name: 'Versions' });
+  await expect(versions.getByRole('listitem')).toHaveCount(1);
+  await expect(versions.getByRole('listitem')).toContainText('Running');
+  await expect(versions.getByRole('status')).toHaveCount(0, { timeout: 35_000 });
+  expect(outside).toEqual([]);
+});
+
 test('an applet asks for a profile, the user picks a handler from the store, and it receives the request', async ({ page }) => {
   await openStore(page);
   await page.getByRole('listitem').filter({ hasText: 'Notes' }).getByRole('button', { name: 'Open' }).click();

@@ -21,12 +21,13 @@
   const picture = $derived(avatar && !broken ? card.value.picture : undefined);
 </script>
 
-<span class="person" class:mono={known === undefined && !card.value.found} title={card.value.nip05 ?? undefined}
+<span class="person" class:pictured={avatar} class:mono={known === undefined && !card.value.found} title={card.value.nip05 ?? undefined}
   >{#if picture}<img class="avatar" src={picture} alt="" loading="lazy" referrerpolicy="no-referrer" onerror={() => (broken = true)} />{/if}{name}</span
 >
 
 <style>
-  .person {
+  /* Only a name that may carry a picture is laid out around one; every other call site keeps plain inline text. */
+  .pictured {
     display: inline-flex;
     align-items: center;
     gap: 0.35em;
