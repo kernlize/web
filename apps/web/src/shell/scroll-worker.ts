@@ -24,5 +24,9 @@ export function startScrollWorker(scope: ScrollWorkerScope): void {
 }
 
 // Loaded as a module Worker, this file serves at once; imported anywhere else it only exports.
+function isScrollWorkerScope(scope: object): scope is ScrollWorkerScope {
+  return 'postMessage' in scope && typeof scope.postMessage === 'function' && 'addEventListener' in scope && typeof scope.addEventListener === 'function';
+}
+
 const workerScope = (globalThis as { WorkerGlobalScope?: abstract new () => unknown }).WorkerGlobalScope;
-if (workerScope && globalThis instanceof workerScope) startScrollWorker(globalThis as unknown as ScrollWorkerScope);
+if (workerScope && globalThis instanceof workerScope && isScrollWorkerScope(globalThis)) startScrollWorker(globalThis);

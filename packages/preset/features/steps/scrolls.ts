@@ -3,7 +3,7 @@ import { expect } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
 import { firstValueFrom, filter, lastValueFrom } from 'rxjs';
 import type { NostrEvent } from 'applesauce-core/helpers';
-import { unfilledParams, type CatalogListing, type ScrollDescriptor, type ScrollRun } from '@kernlize/modules';
+import { builtInStoreScroll, unfilledParams, type CatalogListing, type ScrollDescriptor, type ScrollRun } from '@kernlize/modules';
 import { createKernl, previewPreset, shippedSamples, type PreviewPreset, type ShippedSamples } from '@kernlize/preset';
 
 // What the store fills by name, as the shell's Scrolls tab checks it.
@@ -43,7 +43,7 @@ Given('a preview of the shipped samples with the shipped sample scrolls on its r
 });
 
 Given('the store\'s slot points at a scroll no relay has', (world: ScrollWorld) => {
-  shell(world).scrolls.slots.use('store', { id: 'f'.repeat(64), pubkey: 'e'.repeat(64), name: 'Gone', relays: [], builtIn: false } as unknown as ScrollDescriptor);
+  shell(world).scrolls.slots.use('store', { ...builtInStoreScroll(), id: 'f'.repeat(64), pubkey: 'e'.repeat(64), name: 'Gone', relays: [], builtIn: false });
 });
 
 When('the store is listed', async (world: ScrollWorld) => {
