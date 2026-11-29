@@ -8,7 +8,7 @@ import type { PermissionRuleAction, PermissionRules } from '@kehto/firewall';
 import type { CvmRegistryFamily } from '@kehto/services';
 import type { AppletMessage } from './applets/traffic.js';
 import type { NappletArtifactCache, NappletManifest } from '@kehto/nip/5d';
-import type { NostrEvent } from '@napplet/core';
+import type { IntentBehavior, IntentResult, NostrEvent } from '@napplet/core';
 import type { GuardConfig, GuardEvent, GuardProfile, MitigationDescription, WindowVisibility } from '@kernlize/guard';
 import type { ClientFetch, PageScheme } from '@kernlize/bridges';
 import type { SecretsDescription, SecretsProvider } from './secrets/secrets.js';
@@ -357,8 +357,8 @@ export interface HandlerPrompt {
   readonly action: string;
   /** The stable convention identity, such as `napplet:profile/open`. */
   readonly convention: string;
-  /** The asking applet's title. */
-  readonly source: string;
+  /** The asking applet's title; absent when the person asked from the shell itself. */
+  readonly source?: string;
   /** Installed applets that accept the convention, preferred first. Empty when none is installed. */
   readonly options: readonly HandlerOption[];
   /** A coordinate the asking applet recommended; untrusted, a suggestion only. */
@@ -508,6 +508,12 @@ export interface Intents {
   /** Record an applet as installed, so others can hand it work; the shell does it for every applet it plans. */
   record(summary: AppletSummary): InstalledApplet;
   readonly defaults: HandlerDefaults;
+  /**
+   * Hand work to an applet on the shell's own behalf, as an applet's `intent.invoke` would: the
+   * person's default takes it, or they choose one, or pick one from the store. The handler hears
+   * {@link SHELL_SENDER} as the sender.
+   */
+  open(convention: string, options?: { readonly payload?: unknown; readonly behavior?: IntentBehavior }): Promise<IntentResult>;
 }
 
 /** The guard as the UI sees it. */

@@ -6,7 +6,7 @@ import { naddrEncode, noteEncode, nprofileEncode, npubEncode, nsecEncode } from 
 import { PrivateKeySigner } from 'applesauce-signers';
 import type { DmAdapter } from '@kehto/services';
 import type { NostrEvent } from '@napplet/core';
-import { createPeople, locateRecipients, parsePerson, personAddress, type People, type PersonPointer } from '@kernlize/core';
+import { createPeople, locateRecipients, parsePerson, type People, type PersonPointer } from '@kernlize/core';
 import { scratch, type CoreWorld } from './world.js';
 
 interface PeopleScratch {
@@ -59,18 +59,6 @@ When(/^the shell reads ada's identity written as (hex|upper-case hex with spaces
 
 When("the shell reads ada's identity written as an nprofile naming {string}", (world: CoreWorld, relay: string) => {
   s(world).found = parsePerson(nprofile(s(world), [relay]));
-});
-
-Then("ada's shareable address is an npub that reads back as her with {int} hinted servers", (world: CoreWorld, hints: number) => {
-  const address = personAddress(s(world).pubkey);
-  expect(address.startsWith('npub1')).toBe(true);
-  expect(parsePerson(address)).toEqual({ pubkey: s(world).pubkey, relays: Array.from({ length: hints }) });
-});
-
-Then("ada's shareable address naming {string} is an nprofile that reads back as her with {int} hinted servers", (world: CoreWorld, relay: string, hints: number) => {
-  const address = personAddress(s(world).pubkey, [relay]);
-  expect(address.startsWith('nprofile1')).toBe(true);
-  expect(parsePerson(address)?.relays).toHaveLength(hints);
 });
 
 When(/^the shell reads the identity "(.*)"$/, (world: CoreWorld, text: string) => {

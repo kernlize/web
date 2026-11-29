@@ -47,6 +47,10 @@ Then('the request from {string} to {string} a {string} reads {string}', (_world:
   expect(requestWords(lastRequest.value)).toBe(words);
 });
 
+Then('the person asking the shell to {string} a {string} reads {string}', (_world: unknown, action: string, archetype: string, words: string) => {
+  expect(requestWords({ action, archetype })).toBe(words);
+});
+
 Then('remembering it reads {string}', (_world: unknown, words: string) => {
   expect(rememberWords(lastRequest.value as Request)).toBe(words);
 });

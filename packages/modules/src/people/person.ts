@@ -1,6 +1,6 @@
 import { catchError, EMPTY, lastValueFrom, takeUntil, tap, timer } from 'rxjs';
 import type { EventStore } from 'applesauce-core';
-import { decodePointer, nprofileEncode, npubEncode } from 'applesauce-core/helpers';
+import { decodePointer } from 'applesauce-core/helpers';
 import type { NostrEvent } from '@napplet/core';
 import { asFilters, type ApplesaucePool } from '@kernlize/kernel';
 
@@ -65,23 +65,6 @@ export function parsePerson(input: string): PersonPointer | undefined {
   // The decoder always gives an nprofile its list of servers, empty when it names none; only the type says otherwise.
   const named = decoded.data.relays as readonly string[];
   return Object.freeze({ pubkey: decoded.data.pubkey, relays: Object.freeze(named.filter((url) => SOCKET_URL.test(url))) });
-}
-
-/**
- * The shareable form of an identity, the one {@link parsePerson} reads back:
- * an `npub`, or an `nprofile` when there are servers to name alongside it.
- *
- * @param pubkey - The identity, as 64 hex characters.
- * @param relays - Servers the person's data is on, carried as hints.
- * @returns `npub1…`, or `nprofile1…` with relays.
- * @example
- * ```ts
- * personAddress(pubkey); // 'npub1…'
- * personAddress(pubkey, ['wss://relay.example']); // 'nprofile1…'
- * ```
- */
-export function personAddress(pubkey: string, relays: readonly string[] = NO_RELAYS): string {
-  return relays.length > 0 ? nprofileEncode({ pubkey, relays: [...relays] }) : npubEncode(pubkey);
 }
 
 /** Options for {@link createPeople}. */

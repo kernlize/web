@@ -48,7 +48,7 @@ export { MESSAGES_DOMAIN, MESSAGE_COMPANION_DOMAINS, capabilitiesInForce, domain
 export { KernlAccountManager, PLAINTEXT_KEY_ACCOUNT_TYPES, createKernlAccounts } from './applesauce/accounts.js';
 export { THROWAWAY_IDENTITY_TYPE, ThrowawayIdentity, createThrowawayIdentity } from './applesauce/throwaway.js';
 export { decodePointer } from './applets/pointer.js';
-export { BUILTIN_PUBLISHER, builtinAddress, resolveBuiltin } from './applets/builtin.js';
+export { BUILTIN_PUBLISHER, SHELL_SENDER, builtinAddress, resolveBuiltin } from './applets/builtin.js';
 export {
   BLOB_TIMEOUT_MS,
   MANIFEST_TIMING,

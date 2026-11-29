@@ -41,6 +41,9 @@ Feature: The applet store's words and filters
       | Chat   | open      | event       | Chat wants to open an event.              | Always use it to open an event            | Events       |
       | Chat   | show_more | address     | Chat wants to show more an address.       | Always use it to show more an address     | Address      |
 
+  Scenario: a request the person made from the shell itself asks which applet does it
+    Then the person asking the shell to "open" a "profile" reads "Open a profile with which applet?"
+
   Scenario: the conventions an applet accepts read as actions
     Then accepting "napplet:profile/open,napplet:text-editor/edit,bogus" reads "open a profile, edit a text editor"
     And accepting "" reads ""

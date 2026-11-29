@@ -6,7 +6,6 @@
   import FirewallPanel from './FirewallPanel.svelte';
   import AppletInfo from './AppletInfo.svelte';
   import GrantsPanel from './GrantsPanel.svelte';
-  import PersonPanel from './PersonPanel.svelte';
   import { createReloader } from './reload';
   import InspectorPanel from './InspectorPanel.svelte';
   import type { TrafficLog } from './traffic-log.svelte';
@@ -46,7 +45,7 @@
   const { booted, session, storage, windows, guardLog, traffic, opener, onproblem, onsignout }: Props = $props();
   const kernl = $derived(booted.kernl);
 
-  type Overlay = { kind: 'grants'; windowId: string } | { kind: 'inspect'; windowId: string } | { kind: 'info'; windowId: string } | { kind: 'person'; pubkey: string } | { kind: 'guard' } | { kind: 'firewall' } | { kind: 'downloads' };
+  type Overlay = { kind: 'grants'; windowId: string } | { kind: 'inspect'; windowId: string } | { kind: 'info'; windowId: string } | { kind: 'guard' } | { kind: 'firewall' } | { kind: 'downloads' };
 
   let overlay = $state.raw<Overlay | null>(null);
   /** The store is a window like any other (D-048); it is opened at an address when one was shared. */
@@ -108,7 +107,13 @@
   const grantsWindow = $derived(overlay?.kind === 'grants' ? windows.get(overlay.windowId) : undefined);
   const inspectedWindow = $derived(overlay?.kind === 'inspect' ? windows.get(overlay.windowId) : undefined);
   const infoWindow = $derived(overlay?.kind === 'info' ? windows.get(overlay.windowId) : undefined);
-  const showPerson = (pubkey: string): void => openOverlay({ kind: 'person', pubkey });
+  /** Hand the person to whichever applet opens profiles: their default, their choice, or one from the store. */
+  function showPerson(pubkey: string): void {
+    overlay = null;
+    void kernl.intents.open('napplet:profile/open', { payload: { pubkey } }).then((result) => {
+      if (!result.ok && result.error !== 'user cancelled') onproblem('The profile could not be opened', 'No applet took it.');
+    });
+  }
   // A closed window's messages go with it.
   $effect(() => traffic.retain(new Set(windows.windows.map((win) => win.id))));
 
@@ -283,8 +288,6 @@
       <InspectorPanel win={inspectedWindow} {traffic} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'info' && infoWindow}
       <AppletInfo {kernl} summary={infoWindow.plan.summary} onperson={showPerson} onopen={openLauncher} onclose={() => (overlay = null)} />
-    {:else if overlay?.kind === 'person'}
-      <PersonPanel {kernl} pubkey={overlay.pubkey} onopen={openLauncher} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'guard'}
       <GuardPanel {kernl} {guardLog} {windows} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'firewall'}

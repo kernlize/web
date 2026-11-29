@@ -72,6 +72,27 @@ Feature: Intents in the composed shell
     Then the chooser was asked about "note/open" from "An applet" with no installed options
     And "chat" was told the request was refused with "no handler"
 
+  Scenario: the person opens a profile from the shell, and the handler hears the shell as the sender
+    Given "profiles" is installed and running with "intent" granted
+    When the person opens the profiles of "abc,def" from the shell at once
+    Then the shell was told both requests were accepted by "profiles"
+    And "profiles" received "profile/open" from the shell with pubkeys "abc,def"
+
+  Scenario: a profile the shell opens wakes an installed handler
+    Given "profiles" is installed with "intent" granted
+    When the person opens the profiles of "abc" from the shell at once
+    Then the host was asked to open "profiles"
+    And "profiles" received "profile/open" from the shell with pubkeys "abc"
+
+  Scenario: with nothing to open a profile, the shell's chooser names no asking applet
+    When the person opens the profiles of "abc" from the shell at once
+    Then the chooser was asked about "profile/open" from the shell with no installed options
+    And the shell was told the request was refused with "no handler"
+
+  Scenario: the shell cannot send a request that is not a convention
+    When the shell asks for "napplet:profile" itself
+    Then the shell was told the request was refused with "invalid convention"
+
   Scenario: a handler that is not running is opened by the host and then receives
     Given "profiles" is installed with "intent" granted
     And "chat" is running with "intent" granted

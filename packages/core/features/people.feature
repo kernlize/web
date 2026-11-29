@@ -18,11 +18,6 @@ Feature: Finding a person
       | an nprofile with two servers | 2     |
       | an nprofile with no servers  | 0     |
 
-  Scenario: a person's shareable address reads back as the same person
-    Given a person "ada"
-    Then ada's shareable address is an npub that reads back as her with 0 hinted servers
-    And ada's shareable address naming "wss://one.example/" is an nprofile that reads back as her with 1 hinted servers
-
   Scenario Outline: text that is not a person is not read as one
     When the shell reads the identity "<text>"
     Then the shell found nobody

@@ -40,7 +40,7 @@ test('the store searches loosely, filters by topic and still opens a pasted addr
   await expect(page.getByRole('region', { name: 'Applets window' }).getByRole('heading', { name: 'Pulse' })).toBeVisible();
 });
 
-test('in the preview, the store names the samples publisher, and Info lists the one version it has without reaching the network', async ({ page }) => {
+test('in the preview, the store names the samples publisher, whose name opens a profile applet, and Info lists the one version it has without reaching the network', async ({ page }) => {
   const outside: string[] = [];
   page.on('request', (request) => {
     const url = new URL(request.url());
@@ -51,14 +51,18 @@ test('in the preview, the store names the samples publisher, and Info lists the 
   await openStore(page);
   const notes = page.getByRole('list', { name: 'Applets' }).getByRole('listitem').filter({ hasText: 'Notes' });
   await expect(notes).toContainText('by kernl samples');
+  // The publisher's name asks for their profile, and the preview's Profiles sample, picked from the store, takes it.
   await notes.getByRole('button', { name: 'kernl samples' }).click();
-  const profile = page.getByRole('dialog', { name: 'Profile' });
-  await expect(profile.getByRole('heading', { name: 'kernl samples' })).toBeVisible();
-  await expect(profile.getByRole('region', { name: 'Their applets' }).getByRole('listitem')).toHaveCount(3);
-  await profile.getByRole('button', { name: 'Close Profile' }).click();
+  const chooser = page.getByRole('dialog', { name: 'Choose an applet' });
+  await expect(chooser).toContainText('Open a profile with which applet?');
+  await chooser.getByRole('listitem').filter({ hasText: 'Profiles' }).getByRole('button', { name: 'Open' }).click();
+  await chooser.getByRole('button', { name: 'Use this applet' }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(page.frameLocator('iframe[data-window-id]').first().getByText(/^Another applet asked this applet to open a profile for [0-9a-f]{8}….$/)).toBeVisible();
 
-  await notes.getByRole('button', { name: 'Open' }).click();
-  await page.getByRole('button', { name: 'Run' }).click();
+  // Profiles now sits over the store, so the click is dispatched to the button rather than at its position.
+  await notes.getByRole('button', { name: 'Open' }).dispatchEvent('click');
+  await page.getByRole('button', { name: 'Run' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Info for Notes' }).click();
   const info = page.getByRole('dialog', { name: 'About Notes' });
   await expect(info.getByRole('button', { name: 'kernl samples' })).toBeVisible();

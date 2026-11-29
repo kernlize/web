@@ -44,10 +44,11 @@ export function missingDomains(entry: Pick<CatalogEntry, 'requires'>, available:
 const words = (slug: string): string => slug.replace(/[-_]+/g, ' ');
 const article = (noun: string): string => (/^[aeiou]/i.test(noun) ? 'an' : 'a');
 
-/** "Notes wants to open a profile." */
+/** "Notes wants to open a profile.", or "Open a profile with which applet?" when the person asked from the shell. */
 export function requestWords(prompt: Pick<HandlerPrompt, 'source' | 'action' | 'archetype'>): string {
   const thing = words(prompt.archetype);
-  return `${prompt.source} wants to ${words(prompt.action)} ${article(thing)} ${thing}.`;
+  const request = `${words(prompt.action)} ${article(thing)} ${thing}`;
+  return prompt.source === undefined ? `${request.charAt(0).toUpperCase()}${request.slice(1)} with which applet?` : `${prompt.source} wants to ${request}.`;
 }
 
 /** The label for remembering a choice: "Always use it to open a profile". */

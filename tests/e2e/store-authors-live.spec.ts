@@ -49,8 +49,26 @@ function picture(): Buffer {
 interface Published {
   readonly applet: SignedApplet;
   readonly extra: readonly VerifiedEvent[];
-  /** The bytes of the earlier versions, by hash. */
-  readonly earlier: ReadonlyMap<string, string>;
+  /** The bytes of the earlier versions and of the profile applet, by hash. */
+  readonly blobs: ReadonlyMap<string, string>;
+}
+
+/** Another publisher's applet that opens profiles, and writes down each one it is asked for. */
+const PEOPLE_HTML = `<!doctype html><html><head><meta charset="utf-8"><title>People</title></head><body><h1>People</h1><ol id="asked"></ol><script>
+window.napplet.intent.onDelivery((delivery) => {
+  const item = document.createElement('li');
+  item.textContent = 'Asked to open the profile of ' + delivery.payload.pubkey;
+  document.getElementById('asked').append(item);
+});
+</script></body></html>`;
+
+function profileApplet(): VerifiedEvent {
+  return finalizeEvent({
+    kind: 35129,
+    created_at: 1_790_000_000,
+    content: 'Who someone is.',
+    tags: [['d', 'people'], ['x', sha256(PEOPLE_HTML)], ['title', 'People'], ['R', 'intent'], ['z', 'profile'], ['i', 'napplet:profile/open', 'pubkey'], ['server', `https://${BLOBS}`]],
+  }, generateSecretKey());
 }
 
 const earlierHtml = (n: number): string => APPLET_HTML.replace('it runs', `it runs, version ${n}`);
@@ -66,13 +84,14 @@ function publish(): Published {
     finalizeEvent({ kind, created_at: at, content: 'A feed of the people you follow, newest first.', tags: [['x', bytes], ['title', 'Feed applet'], ['R', 'identity'], ['server', `https://${BLOBS}`], ['t', 'social'], ...tags] }, key);
   const event = manifest(35129, 1_790_000_000, [['d', 'feed']]);
   const earlier = new Map([1, 2].map((n) => [sha256(earlierHtml(n)), earlierHtml(n)]));
+  const blobs = new Map([...earlier, [sha256(PEOPLE_HTML), PEOPLE_HTML]]);
   const [second = '', first = ''] = [...earlier.keys()].reverse();
   const pinned = manifest(5129, 1_789_000_000, [['a', coordinate], ['source', 'https://git.example/feed'], ['source-commit', COMMIT]], secret, second);
   const older = manifest(5129, 1_788_000_000, [['a', coordinate]], secret, first);
   const stranger = manifest(5129, 1_789_500_000, [['a', coordinate]], generateSecretKey());
   const profile = finalizeEvent({ kind: 0, created_at: 1_790_000_000, tags: [], content: JSON.stringify({ name: 'Ada Lovelace', picture: PICTURE, nip05: 'ada@example.com', about: 'Writes small applets for reading.' }) }, secret);
   const applet: SignedApplet = { event, html: APPLET_HTML, hash, pubkey, address: (relays) => nip19.naddrEncode({ kind: 35129, pubkey, identifier: 'feed', relays: [...relays] }) };
-  return { applet, extra: [pinned, older, stranger, profile], earlier };
+  return { applet, extra: [pinned, older, stranger, profile, profileApplet()], blobs };
 }
 
 async function proof(page: Page, name: string): Promise<void> {
@@ -92,7 +111,7 @@ async function start(page: Page): Promise<Published> {
   await fakeNetwork(page, published.applet, RELAYS, { [BLOBS]: 'has' }, published.extra);
   // Registered after the fake network's, so it is asked first and hands the rest back.
   await page.route(`https://${BLOBS}/**`, (route) => {
-    const html = published.earlier.get(route.request().url().split('/').pop() ?? '');
+    const html = published.blobs.get(route.request().url().split('/').pop() ?? '');
     return html ? route.fulfill({ status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: html }) : route.fallback();
   });
   await page.route(PICTURE, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: picture() }));
@@ -107,8 +126,8 @@ async function start(page: Page): Promise<Published> {
 
 const avatarLoaded = (locator: ReturnType<Page['locator']>) => expect.poll(() => locator.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
 
-test('the store names who published each applet, with their picture, and shows their profile', async ({ page }) => {
-  await start(page);
+test('the store names who published each applet, with their picture, and their name opens a profile applet', async ({ page }) => {
+  const { applet } = await start(page);
   const row = page.getByRole('list', { name: 'Applets' }).getByRole('listitem').filter({ hasText: 'Feed applet' });
   const author = row.getByRole('button', { name: 'Ada Lovelace' });
   await expect(author).toBeVisible();
@@ -116,31 +135,38 @@ test('the store names who published each applet, with their picture, and shows t
   await avatarLoaded(author.locator('img'));
   await proof(page, 'store-list-author');
 
+  // Nothing installed opens profiles yet: the shell asks which applet should, from the store.
   await author.click();
-  const profile = page.getByRole('dialog', { name: 'Profile' });
-  await expect(profile.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible();
-  await expect(profile).toContainText('ada@example.com');
-  await expect(profile).toContainText('Writes small applets for reading.');
-  await avatarLoaded(profile.locator('.avatar img'));
-  await expectClean(page, 'profile');
-  await proof(page, 'profile');
-  // The identity is shown as the shell shows every key; its shareable form goes to the clipboard, never the page (D-006).
-  await profile.getByRole('button', { name: 'Copy' }).click();
-  await expect(profile.getByRole('button', { name: 'Copied' })).toBeVisible();
-  const copied = nip19.decode(await clipboard(page));
-  expect(copied.type).toBe('npub');
-  await expect(profile.getByRole('region', { name: 'Their applets' }).getByRole('listitem')).toHaveCount(1);
+  const chooser = page.getByRole('dialog', { name: 'Choose an applet' });
+  await expect(chooser).toContainText('Open a profile with which applet?');
+  const people = chooser.getByRole('listitem').filter({ hasText: 'People' });
+  await expect(people).toBeVisible();
+  await expectClean(page, 'profile chooser');
+  await proof(page, 'profile-chooser');
+  await chooser.getByRole('checkbox', { name: 'Always use it to open a profile' }).check();
+  await people.getByRole('button', { name: 'Open' }).click();
+  await expect(chooser.getByRole('checkbox', { name: /opening other applets/ })).toBeChecked();
+  await chooser.getByRole('button', { name: 'Use this applet' }).click();
+  await expect(chooser).toHaveCount(0);
 
-  // One of their applets opens in the store, where its review links back to them.
-  await profile.getByRole('button', { name: 'Open Feed applet' }).click();
+  // The applet the person picked opens the author's profile: the request carries their key.
+  const handler = page.frameLocator('iframe[data-window-id]').first();
+  const asked = handler.locator('#asked li');
+  await expect(asked).toHaveText([`Asked to open the profile of ${applet.pubkey}`]);
+  await proof(page, 'profile');
+
+  // The review's byline asks the same applet, now the person's choice, with no question.
+  await row.getByRole('button', { name: 'Open' }).dispatchEvent('click');
   const review = page.getByRole('region', { name: 'Applets window' });
   await expect(review.getByRole('button', { name: 'Run' })).toBeVisible();
   await expect(review.getByRole('heading', { name: 'Feed applet', level: 3 })).toBeVisible();
   const byline = review.getByRole('button', { name: 'Ada Lovelace' });
   await avatarLoaded(byline.locator('img'));
   await proof(page, 'review-author');
-  await byline.click();
-  await expect(page.getByRole('dialog', { name: 'Profile' }).getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible();
+  // People sits over the store, so the click is dispatched to the name rather than at its position.
+  await byline.dispatchEvent('click');
+  await expect(asked).toHaveCount(2);
+  await expect(page.getByRole('dialog', { name: 'Choose an applet' })).toHaveCount(0);
 });
 
 test("an applet window's Info shows its author, description, address and every version its author published", async ({ page }) => {
@@ -186,8 +212,9 @@ test("an applet window's Info shows its author, description, address and every v
   await review.getByRole('button', { name: 'Run' }).click();
   await expect(page.frameLocator('iframe[data-window-id]').nth(1).locator('#ok')).toHaveText('it runs, version 2');
 
-  // Its author opens their profile from Info too.
+  // Its author's name in Info asks for their profile too, and Info steps aside for the answer.
   await page.getByRole('button', { name: 'Info for Feed applet' }).last().click();
   await page.getByRole('dialog', { name: 'About Feed applet' }).getByRole('button', { name: 'Ada Lovelace' }).click();
-  await expect(page.getByRole('dialog', { name: 'Profile' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'About Feed applet' })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Choose an applet' })).toContainText('Open a profile with which applet?');
 });
