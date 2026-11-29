@@ -1,5 +1,15 @@
 # @kernlize/kernel
 
+## 0.5.0
+
+### Minor Changes
+
+- 5d29815: `kernl.intents.open(convention, { payload, behavior })` hands work to an applet on the shell's own behalf, routed like an applet's request; the handler hears `SHELL_SENDER` as the sender. `HandlerPrompt.source` is absent when the shell asked. `kernl.profiles.verifyNip05(address, pubkey)` and `createNip05Verifier` check a NIP-05 address against its domain.
+
+### Patch Changes
+
+- 7b6e772: A pinned version or root applet, which has no `d` tag, is guarded under its hash: before, its first message made the rate limiter throw for an empty subject.
+
 ## 0.4.0
 
 ### Minor Changes
