@@ -26,7 +26,7 @@ import { createConsentHandler, createSigningConsent, lookupReplaceable } from '.
 import { abbreviate } from './consent/describe-change.js';
 import { createKernlServices, type KernlServiceDeps } from './kernl-services.js';
 import { createShellAdapter } from './kernl-adapter.js';
-import { createAppletLifecycle, resolveWindow } from './kernl-lifecycle.js';
+import { createAppletLifecycle, guardSubject, resolveWindow } from './kernl-lifecycle.js';
 import { checkModules, setupModules, type ComposedModules, type KernelContextParts } from './module-host/compose.js';
 import type { AnyKernlModule, ModuleApis } from './module-host/module.js';
 import { supportsDomainBindings } from './applets/domain-bindings.js';
@@ -292,7 +292,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
     disabledDomains: composed.unanswered,
     onNappletRevoked: ({ windowId, reason, detail }) => handles.get(windowId)?.revoked(reason, { detail }),
     onNappletMessage: (windowId, message) => traffic.fromApplet(windowId, 'port', message),
-    filterNappletMessage: (windowId, message) => pipeline.observe(windowId, identityOf(windowId)?.dTag ?? 'unknown', message),
+    filterNappletMessage: (windowId, message) => pipeline.observe(windowId, guardSubject(identityOf(windowId)), message),
     getFocusContext: (windowId) => ({ focused: pipeline.getVisibility(windowId).focused }),
     permissions: guarding.permissions,
     ...(host.onShortcut ? { onShortcut: host.onShortcut.bind(host) } : {}),
