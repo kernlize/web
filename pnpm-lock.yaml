@@ -136,6 +136,9 @@ importers:
       '@kernlize/preset':
         specifier: workspace:^
         version: link:../../packages/preset
+      '@kernlize/scrolls':
+        specifier: workspace:^
+        version: link:../../scrolls
       '@kernlize/ui-model':
         specifier: workspace:^
         version: link:../../packages/ui-model

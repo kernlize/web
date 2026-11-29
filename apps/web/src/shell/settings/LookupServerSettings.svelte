@@ -12,6 +12,10 @@
   const { kernl }: Props = $props();
   const tiers = observe(kernl.relays.changes$, kernl.relays.get());
   $effect(() => tiers.stop);
+  // Scroll relays are the scrolls module's own list, not a kernel tier.
+  const scrollLookup = observe(kernl.scrolls.settings.changes$, kernl.scrolls.settings.get());
+  $effect(() => scrollLookup.stop);
+  let scrollDraft = $state('');
 
   // The outbox tier is not listed: it follows the identity's published outbox, edited under "Inbox and outbox" (D-029).
   const TIERS: readonly { id: LookupTier; label: string; help: string; field: string }[] = [
@@ -30,6 +34,16 @@
       drafts[tier] = '';
     } catch (reason) {
       error = reason instanceof Error && reason.message.startsWith('invalid:') ? 'Enter a relay address such as nos.lol.' : 'That relay could not be added.';
+    }
+  }
+
+  function addScrollRelay(): void {
+    error = null;
+    try {
+      kernl.scrolls.settings.add(serverAddress(scrollDraft));
+      scrollDraft = '';
+    } catch {
+      error = 'Enter a relay address such as nos.lol.';
     }
   }
 </script>
@@ -55,6 +69,23 @@
         </form>
       </div>
     {/each}
+    <div class="shell-card tier" data-tier="scrolls">
+      <h4>Scroll relays</h4>
+      <p>Where scrolls come from.</p>
+      <ul class="shell-list urls">
+        {#each scrollLookup.value.relays as url (url)}
+          {@const name = hostOf(url)}
+          <li data-address={url}><span class="server">{name}</span><button type="button" class="shell-button quiet" onclick={() => kernl.scrolls.settings.remove(url)} aria-label="Remove {name} from Scroll relays">Remove</button></li>
+        {:else}
+          <li class="shell-muted">None.</li>
+        {/each}
+      </ul>
+      <label class="shell-toggle"><span>Also ask the publisher's outbox</span><input type="checkbox" checked={scrollLookup.value.outbox} onchange={(event) => kernl.scrolls.settings.setOutbox(event.currentTarget.checked)} /></label>
+      <form class="add" onsubmit={(event) => (event.preventDefault(), addScrollRelay())}>
+        <label class="shell-field"><span>Add a scroll relay</span><input class="shell-input mono" type="text" inputmode="url" autocomplete="off" spellcheck="false" bind:value={scrollDraft} placeholder="nos.lol" /></label>
+        <button type="submit" class="shell-button" disabled={!scrollDraft.trim()}>Add</button>
+      </form>
+    </div>
   </div>
   {#if error}<p class="shell-error" role="alert">{error}</p>{/if}
 </section>
