@@ -260,7 +260,7 @@
           <SettingsWindow {kernl} mode={booted.mode} downloads={booted.downloads} section={settingsSection} opened={settingsOpened} onsection={chooseSettingsSection} />
         {:else}
           {#key launcherOpened}
-            <Launcher {kernl} mode={booted.mode} {storage} initialAddress={launcherAddress} onopen={openPlan} onopenmember={openStackMember} onopenall={finishStack} />
+            <Launcher {kernl} mode={booted.mode} {storage} initialAddress={launcherAddress} onopen={openPlan} onopenmember={openStackMember} onopenall={finishStack} onrelays={() => openSettings('servers')} />
           {/key}
         {/if}
       {/snippet}

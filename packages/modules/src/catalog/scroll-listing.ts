@@ -1,4 +1,4 @@
-import { auditTime, catchError, from, last, map, merge, type Observable, of, share, switchMap } from 'rxjs';
+import { auditTime, catchError, from, last, map, merge, type Observable, of, share, startWith, switchMap } from 'rxjs';
 import { NAPPLET_KIND_NAMED, NAPPLET_KIND_ROOT } from '@kehto/nip/5d';
 import type { NostrEvent } from '@napplet/core';
 import type { ScrollDescriptor, ScrollRequest, ScrollRun, ScrollsApi } from '../scrolls/types.js';
@@ -76,7 +76,7 @@ export interface ScrollListingOptions {
   readonly baseRelays: () => readonly string[];
   readonly hints: (event: NostrEvent) => readonly string[];
   readonly emitMs: number;
-  /** The scroll the slot names, for a listing that fails before it could be looked up. */
+  /** The scroll the slot names: shown while it is looked up, and on a listing that fails before it was found. */
   readonly chosen?: () => ListingScroll | undefined;
 }
 
@@ -102,7 +102,13 @@ export function streamScrollListing(options: ScrollListingOptions): Observable<C
       return merge(runs.pipe(auditTime(options.emitMs)), runs.pipe(last())).pipe(map(listingOf(scroll, options.hints)), catchError((error: unknown) => of(failed(reasonOf(error), scroll))));
     }),
     catchError((error: unknown) => of(failed(reasonOf(error), options.chosen?.()))),
+    // Named at once, while the scroll is still being looked up, so the store never sits blank.
+    startWith(starting(options.chosen?.())),
   );
+}
+
+function starting(scroll: ListingScroll | undefined): CatalogListing {
+  return Object.freeze({ entries: Object.freeze([]), ...(scroll ? { scroll } : {}), state: 'running', requests: [], received: 0, ignored: 0 });
 }
 
 function reasonOf(error: unknown): string {

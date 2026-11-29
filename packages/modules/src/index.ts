@@ -136,7 +136,7 @@ export { encodeParams } from './scrolls/params.js';
 export { serveScroll, type ScrollPort } from './scrolls/host.js';
 export { DEFAULT_SCROLL_LIMITS, runScroll, type RunScrollOptions } from './scrolls/session.js';
 export { inlineScrollEngine, workerScrollEngine, type ScrollWorker } from './scrolls/engines.js';
-export { SCROLL_REQUEST_TIMEOUT_MS, browseScrolls, builtInStoreScroll, createScrollRequester, resolveScroll, scrollPointer, type ScrollNetwork, type ScrollPointer } from './scrolls/lookup.js';
+export { OUTBOX_LOOKUP_MS, SCROLL_REQUEST_TIMEOUT_MS, browseScrolls, builtInStoreScroll, createScrollRequester, resolveScroll, scrollPointer, type ScrollNetwork, type ScrollPointer } from './scrolls/lookup.js';
 export { DEFAULT_SCROLL_RELAYS, createScrollSettings, type ScrollLookup, type ScrollSettings } from './scrolls/settings.js';
 export { createScrollSlots, unfilledParams, type ScrollSlots, type SlotChoice } from './scrolls/slots.js';
 export type * from './scrolls/types.js';

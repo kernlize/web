@@ -95,7 +95,7 @@
         {#each shown as scroll (scroll.id)}
           {@const misfit = fitText(unfilledParams(scroll.params, STORE_FILLS))}
           <li class="shell-card entry">
-            <div class="icon" aria-hidden="true">{#if scroll.icon}<img src={scroll.icon} alt="" loading="lazy" referrerpolicy="no-referrer" />{:else}{scroll.name.charAt(0).toUpperCase()}{/if}</div>
+            <div class="icon" aria-hidden="true">{scroll.name.charAt(0).toUpperCase()}{#if scroll.icon}<img src={scroll.icon} alt="" loading="lazy" referrerpolicy="no-referrer" onerror={(event) => event.currentTarget.remove()} />{/if}</div>
             <div class="text">
               <h4>{scroll.name}</h4>
               {#if scroll.description}<p class="description">{scroll.description}</p>{/if}
@@ -161,9 +161,13 @@
     place-items: center;
     font-weight: 700;
     overflow: hidden;
+    position: relative;
   }
 
+  /* Over the initial, which shows when the image cannot load. */
   .icon img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     object-fit: cover;

@@ -21,9 +21,11 @@
     onopen: (plan: MountPlan) => void;
     onopenmember: (member: StackGrantMember, choice: GrantChoices, remember: boolean) => Promise<void>;
     onopenall: (problem: string | null) => void;
+    /** Open Settings at the servers, where the scroll relays are. */
+    onrelays?: () => void;
   }
 
-  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall }: Props = $props();
+  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall, onrelays }: Props = $props();
 
   type Tab = 'store' | 'stacks' | 'scrolls' | 'installed' | 'recent';
 
@@ -152,7 +154,7 @@
       <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} onchangescroll={() => (tab = 'scrolls')} />
     {:else if tab === 'scrolls'}
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so Scrolls shows the built-in and two samples.</p>{/if}
-      <ScrollBrowser {kernl} onused={() => (tab = 'store')} />
+      <ScrollBrowser {kernl} {onrelays} onused={() => (tab = 'store')} />
     {:else if tab === 'stacks'}
       <StackBrowser {kernl} {busy} onopenstack={pickStack} onopenmember={openMember} />
     {:else if tab === 'installed'}
@@ -177,6 +179,11 @@
 </div>
 
 <style>
+  /* The window centres what it holds; the launcher fills it, so a short list keeps the window's width. */
+  .launcher {
+    width: 100%;
+  }
+
   .tabs {
     display: flex;
     gap: 0.25rem;

@@ -96,6 +96,13 @@ describe('createScrollRequester', () => {
     expect(asked[0]?.relays).toEqual(['wss://base.com/', 'wss://upper.com/']);
   });
 
+  test('goes ahead with the base relays when relay lists do not arrive in time', async () => {
+    const { network, asked } = fake(() => of());
+    const slow = { ...network, loadReplaceable: () => new Promise<void>(() => undefined), outboxLookupMs: 5 };
+    await lastValueFrom(createScrollRequester(slow, () => ['wss://base.com/'])(request({ kinds: [1], authors: [key('a')] })), { defaultValue: undefined });
+    expect(asked[0]?.relays).toEqual(['wss://base.com/']);
+  });
+
   test('looks up at most 20 authors', async () => {
     const authors = Array.from({ length: 25 }, (_, index) => index.toString(16).padStart(64, '0'));
     const { network, loaded } = fake();

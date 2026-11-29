@@ -3,7 +3,7 @@ import type { KernelContext, KernlModule } from '@kernlize/kernel';
 import type { ConnectedEventCache } from '../cache/connect.js';
 import { CATALOG_EMIT_MS, CATALOG_LIMIT, CATALOG_SETTLE_MS, catalogRelays, hintsFor, loadCatalog, streamCatalog, type LoadCatalogOptions } from '../catalog/fetch.js';
 import type { CatalogEntry } from '../catalog/entry.js';
-import { streamScrollListing, type CatalogListing } from '../catalog/scroll-listing.js';
+import { listingScroll, streamScrollListing, type CatalogListing } from '../catalog/scroll-listing.js';
 import type { AppletCatalog } from '../catalog/types.js';
 import type { ScrollsApi } from '../scrolls/types.js';
 
@@ -30,7 +30,7 @@ function scrollListing(context: KernelContext, scrolls: ScrollsApi, options: Loa
     emitMs: options.emitMs ?? CATALOG_EMIT_MS,
     chosen: () => {
       const choice = scrolls.slots.get(STORE_SLOT);
-      return choice.kind === 'event' ? { id: choice.id, name: choice.name, builtIn: false, pubkey: choice.pubkey, size: 0, sha256: '' } : undefined;
+      return choice.kind === 'event' ? { id: choice.id, name: choice.name, builtIn: false, pubkey: choice.pubkey, size: 0, sha256: '' } : listingScroll(scrolls.builtIn());
     },
   });
 }

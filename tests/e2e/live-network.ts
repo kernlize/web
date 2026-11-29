@@ -70,7 +70,7 @@ function matches(filter: Filter, event: VerifiedEvent): boolean {
   return Object.entries(filter).every(([key, values]) => !key.startsWith('#') || !Array.isArray(values) || event.tags.some((tag) => tag[0] === key.slice(1) && values.includes(tag[1] ?? '')));
 }
 
-function answer(socket: WebSocketRoute, behaviour: RelayBehaviour, applet: SignedApplet, onLookup: () => void): void {
+function answer(socket: WebSocketRoute, behaviour: RelayBehaviour, held: readonly VerifiedEvent[], onLookup: () => void): void {
   if (behaviour === 'down') {
     void socket.close({ code: 1011, reason: 'down' });
     return;
@@ -80,7 +80,7 @@ function answer(socket: WebSocketRoute, behaviour: RelayBehaviour, applet: Signe
     if (verb !== 'REQ' || behaviour === 'silent') return;
     // A lookup names one applet; the store's catalogue listing asks for every manifest kind instead.
     if (filters.some((filter) => filter.ids !== undefined || filter['#d'] !== undefined)) onLookup();
-    if (behaviour === 'holds' && filters.some((filter) => matches(filter, applet.event))) socket.send(JSON.stringify(['EVENT', subId, applet.event]));
+    if (behaviour === 'holds') for (const event of held) if (filters.some((filter) => matches(filter, event))) socket.send(JSON.stringify(['EVENT', subId, event]));
     socket.send(JSON.stringify(['EOSE', subId]));
   });
 }
@@ -103,16 +103,16 @@ export function generalRelays(behaviour: RelayBehaviour): Record<string, RelayBe
 }
 
 /**
- * Route every secure websocket and the named blob hosts. A relay host not listed is down, so the
+ * Route every secure websocket and the named blob hosts; a relay that holds serves the applet and any `extra` events. A relay host not listed is down, so the
  * shell's built-in servers never reach the real network from a test.
  */
-export async function fakeNetwork(page: Page, applet: SignedApplet, relays: Readonly<Record<string, RelayBehaviour>>, blobs: Readonly<Record<string, 'has' | 'down'>>): Promise<FakeNetwork> {
+export async function fakeNetwork(page: Page, applet: SignedApplet, relays: Readonly<Record<string, RelayBehaviour>>, blobs: Readonly<Record<string, 'has' | 'down'>>, extra: readonly VerifiedEvent[] = []): Promise<FakeNetwork> {
   const network: FakeNetwork = { dialled: [], blobRequests: [], lookups: [] };
   // Secure sockets only: every relay the shell knows is one, and a dev server's own plain socket is left alone.
   await page.routeWebSocket(/^wss:\/\//, (socket) => {
     const { host } = new URL(socket.url());
     network.dialled.push(host);
-    answer(socket, relays[host] ?? 'down', applet, () => network.lookups.push(host));
+    answer(socket, relays[host] ?? 'down', [applet.event, ...extra], () => network.lookups.push(host));
   });
   for (const [host, state] of Object.entries(blobs)) {
     await page.route(`https://${host}/**`, async (route) => {

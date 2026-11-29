@@ -20,6 +20,17 @@ export const SCROLL_REQUEST_TIMEOUT_MS = 15_000;
 /** At most this many authors have their relay lists looked up for one request. */
 const OUTBOX_AUTHORS = 20;
 
+/**
+ * The longest a scroll request or lookup waits for relay lists before going ahead with the relays
+ * it has. Lists add to the base and never gate it, so a slow indexer only loses the extras.
+ *
+ * @example
+ * ```ts
+ * createScrollRequester({ ...network, outboxLookupMs: OUTBOX_LOOKUP_MS }, base);
+ * ```
+ */
+export const OUTBOX_LOOKUP_MS = 3000;
+
 /** What looking up and answering scrolls needs from the shell. */
 export interface ScrollNetwork {
   readonly pool: Pick<ApplesaucePool, 'request'>;
@@ -29,6 +40,8 @@ export interface ScrollNetwork {
   /** Cached matches, listed before any relay answers. */
   readonly cache?: (filters: Filter[]) => Promise<NostrEvent[]>;
   readonly timeoutMs?: number;
+  /** How long relay lists are waited for; {@link OUTBOX_LOOKUP_MS} by default. */
+  readonly outboxLookupMs?: number;
 }
 
 const STORE_PARAMS = Object.freeze([
@@ -79,7 +92,10 @@ function withoutCache({ cache: _cache, ...network }: ScrollNetwork): ScrollNetwo
 
 async function listsOf(network: ScrollNetwork, pubkeys: readonly string[], pick: (list: NostrEvent) => string[]): Promise<string[]> {
   const keys = pubkeys.slice(0, OUTBOX_AUTHORS);
-  await Promise.all(keys.map((pubkey) => network.loadReplaceable({ kind: 10002, pubkey })));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const bound = new Promise<void>((resolve) => (timer = setTimeout(resolve, network.outboxLookupMs ?? OUTBOX_LOOKUP_MS)));
+  await Promise.race([Promise.all(keys.map((pubkey) => network.loadReplaceable({ kind: 10002, pubkey }))), bound]);
+  clearTimeout(timer);
   return keys.flatMap((pubkey) => {
     const list = network.store.getReplaceable(10002, pubkey);
     return list ? pick(list) : [];

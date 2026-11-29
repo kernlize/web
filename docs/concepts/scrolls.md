@@ -27,7 +27,7 @@ slot('store') → the built-in, or one event id
 ```
 
 - **The built-in reproduces the old query.** `scrolls/store` asks the apps and super tiers for `{kinds:[35129,15129],limit:500}` and for the withdrawals (`{kinds:[5],"#k":["35129","15129"]}`), as the store did before. A test checks the bytes the shell ships against that.
-- **Relays.** A request that names its own relays goes there, at most eight; a name that is not a `ws(s)://` address is dropped. Otherwise it goes to the relays kernl would use for it anyway. Its `authors` add their write relays, and its `#p` keys add their read relays (NIP-65), for at most 20 keys. They add to kernl's relays and never replace them.
+- **Relays.** A request that names its own relays goes there, at most eight; a name that is not a `ws(s)://` address is dropped. Otherwise it goes to the relays kernl would use for it anyway. Its `authors` add their write relays, and its `#p` keys add their read relays (NIP-65), for at most 20 keys. They add to kernl's relays and never replace them, and kernl waits at most 3 s for those relay lists (`OUTBOX_LOOKUP_MS`) before asking without them.
 - **Fit.** A scroll fits the store when every parameter it requires is one the store fills by name: `me` (you), `limit`, and `publishers` (comma-separated hex keys, since NIP-5C has no list type). The Scrolls tab lists scrolls that fit; "Show all" lists the rest and says what each one needs.
 - **Swap.** Choosing a scroll runs it once without the network: every request is answered at once and empty. The confirm shows the first requests it makes. Using it saves a pointer to its event id. Kind 1227 is a regular event, so those bytes never change; a publisher's new version is a new choice.
 - **Failure.** A scroll that cannot be found, is not a scroll, or stops leaves the store empty with one line saying why, and offers the built-in. kernl does not quietly fall back.
@@ -49,7 +49,7 @@ slot('store') → the built-in, or one event id
 
 ## Where scrolls are looked for
 
-Settings → Servers → "Scroll relays" lists the relays the Scrolls tab reads. They default to relay.napplet.soy, nos.lol and relay.primal.net. The list belongs to the scrolls module (`kernl:scrolls:lookup:v1`), not to the kernel's [relay tiers](./relay-tiers.md). The switch "Also ask the publisher's outbox" is on by default. When you look a scroll up by address, it also asks that publisher's NIP-65 write relays.
+Settings → Servers → "Scroll relays" lists the relays the Scrolls tab reads; with none of them holding a scroll, the tab says so and links there. They default to relay.napplet.soy, nos.lol and relay.primal.net. The list belongs to the scrolls module (`kernl:scrolls:lookup:v1`), not to the kernel's [relay tiers](./relay-tiers.md). The switch "Also ask the publisher's outbox" is on by default. When you look a scroll up by address, it also asks that publisher's NIP-65 write relays.
 
 ## Gaps found in NIP-5C
 

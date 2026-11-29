@@ -8,7 +8,7 @@ export { encodeParams } from './params.js';
 export { serveScroll, type ScrollPort } from './host.js';
 export { DEFAULT_SCROLL_LIMITS, runScroll, type RunScrollOptions } from './session.js';
 export { inlineScrollEngine, workerScrollEngine, type ScrollWorker } from './engines.js';
-export { SCROLL_REQUEST_TIMEOUT_MS, browseScrolls, builtInStoreScroll, createScrollRequester, resolveScroll, scrollPointer, type ScrollNetwork, type ScrollPointer } from './lookup.js';
+export { OUTBOX_LOOKUP_MS, SCROLL_REQUEST_TIMEOUT_MS, browseScrolls, builtInStoreScroll, createScrollRequester, resolveScroll, scrollPointer, type ScrollNetwork, type ScrollPointer } from './lookup.js';
 export { DEFAULT_SCROLL_RELAYS, createScrollSettings, type ScrollLookup, type ScrollSettings } from './settings.js';
 export { createScrollSlots, unfilledParams, type ScrollSlots, type SlotChoice } from './slots.js';
 export { scrollsModule, type ScrollsModuleOptions } from '../modules/scrolls.js';

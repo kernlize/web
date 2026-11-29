@@ -49,14 +49,14 @@ describe('streamScrollListing', () => {
 
   test('a run that errors ends failed, naming its scroll', async () => {
     const lists = await listing(scrollsRunning(throwError(() => new Error('denied:scroll'))));
-    expect(lists).toEqual([{ entries: [], scroll: listingScroll(builtInStoreScroll()), state: 'failed', reason: 'denied:scroll', requests: [], received: 0, ignored: 0 }]);
+    expect(lists).toEqual([{ entries: [], state: 'running', requests: [], received: 0, ignored: 0 }, { entries: [], scroll: listingScroll(builtInStoreScroll()), state: 'failed', reason: 'denied:scroll', requests: [], received: 0, ignored: 0 }]);
   });
 
   test('a lookup that fails ends failed with the slot’s choice, or with no scroll', async () => {
     const chosen = listingScroll(builtInStoreScroll());
     const rejecting = { scrollFor: () => Promise.reject(new Error('boom')), run: () => of() };
-    expect(await listing(rejecting, { chosen: () => chosen })).toEqual([{ entries: [], scroll: chosen, state: 'failed', reason: 'unavailable:scroll-failed', requests: [], received: 0, ignored: 0 }]);
+    expect(await listing(rejecting, { chosen: () => chosen })).toEqual([{ entries: [], scroll: chosen, state: 'running', requests: [], received: 0, ignored: 0 }, { entries: [], scroll: chosen, state: 'failed', reason: 'unavailable:scroll-failed', requests: [], received: 0, ignored: 0 }]);
     const throwingText = { scrollFor: () => Promise.reject('not an error'), run: () => of() };
-    expect(await listing(throwingText)).toEqual([{ entries: [], state: 'failed', reason: 'unavailable:scroll-failed', requests: [], received: 0, ignored: 0 }]);
+    expect(await listing(throwingText)).toEqual([{ entries: [], state: 'running', requests: [], received: 0, ignored: 0 }, { entries: [], state: 'failed', reason: 'unavailable:scroll-failed', requests: [], received: 0, ignored: 0 }]);
   });
 });

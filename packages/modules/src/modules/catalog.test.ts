@@ -7,6 +7,7 @@ import type { KernelContext, RelayTier } from '@kernlize/kernel';
 import type { CatalogListing } from '../catalog/scroll-listing.js';
 import type { AppletCatalog } from '../catalog/types.js';
 import { parseScroll } from '../scrolls/event.js';
+import { builtInStoreScroll } from '../scrolls/lookup.js';
 import type { ScrollsApi } from '../scrolls/types.js';
 import { catalogModule } from './catalog.js';
 import { scrollsModule } from './scrolls.js';
@@ -90,13 +91,14 @@ describe('the catalogue with the scrolls module', () => {
     expect(seen.at(-1)).toEqual({ entries: [], scroll, state: 'failed', reason: 'unavailable:scroll-not-found', requests: [], received: 0, ignored: 0 });
   });
 
-  test('a failed lookup with the built-in in the slot names no scroll', async () => {
+  test('a failed lookup with the built-in in the slot names the built-in', async () => {
     const { catalog, apis } = setup(false);
     const builtIn = { kind: 'built-in' } as const;
-    apis.scrolls = { slots: { get: () => builtIn, changes: () => of(builtIn) }, scrollFor: () => Promise.reject(new Error('unavailable:scroll-gone')) } as unknown as ScrollsApi;
+    apis.scrolls = { builtIn: builtInStoreScroll, slots: { get: () => builtIn, changes: () => of(builtIn) }, scrollFor: () => Promise.reject(new Error('unavailable:scroll-gone')) } as unknown as ScrollsApi;
     const seen = follow(catalog.listing());
     await vi.waitFor(() => expect(seen.at(-1)?.state).toBe('failed'));
-    expect(seen.at(-1)).not.toHaveProperty('scroll');
+    expect(seen[0]).toMatchObject({ state: 'running', scroll: { name: 'kernl store', builtIn: true } });
+    expect(seen.at(-1)?.scroll).toMatchObject({ name: 'kernl store', builtIn: true });
     expect(seen.at(-1)?.reason).toBe('unavailable:scroll-gone');
   });
 
