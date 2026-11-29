@@ -26,6 +26,7 @@ import './kernl-dm.js';
 import './group-sessions.js';
 import './kernl-bridges.js';
 import './catalog.js';
+import './catalog-versions.js';
 import './unnamed-applets.js';
 import './stacks.js';
 import './intents.js';

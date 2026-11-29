@@ -10,6 +10,8 @@ With the scrolls module loaded, as both presets load it, the store lists whateve
 
 Each manifest becomes a `CatalogEntry` (`toCatalogEntry`) only when its signature verifies, so a relay cannot list an applet under someone else's name. Its bytes are not fetched; they are verified when the user opens it, exactly as for a pasted address. Repeated versions collapse to the newest per catalogue id (`newestEntries`).
 
+An applet's versions are listed on request: `kernl.catalog.versions(versionCoordinate(manifest))` (`streamVersions`) asks for the applet's own manifest and every pinned version (kind 5129) whose `a` or `A` tag names it, and lists only those its publisher signed. The shell shows them in an applet window's Info, with its author, description and address; each pinned version opens from there by its `nevent` address.
+
 | Entry field | From the manifest |
 | --- | --- |
 | `title`, `description` | the title tag and content; an untitled applet is named by its identifier |

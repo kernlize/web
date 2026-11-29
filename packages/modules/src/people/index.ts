@@ -4,4 +4,4 @@
  * @packageDocumentation
  */
 export { peopleModule } from '../modules/people.js';
-export { PERSON_HINT_TIMEOUT_MS, createPeople, parsePerson, type People, type PeopleOptions, type PersonPointer } from '../people/person.js';
+export { PERSON_HINT_TIMEOUT_MS, createPeople, parsePerson, personAddress, type People, type PeopleOptions, type PersonPointer } from '../people/person.js';
