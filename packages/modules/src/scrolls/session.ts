@@ -103,7 +103,7 @@ export function runScroll(createEngine: () => ScrollEngine, scroll: Pick<ScrollD
           return;
         case 'display': {
           const event = session.seen.get(message.id);
-          if (event && !session.run.displayed.includes(event)) update({ displayed: [...session.run.displayed, event] });
+          if (event && !session.run.displayed.some((shown) => shown.id === event.id)) update({ displayed: [...session.run.displayed, event] });
           return;
         }
         case 'log':

@@ -100,8 +100,8 @@ class ScrollHost {
       this.endSub(message.sub);
       return;
     }
-    const handle = this.add({ kind: 'event', event: message.event });
-    this.call(() => exports.on_event?.(message.sub, handle, 0));
+    const event = message.event;
+    this.call(() => exports.on_event?.(message.sub, this.add({ kind: 'event', event }), 0));
   }
 
   private endSub(sub: number): void {
