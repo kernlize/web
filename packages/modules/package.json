@@ -1,7 +1,7 @@
 {
   "name": "@kernlize/modules",
   "version": "0.3.2",
-  "description": "kernl's modules over the kernel: messaging, bridges, downloads, uploads, the catalog, stacks, gamepad, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, the theme, settings, social actions, keys and the window manager",
+  "description": "kernl's modules over the kernel: messaging, bridges, downloads, uploads, the catalog, scrolls, stacks, gamepad, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, the theme, settings, social actions, keys and the window manager",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -22,6 +22,10 @@
     "./catalog": {
       "types": "./dist/catalog/index.d.ts",
       "import": "./dist/catalog/index.js"
+    },
+    "./scrolls": {
+      "types": "./dist/scrolls/index.d.ts",
+      "import": "./dist/scrolls/index.js"
     },
     "./directory": {
       "types": "./dist/directory/index.d.ts",
@@ -118,6 +122,7 @@
     "@kernlize/guard": "workspace:^",
     "@kernlize/kernel": "workspace:^",
     "@kernlize/messaging": "workspace:^",
+    "@noble/hashes": "^2.4.0",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",
     "applesauce-accounts": "^7.1.0",
     "applesauce-common": "^7.1.1",

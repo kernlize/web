@@ -53,16 +53,17 @@ test('the live settings show every default relay and file server by its own host
   // Every section is read once, which also draws it: the lists below are spread over Servers and Connections.
   const settings = await expectCleanSettings(page, 'live settings');
   // The shell's own relay lists, the file servers uploads use while the identity has chosen none (D-033),
-  // and the general relays again, which introduce people while the person has chosen none (D-043).
-  const defaults = [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS, ...core.DEFAULT_RELAY_TIERS.super];
+  // the general relays again, which introduce people while the person has chosen none (D-043), and where scrolls are looked for (D-078).
+  const defaults = [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS, ...core.DEFAULT_RELAY_TIERS.super, ...core.DEFAULT_SCROLL_RELAYS];
   const shown = await page.locator('[data-address]').evaluateAll((items) => items.map((item) => item.getAttribute('data-address')));
   expect(shown.sort()).toEqual([...defaults].sort());
   // Every one is shown by its own host, nothing dropped and no nickname, even where the host holds a word the shell avoids (D-051).
   await settings.getByRole('tab', { name: 'Servers' }).click();
-  for (const address of [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS]) {
+  for (const address of [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS, ...core.DEFAULT_SCROLL_RELAYS]) {
     await expect(settings.locator(`[data-address="${address}"]`).first()).toContainText(new URL(address).host);
   }
-  await expect(page.getByText('relay.napplet.soy', { exact: true })).toBeVisible();
+  // It is both an applet relay and a scroll relay by default.
+  await expect(page.getByText('relay.napplet.soy', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove relay.napplet.soy from Applet relays' })).toBeVisible();
   // A read-only account can neither sign nor decrypt, so private, legacy, ratchet and group messages all ask for a different account (D-016).
   await settings.getByRole('tab', { name: 'Messages' }).click();

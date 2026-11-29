@@ -29,6 +29,7 @@ export default defineConfig({
     // One entry per module, so a host bundles only the modules it lists (#75).
     'bridges/index': 'src/bridges/index.ts',
     'catalog/index': 'src/catalog/index.ts',
+    'scrolls/index': 'src/scrolls/index.ts',
     'directory/index': 'src/directory/index.ts',
     'downloads/index': 'src/downloads/index.ts',
     'uploads/index': 'src/uploads/index.ts',

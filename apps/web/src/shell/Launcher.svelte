@@ -11,6 +11,7 @@
   import { installStack, missedWords, openStack, resolveStack } from './stack-opening';
   import StackReview from './StackReview.svelte';
   import StoreBrowser from './StoreBrowser.svelte';
+  import ScrollBrowser from './ScrollBrowser.svelte';
 
   interface Props {
     kernl: ShellKernl;
@@ -20,11 +21,13 @@
     onopen: (plan: MountPlan) => void;
     onopenmember: (member: StackGrantMember, choice: GrantChoices, remember: boolean) => Promise<void>;
     onopenall: (problem: string | null) => void;
+    /** Open Settings at the servers, where the scroll relays are. */
+    onrelays?: () => void;
   }
 
-  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall }: Props = $props();
+  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall, onrelays }: Props = $props();
 
-  type Tab = 'store' | 'stacks' | 'installed' | 'recent';
+  type Tab = 'store' | 'stacks' | 'scrolls' | 'installed' | 'recent';
 
   // The address the shell resolves stays in state; the search field is cleared once an applet is
   // found, so a raw address is never echoed back in the summary (D-006).
@@ -137,6 +140,7 @@
     <div class="tabs" role="tablist" aria-label="Applets">
       <button type="button" role="tab" aria-selected={tab === 'store'} class:on={tab === 'store'} onclick={() => (tab = 'store')}>Store</button>
       <button type="button" role="tab" aria-selected={tab === 'stacks'} class:on={tab === 'stacks'} onclick={() => (tab = 'stacks')}>Stacks</button>
+      <button type="button" role="tab" aria-selected={tab === 'scrolls'} class:on={tab === 'scrolls'} onclick={() => (tab = 'scrolls')}>Scrolls</button>
       <button type="button" role="tab" aria-selected={tab === 'installed'} class:on={tab === 'installed'} onclick={() => (tab = 'installed')}>Yours</button>
       {#if recent.length}
         <button type="button" role="tab" aria-selected={tab === 'recent'} class:on={tab === 'recent'} onclick={() => (tab = 'recent')}>Recent</button>
@@ -147,7 +151,10 @@
 
     {#if tab === 'store'}
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so the store shows its three sample applets. Sign in to the live shell to browse every published applet.</p>{/if}
-      <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} />
+      <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} onchangescroll={() => (tab = 'scrolls')} />
+    {:else if tab === 'scrolls'}
+      {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so Scrolls shows the built-in and two samples.</p>{/if}
+      <ScrollBrowser {kernl} {onrelays} onused={() => (tab = 'store')} />
     {:else if tab === 'stacks'}
       <StackBrowser {kernl} {busy} onopenstack={pickStack} onopenmember={openMember} />
     {:else if tab === 'installed'}
@@ -172,6 +179,11 @@
 </div>
 
 <style>
+  /* The window centres what it holds; the launcher fills it, so a short list keeps the window's width. */
+  .launcher {
+    width: 100%;
+  }
+
   .tabs {
     display: flex;
     gap: 0.25rem;

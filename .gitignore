@@ -13,3 +13,5 @@ docs/.vitepress/cache/
 docs/.vitepress/dist/
 .aislop/history.jsonl
 .DS_Store
+scrolls/dist/
+scrolls/shipped/

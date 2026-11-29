@@ -8,6 +8,7 @@ import { createPreviewTorrentClient } from './offline-torrent';
 import type { ShellTheme } from './shell-theme';
 import { SHELL_CHORDS } from './shortcuts';
 import { loadWebTorrent } from './webtorrent-client';
+import { createShellScrollEngine } from './scroll-engine';
 
 /**
  * The real kernel and kernl's modules over parts that live in the page (D-068). The kernel, the
@@ -17,7 +18,7 @@ import { loadWebTorrent } from './webtorrent-client';
 async function preview(host: KernlHost, theme: ShellTheme | undefined): Promise<Booted> {
   const [preset, samples] = await Promise.all([import('@kernlize/preset'), import('./sample-applets').then((module) => module.loadSampleApplets())]);
   const downloads = createShellDownloads({ storage: host.storage, client: createPreviewTorrentClient(), open: (uri) => host.openLink(uri), inKernl: true });
-  const parts = preset.previewPreset({ ...samples, torrent: downloads.torrent, ...(theme ? { theme } : {}) });
+  const parts = preset.previewPreset({ ...samples, torrent: downloads.torrent, scrolls: { engine: () => createShellScrollEngine() }, ...(theme ? { theme } : {}) });
   const kernl = preset.createKernl({ ...parts.options(host), builtins: [MESSAGES_APPLET] });
   return { kernl, mode: 'preview', downloads };
 }
@@ -30,7 +31,7 @@ async function live(host: KernlHost, theme: ShellTheme | undefined): Promise<Boo
   // kernl.run runs the kernel with kernl's preset (D-068). Naming the modules is what types `kernl.theme`, the only thing that may publish a colour change (D-064).
   // A shell that names them hands the theme, the event cache, its reserved shortcuts and its torrent engine to the modules; `createKernl` reads none of them (D-062).
   // The settings form is the host's `settings.present` renderer, which the settings module draws through (D-067).
-  const modules = preset.kernlPreset({ eventCache: openShellEventCache, shortcuts: { reserved: SHELL_CHORDS }, torrent: downloads.torrent, ...(theme ? { theme } : {}) });
+  const modules = preset.kernlPreset({ scrolls: { engine: () => createShellScrollEngine() }, eventCache: openShellEventCache, shortcuts: { reserved: SHELL_CHORDS }, torrent: downloads.torrent, ...(theme ? { theme } : {}) });
   const sessionCache = browserOutboxCache();
   const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCache: sessionCache } : host, builtins: [MESSAGES_APPLET], modules });
   NostrConnectSigner.pool = kernl.pool;

@@ -21,6 +21,7 @@
     "@kernlize/messaging": "workspace:^",
     "@kernlize/modules": "workspace:^",
     "@kernlize/preset": "workspace:^",
+    "@kernlize/scrolls": "workspace:^",
     "@kernlize/ui-model": "workspace:^",
     "applesauce-accounts": "^7.1.0",
     "applesauce-signers": "^7.1.0",
