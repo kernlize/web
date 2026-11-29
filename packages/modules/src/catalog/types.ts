@@ -2,6 +2,7 @@ import type { Observable } from 'rxjs';
 import type { CatalogEntry } from './entry.js';
 import type { LoadCatalogOptions } from './fetch.js';
 import type { CatalogListing } from './scroll-listing.js';
+import type { AppletVersion, VersionOptions } from './versions.js';
 
 /** The applet store's catalogue. */
 export interface AppletCatalog {
@@ -15,4 +16,6 @@ export interface AppletCatalog {
    * module it lists the store's own query, as `stream` does.
    */
   listing(options?: LoadCatalogOptions): Observable<CatalogListing>;
+  /** Every version of one applet its publisher published, given as `versionCoordinate` gives it; completes when every relay has finished. */
+  versions(coordinate: string, options?: VersionOptions): Observable<readonly AppletVersion[]>;
 }

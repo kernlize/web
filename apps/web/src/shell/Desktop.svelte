@@ -4,6 +4,7 @@
   import type { GrantChoices } from '@kernlize/ui-model';
   import type { Booted, MountPlan, Session, StorageLike } from './contract';
   import FirewallPanel from './FirewallPanel.svelte';
+  import AppletInfo from './AppletInfo.svelte';
   import GrantsPanel from './GrantsPanel.svelte';
   import { createReloader } from './reload';
   import InspectorPanel from './InspectorPanel.svelte';
@@ -44,7 +45,7 @@
   const { booted, session, storage, windows, guardLog, traffic, opener, onproblem, onsignout }: Props = $props();
   const kernl = $derived(booted.kernl);
 
-  type Overlay = { kind: 'grants'; windowId: string } | { kind: 'inspect'; windowId: string } | { kind: 'guard' } | { kind: 'firewall' } | { kind: 'downloads' };
+  type Overlay = { kind: 'grants'; windowId: string } | { kind: 'inspect'; windowId: string } | { kind: 'info'; windowId: string } | { kind: 'guard' } | { kind: 'firewall' } | { kind: 'downloads' };
 
   let overlay = $state.raw<Overlay | null>(null);
   /** The store is a window like any other (D-048); it is opened at an address when one was shared. */
@@ -105,6 +106,14 @@
   const reload = $derived(createReloader({ kernl, windows, onproblem }));
   const grantsWindow = $derived(overlay?.kind === 'grants' ? windows.get(overlay.windowId) : undefined);
   const inspectedWindow = $derived(overlay?.kind === 'inspect' ? windows.get(overlay.windowId) : undefined);
+  const infoWindow = $derived(overlay?.kind === 'info' ? windows.get(overlay.windowId) : undefined);
+  /** Hand the person to whichever applet opens profiles: their default, their choice, or one from the store. */
+  function showPerson(pubkey: string): void {
+    overlay = null;
+    void kernl.intents.open('napplet:profile/open', { payload: { pubkey } }).then((result) => {
+      if (!result.ok && result.error !== 'user cancelled') onproblem('The profile could not be opened', 'No applet took it.');
+    });
+  }
   // A closed window's messages go with it.
   $effect(() => traffic.retain(new Set(windows.windows.map((win) => win.id))));
 
@@ -250,7 +259,7 @@
 
   <div class="desk" bind:this={desk} role="presentation">
     <div class="wallpaper" onpointerdown={() => windows.blur()}></div>
-    <WindowLayer {windows} {traffic} ongrants={(windowId) => openOverlay({ kind: 'grants', windowId })} oninspect={(windowId) => openOverlay({ kind: 'inspect', windowId })} onreload={(windowId) => void reload(windowId)}>
+    <WindowLayer {windows} {traffic} ongrants={(windowId) => openOverlay({ kind: 'grants', windowId })} oninspect={(windowId) => openOverlay({ kind: 'inspect', windowId })} oninfo={(windowId) => openOverlay({ kind: 'info', windowId })} onreload={(windowId) => void reload(windowId)}>
       {#snippet panel(win)}
         {@const video = sessionOfPanel(win.panel)}
         {#if video !== undefined}
@@ -260,7 +269,7 @@
           <SettingsWindow {kernl} mode={booted.mode} downloads={booted.downloads} section={settingsSection} opened={settingsOpened} onsection={chooseSettingsSection} />
         {:else}
           {#key launcherOpened}
-            <Launcher {kernl} mode={booted.mode} {storage} initialAddress={launcherAddress} onopen={openPlan} onopenmember={openStackMember} onopenall={finishStack} onrelays={() => openSettings('servers')} />
+            <Launcher {kernl} mode={booted.mode} {storage} initialAddress={launcherAddress} onopen={openPlan} onopenmember={openStackMember} onopenall={finishStack} onrelays={() => openSettings('servers')} onperson={showPerson} />
           {/key}
         {/if}
       {/snippet}
@@ -277,6 +286,8 @@
       <GrantsPanel {kernl} win={grantsWindow} {guardLog} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'inspect' && inspectedWindow}
       <InspectorPanel win={inspectedWindow} {traffic} onclose={() => (overlay = null)} />
+    {:else if overlay?.kind === 'info' && infoWindow}
+      <AppletInfo {kernl} summary={infoWindow.plan.summary} onperson={showPerson} onopen={openLauncher} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'guard'}
       <GuardPanel {kernl} {guardLog} {windows} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'firewall'}

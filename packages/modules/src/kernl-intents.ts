@@ -1,7 +1,8 @@
 import { Subscription, type Observable } from 'rxjs';
 import type { ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import { createIntentService } from '@kehto/services';
-import type { HandlerChoice, HandlerPrompt, Intents, KernlHost, RelayTiers, ApplesaucePool, MountedApplet } from '@kernlize/kernel';
+import type { IntentBehavior, IntentResult } from '@napplet/core';
+import { SHELL_SENDER, type HandlerChoice, type HandlerPrompt, type Intents, type KernlHost, type RelayTiers, type ApplesaucePool, type MountedApplet } from '@kernlize/kernel';
 import { createHandlerDefaults, type PreferenceSigner } from './intents/defaults.js';
 import { createIntentDelivery } from './intents/delivery.js';
 import { createInstalledApplets, type InstalledApplets } from './intents/installed.js';
@@ -37,6 +38,9 @@ const FAILURES: Readonly<Record<string, string>> = {
   'unavailable:window': 'It could not be opened.',
   'unavailable:handler': 'It is no longer installed.',
 };
+
+/** A queryless convention identity, `napplet:<archetype>/<action>`. */
+const CONVENTION = /^napplet:([a-z0-9-]+)\/([a-z0-9-]+)$/;
 
 /** What the user is told when the host itself failed while opening the handler. */
 const UNREACHABLE = 'It could not be reached.';
@@ -116,7 +120,7 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
     installed,
     defaults,
     ...(deps.choose ? { choose: deps.choose } : {}),
-    describeSender: titleOf,
+    describeSender: (sender) => (sender === SHELL_SENDER ? undefined : titleOf(sender)),
     deliver: (params) =>
       deliver(params).catch((error: Error) => {
         const body = error.message === 'unavailable:delivery' && params.behavior?.focus === false
@@ -126,6 +130,18 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
         throw error;
       }),
   });
+
+  // The router keeps one request per sender while it asks, so the shell's own requests go one at a time.
+  let shellQueue: Promise<unknown> = Promise.resolve();
+  function open(convention: string, options: { readonly payload?: unknown; readonly behavior?: IntentBehavior } = {}): Promise<IntentResult> {
+    const [, archetype, action] = CONVENTION.exec(convention) ?? [];
+    if (!archetype || !action) return Promise.resolve({ ok: false, error: 'invalid convention' });
+    const request = { archetype, action, convention, ...options };
+    const result = shellQueue.then(() => router.invoke(request, { sender: SHELL_SENDER }));
+    // A request that fails still lets the next one go.
+    shellQueue = Promise.allSettled([result]);
+    return result;
+  }
 
   const service = createIntentService({ resolver: router, resolveSender: (windowId) => handles.get(windowId)?.summary.manifest.catalogId });
   const subscriptions = new Subscription();
@@ -146,6 +162,7 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
       uninstall: (catalogId) => installed.remove(catalogId),
       record: (summary) => installed.install(summary),
       defaults,
+      open,
     },
     close: () => subscriptions.unsubscribe(),
   };

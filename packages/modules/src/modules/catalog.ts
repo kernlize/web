@@ -6,6 +6,7 @@ import type { CatalogEntry } from '../catalog/entry.js';
 import { listingScroll, streamScrollListing, type CatalogListing } from '../catalog/scroll-listing.js';
 import type { AppletCatalog } from '../catalog/types.js';
 import type { ScrollsApi } from '../scrolls/types.js';
+import { streamVersions } from '../catalog/versions.js';
 
 /** The slot the store's scroll is chosen in. */
 const STORE_SLOT = 'store';
@@ -87,6 +88,7 @@ export function catalogModule(): KernlModule<'catalog', AppletCatalog> {
             if (!found) return directListing(context, { ...cached, ...options });
             return found.slots.changes(STORE_SLOT).pipe(switchMap(() => scrollListing(context, found, options)));
           },
+          versions: (coordinate, options = {}) => streamVersions(context.pool, context.tiers, coordinate, { store: context.eventStore, ...options }),
         },
       };
     },

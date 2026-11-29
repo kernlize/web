@@ -73,7 +73,7 @@
       <p class="shell-muted">{prompt.options.length ? 'Applets in the store that can do it:' : 'None of your applets can do this yet. These in the store can:'}</p>
       {#if prompt.recommended}
         <div class="shell-card row">
-          <p>{prompt.source} suggests an applet for this.</p>
+          <p>{prompt.source ?? 'It'} suggests an applet for this.</p>
           <button type="button" class="shell-button" disabled={busy} onclick={() => review(prompt.recommended ?? '')}>See it</button>
         </div>
       {/if}

@@ -10,6 +10,8 @@ With the scrolls module loaded, as both presets load it, the store lists whateve
 
 Each manifest becomes a `CatalogEntry` (`toCatalogEntry`) only when its signature verifies, so a relay cannot list an applet under someone else's name. Its bytes are not fetched; they are verified when the user opens it, exactly as for a pasted address. Repeated versions collapse to the newest per catalogue id (`newestEntries`).
 
+An applet's versions are listed on request: `kernl.catalog.versions(versionCoordinate(manifest))` (`streamVersions`) asks for the applet's own manifest and every pinned version (kind 5129) whose `a` or `A` tag names it, and lists only those its publisher signed. The shell shows them in an applet window's Info, with its author, description and address; each pinned version opens from there by its `nevent` address.
+
 | Entry field | From the manifest |
 | --- | --- |
 | `title`, `description` | the title tag and content; an untitled applet is named by its identifier |
@@ -54,6 +56,8 @@ The handler is chosen in this order:
 5. Otherwise the user chooses. The chooser says what was asked ("Notes wants to open a profile."), lists the installed applets that can do it with the user's preferred ones first, and offers **Always use it to open a profile**.
 
 When nothing installed can take the request, the chooser opens on the store, narrowed to applets that accept the convention, with any recommendation offered first. The user reviews the applet's grants as for any first run and picks **Use this applet**; the shell installs it and the request goes to it. If the user cancels, the asking applet is told `no handler` (or `user cancelled` when it had handlers to choose from).
+
+An author's name in the store's list, under **Authors** (everyone behind the listed applets) or in **Recent** opens their page in the store. It shows a short profile (name, NIP-05 address marked valid once their domain names their key, the start of their description) and then the applets they published, asked of the catalogue relays for that publisher. **View profile** on that page, and the author's name in a review (where grants are chosen) or in **Info**, ask a profile applet instead. `kernl.intents.open('napplet:profile/open', { payload: { pubkey } })` goes through the same router as an applet's request, so the person's default takes it, or they choose ("Open a profile with which applet?"). The handler hears `SHELL_SENDER` as the sender ([D-079](../decisions.md#d-079)).
 
 Once the request is accepted, the asking applet is told yes and the shell owns delivery. It reuses a window only if it started with `intent` and its verified manifest declares the requested convention. It brings a reused or newly opened handler forward unless the request specifies `focus: false`. In that case a reused window stays where it is, and a new window opens behind the existing windows without taking focus, in any layout. A new handler opens under its existing grants, and the shell checks that the opened release still declares the convention. Delivery waits for kehto's recipient check to confirm that the target session is live and can receive `intent.deliver`. A fresh hidden window cannot finish its handshake until shown, so the user may need to show it and retry. If delivery expires, the user sees a notice such as "Profiles could not take the request" and why.
 

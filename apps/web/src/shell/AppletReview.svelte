@@ -15,11 +15,13 @@
     /** Where "Remember grants" is kept. Without it the grants are always remembered and the checkbox is not shown. */
     storage?: StorageLike;
     onback: () => void;
+    /** Show who published it; without it their name is plain text. */
+    onperson?: (pubkey: string) => void;
     /** Called after the user's grant choices were written. Throw to show an error. */
     onconfirm: (summary: AppletSummary) => Promise<void>;
   }
 
-  const { kernl, summary, action, storage, onback, onconfirm }: Props = $props();
+  const { kernl, summary, action, storage, onback, onperson, onconfirm }: Props = $props();
 
   const input: GrantInput = {
     requires: summary.requires,
@@ -67,7 +69,7 @@
 <article class="summary" aria-live="polite">
   <header>
     <h3>{summary.title}</h3>
-    <p class="shell-muted"><Publisher {kernl} applet={summary} /></p>
+    <p class="shell-muted"><Publisher {kernl} applet={summary} {onperson} avatar /></p>
   </header>
   {#if summary.description}<p>{summary.description}</p>{/if}
   {#if accepts}<p class="shell-muted">Other applets can ask it to {accepts}.</p>{/if}

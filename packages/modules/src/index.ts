@@ -127,7 +127,9 @@ export { createDirectSignaling, DIRECT_MAX_PAYLOAD_BYTES, DIRECT_SIGNAL_KIND, DI
 export { PERSON_HINT_TIMEOUT_MS, createPeople, parsePerson, type People, type PeopleOptions, type PersonPointer } from './people/person.js';
 export { locateRecipients, locateSendRecipients } from './messaging/locate-recipients.js';
 export { createProfiles, toProfileCard, type ProfileCard, type ProfileLoader, type ProfilePointer, type Profiles, type ProfilesOptions } from './profiles/profiles.js';
+export { NIP05_TIMEOUT_MS, createNip05Verifier, type Nip05Options, type Nip05Status } from './profiles/nip05.js';
 export { addressOf, newestEntries, toCatalogEntry, type CatalogEntry } from './catalog/entry.js';
+export { streamVersions, versionCoordinate, type AppletVersion, type VersionOptions } from './catalog/versions.js';
 export { CATALOG_EMIT_MS, CATALOG_LIMIT, CATALOG_SETTLE_MS, CATALOG_TIMEOUT_MS, catalogRelays, hintsFor, loadCatalog, streamCatalog, type LoadCatalogOptions } from './catalog/fetch.js';
 export { listingScroll, streamScrollListing, type CatalogListing, type ListingScroll, type ScrollListingOptions } from './catalog/scroll-listing.js';
 export { fuzzyScore, popularTopics, searchCatalog, type CatalogQuery, type TopicCount } from './catalog/search.js';

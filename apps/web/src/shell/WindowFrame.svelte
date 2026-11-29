@@ -130,6 +130,8 @@
   .window.compact .title-bar {
     border-radius: 0;
     cursor: default;
+    gap: 0.2rem;
+    padding: 0 0.2rem 0 0.4rem;
   }
 
   .window.compact :global(.shell-badge),
@@ -142,10 +144,10 @@
     gap: 0;
   }
 
-  /* A phone-width bar holds Inspect, with its count, Reload, Grants, Minimise and Close beside the title. */
+  /* A phone-width bar holds Info, Inspect with its count, Reload, Grants, Minimise and Close beside the title. */
   .window.compact .buttons :global(.shell-button) {
-    padding-inline: 0.25rem;
-    font-size: 0.68rem;
+    padding-inline: 0.15rem;
+    font-size: 0.65rem;
   }
 
   .window.hidden {
