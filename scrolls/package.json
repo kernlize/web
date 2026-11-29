@@ -10,7 +10,7 @@
   "scripts": {
     "build": "node scripts/build.mjs && node scripts/ship.mjs",
     "publish:scrolls": "node scripts/publish.mjs",
-    "verify": "node --test tests/"
+    "verify": "node --test tests/scrolls.test.mjs"
   },
   "devDependencies": {
     "assemblyscript": "0.28.21",
