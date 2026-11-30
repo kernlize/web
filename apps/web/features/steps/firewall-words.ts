@@ -23,8 +23,12 @@ Then('its rows are {string}', (world: FirewallWordsWorld, rows: string) => {
   expect(firewallLines(world.firewallQuestion as FirewallSummary).map((line) => `${line.label}=${line.value}`).join('; ')).toBe(rows);
 });
 
+Then('the firewall note reads {string}', (world: FirewallWordsWorld, note: string) => {
+  expect(firewallNote(world.firewallQuestion as FirewallSummary)).toBe(note);
+});
+
 Then('the firewall notes for {string} each say why the person is asked', (_world: FirewallWordsWorld, kinds: string) => {
-  const notes = kinds.split(',').map((kind) => firewallNote(kind as FirewallSummary['kind']));
+  const notes = kinds.split(',').map((kind) => firewallNote({ kind: kind as FirewallSummary['kind'], requests: [] }));
   expect(new Set(notes).size).toBe(notes.length);
   for (const note of notes) expect(note.split(' ').length).toBeLessThanOrEqual(12);
 });
@@ -32,16 +36,17 @@ Then('the firewall notes for {string} each say why the person is asked', (_world
 Then('the firewall\'s words never name the protocol', () => {
   const kinds: FirewallSummary['kind'][] = ['link', 'access', 'request'];
   const choices: FirewallChoice[] = ['allow-once', 'allow-session', 'allow-always', 'deny'];
+  const asked = (kind: FirewallSummary['kind']): Pick<FirewallSummary, 'kind' | 'requests'> => ({ kind, requests: [{ kind: 'access', domain: 'relay', operation: 'access', target: 'relay' }] });
   const words = [
-    ...kinds.flatMap((kind) => [firewallNote(kind), firewallTitle({ kind, requests: [{ kind: 'access', domain: 'relay', operation: 'access', target: 'relay' }] }), ...choices.map((choice) => choiceWords(choice, kind))]),
+    ...kinds.flatMap((kind) => [firewallNote({ kind, requests: [] }), firewallTitle(asked(kind)), ...choices.map((choice) => choiceWords(choice, asked(kind)))]),
     ...RULE_ACTIONS.map(actionWords),
     decisionWords({ request: { kind: 'access', domain: 'relay', operation: 'access', target: 'relay' }, effect: 'allow', lifetime: 'always' }),
   ];
   for (const text of words) expect(namesProtocol(text), text).toBe(false);
 });
 
-Then('the {string} answer to a {string} question reads {string}', (_world: FirewallWordsWorld, choice: FirewallChoice, kind: FirewallSummary['kind'], words: string) => {
-  expect(choiceWords(choice, kind)).toBe(words);
+Then('the {string} answer to a {string} question reads {string}', (world: FirewallWordsWorld, choice: FirewallChoice, kind: FirewallSummary['kind'], words: string) => {
+  expect(choiceWords(choice, world.firewallQuestion ?? { kind, requests: [] })).toBe(words);
 });
 
 Then('the firewall answer {string} that is {string} for {string} reads {string}', (_world: FirewallWordsWorld, request: string, effect: FirewallDecision['effect'], lifetime: FirewallDecision['lifetime'], words: string) => {

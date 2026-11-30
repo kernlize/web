@@ -229,11 +229,18 @@ Feature: Shell words
     Examples:
       | kind    | requests                                                                                                           | title                                 | rows                                                   |
       | link    | [{"kind":"resource","domain":"link","operation":"link.open","target":"https://example.org/a?b=1"}]                 | Open a link outside kernl             | Link=https://example.org/a?b=1; Leads to=example.org   |
+      | link    | [{"kind":"resource","domain":"link","operation":"link.open","target":"nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqy28wumn8ghj7un9d3shjtnyv9kh2uewd9hszrthwden5te0dehhxtnvdakqqrtjda6hgum5wgkhxarpw3esedljyh"}] | Look up a linked applet               | Applet link=nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqy28wumn8ghj7un9d3shjtnyv9kh2uewd9hszrthwden5te0dehhxtnvdakqqrtjda6hgum5wgkhxarpw3esedljyh; Relays=relay.damus.io, nos.lol |
+      | link    | [{"kind":"resource","domain":"link","operation":"link.open","target":"nostr:naddr1qq"}]                         | Open a link outside kernl             | Link=nostr:naddr1qq; Leads to=nostr:naddr1qq |
+      | link    | [{"kind":"resource","domain":"link","operation":"link.open","target":"nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqqxhymm4w3ehgu3dwd6xzarngunn95"}] | Look up a linked applet               | Applet link=nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqqxhymm4w3ehgu3dwd6xzarngunn95 |
       | link    | [{"kind":"resource","domain":"link","operation":"link.open","target":"mailto:ada@example.org"}]                    | Open a link outside kernl             | Link=mailto:ada@example.org; Leads to=your mail app    |
       | link    | [{"kind":"resource","domain":"link","operation":"link.open","target":"not an address"}]                            | Open a link outside kernl             | Link=not an address; Leads to=not an address           |
       | access  | [{"kind":"access","domain":"relay","operation":"access","target":"relay"}]                                         | Use network                           | Uses=network                                           |
       | access  | [{"kind":"access","domain":"relay","operation":"access","target":"relay"},{"kind":"access","domain":"dm","operation":"access","target":"dm"},{"kind":"access","domain":"upload","operation":"access","target":"upload"}] | Use network, messages and uploads | Uses=network; Uses=messages; Uses=uploads |
       | request | [{"kind":"network","domain":"relay","operation":"relay.network","target":"wss://one.example"},{"kind":"network","domain":"relay","operation":"relay.network","target":"wss://one.example"},{"kind":"resource","domain":"notify","operation":"notify.send","target":"x"}] | Go ahead with a request | Reaches=one.example; For=notifications |
+
+  Scenario: an applet link says what the person will be able to review
+    Given a firewall question of kind "link" about '[{"kind":"resource","domain":"link","operation":"link.open","target":"nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqqxhymm4w3ehgu3dwd6xzarngunn95"}]'
+    Then the firewall note reads "You can review its permissions before it opens."
 
   Scenario: every firewall question carries one short line, and nothing names the protocol
     Then the firewall notes for "link,access,request" each say why the person is asked
@@ -251,6 +258,15 @@ Feature: Shell words
       | allow-always  | access  | Always allow           |
       | deny          | access  | Don’t allow            |
 
+  Scenario Outline: an applet link's answers say what they do
+    Given a firewall question of kind "link" about '[{"kind":"resource","domain":"link","operation":"link.open","target":"nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqy28wumn8ghj7un9d3shjtnyv9kh2uewd9hszrthwden5te0dehhxtnvdakqqrtjda6hgum5wgkhxarpw3esedljyh"}]'
+    Then the "<choice>" answer to a "link" question reads "<words>"
+
+    Examples:
+      | choice     | words         |
+      | allow-once | Look up applet |
+      | deny       | Cancel        |
+
   Scenario Outline: an answer in force reads as what it lets through and for how long
     Then the firewall answer '<request>' that is "<effect>" for "<lifetime>" reads "<words>"
 
@@ -259,6 +275,7 @@ Feature: Shell words
       | {"kind":"access","domain":"relay","operation":"access","target":"relay"}                        | allow  | always   | network: allowed, kept across visits                            |
       | {"kind":"network","domain":"relay","operation":"relay.network","target":"wss://one.example"}    | deny   | session  | network, reaching one.example: refused, until its window closes |
       | {"kind":"resource","domain":"link","operation":"link.open","target":"https://example.org/a"}    | allow  | session  | opening example.org: allowed, until its window closes           |
+      | {"kind":"resource","domain":"link","operation":"link.open","target":"nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqy28wumn8ghj7un9d3shjtnyv9kh2uewd9hszrthwden5te0dehhxtnvdakqqrtjda6hgum5wgkhxarpw3esedljyh"} | allow  | session  | looking up a linked applet: allowed, until its window closes     |
 
   Scenario Outline: a rule is read at its own target and followed down to the wider ones
     Given firewall rules '<rules>'

@@ -3,6 +3,8 @@
   import { onMount } from 'svelte';
   import './shell.css';
   import { boot } from './boot';
+  import AppletLinkReview from './AppletLinkReview.svelte';
+  import { AppletLinkQueue } from './applet-link-queue.svelte';
   import AppletSettings from './AppletSettings.svelte';
   import ConsentDialog from './ConsentDialog.svelte';
   import { ConsentQueue } from './consent-queue.svelte';
@@ -35,6 +37,7 @@
   const storage = new URLSearchParams(location.search).get('preview') === '1' ? scopedStorage(pickStorage(), PREVIEW_STORAGE_PREFIX) : pickStorage();
   const notices = new NoticeStore();
   const consent = new ConsentQueue();
+  const appletLinks = new AppletLinkQueue();
   const firewall = new FirewallQueue();
   const windows = new WindowStore(createShellWindowManager(storage));
   const guardLog = new GuardLog();
@@ -46,7 +49,7 @@
   const notifier = createShellNotifier(notices);
   const opener: AppletOpener = {};
   const shortcuts: ShortcutRunner = {};
-  const host = createHost({ storage, consent, firewall, settings, permissions, notifier, notices, windows, handlers, replies, opener, shortcuts });
+  const host = createHost({ storage, consent, firewall, appletLinks, settings, permissions, notifier, notices, windows, handlers, replies, opener, shortcuts });
   /** The bell, its list and the pop-ups, once the shell is up with a notifications module (D-081). */
   let notifications = $state.raw<ShellNotifications | undefined>(undefined);
 
@@ -146,6 +149,7 @@
     else if (firewall.current) firewall.answer(undefined);
     else if (replies.current) replies.answer(undefined);
     else if (settings.current) settings.close();
+    else if (appletLinks.current) appletLinks.cancel();
     else if (handlers.current) handlers.answer(undefined);
     else if (desktop?.closeTopOverlay()) root?.focus();
     else return false;
@@ -163,7 +167,7 @@
   // A key an applet had no shortcut for comes back through the core, so these work while an applet has focus.
   // A dialog holds the keyboard while it is open, so a key an applet sends then was not typed by the person (D-054).
   shortcuts.run = (key) => {
-    if (!(consent.current || permissions.current || firewall.current || replies.current || settings.current || handlers.current)) runShortcut(key);
+    if (!(consent.current || permissions.current || firewall.current || replies.current || settings.current || appletLinks.current || handlers.current)) runShortcut(key);
   };
 
   function onKeydown(event: KeyboardEvent): void {
@@ -173,6 +177,7 @@
   async function signOut(): Promise<void> {
     for (const win of [...windows.windows, ...windows.panels]) windows.close(win.id);
     while (firewall.current) firewall.answer(undefined);
+    while (appletLinks.model.current()) appletLinks.model.answer(false);
     while (handlers.current) handlers.answer(undefined);
     while (replies.current) replies.answer(undefined);
     while (settings.current) settings.close();
@@ -211,6 +216,14 @@
     {#key settings.current}
       <AppletSettings prompt={settings.current} onclose={() => settings.close()} />
     {/key}
+  {/if}
+
+  {#if booted && session && appletLinks.current}
+    <div inert={!!(firewall.current || consent.current)}>
+      {#key appletLinks.current}
+        <AppletLinkReview kernl={booted.kernl} request={appletLinks.current} {storage} {windows} queue={appletLinks} />
+      {/key}
+    </div>
   {/if}
 
   {#if firewall.current && !consent.current}

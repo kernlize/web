@@ -163,8 +163,8 @@ export interface GrantChoice {
 export interface ReviewedStart {
   /** Whether a mounted instance already runs with the reviewed startup domains. */
   canReuse(plan: MountPlan): boolean;
-  /** Plan under the grants now in force. Await the mount before leaving the review. */
-  plan(): Promise<MountPlan>;
+  /** Plan under the grants now in force. Await the mount before leaving the review. Pass `install: false` to record installation separately. */
+  plan(options?: { readonly install?: boolean }): Promise<MountPlan>;
 }
 
 /** User-facing grant operations. Everything here is per applet identity and reversible. */

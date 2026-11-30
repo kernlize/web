@@ -31,13 +31,13 @@
           <div><dt>{line.label}</dt><dd>{line.value}</dd></div>
         {/each}
       </dl>
-      <p id="firewall-note" class="shell-muted note">{firewallNote(summary.kind)}</p>
+      <p id="firewall-note" class="shell-muted note">{firewallNote(summary)}</p>
       {#if waiting > 0}<p class="shell-muted note" role="status">{waiting} more {waiting === 1 ? 'question is' : 'questions are'} waiting.</p>{/if}
     </div>
     <div class="shell-actions">
-      <button type="button" class="shell-button" bind:this={denyButton} onclick={() => onanswer('deny')}>{choiceWords('deny', summary.kind)}</button>
+      <button type="button" class="shell-button" bind:this={denyButton} onclick={() => onanswer('deny')}>{choiceWords('deny', summary)}</button>
       {#each allows as choice, index (choice)}
-        <button type="button" class="shell-button" class:primary={index === 0} onclick={() => onanswer(choice)}>{choiceWords(choice, summary.kind)}</button>
+        <button type="button" class="shell-button" class:primary={index === 0} onclick={() => onanswer(choice)}>{choiceWords(choice, summary)}</button>
       {/each}
     </div>
   </section>

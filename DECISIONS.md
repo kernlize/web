@@ -1349,3 +1349,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** A repeated stream or interleaved burst takes fewer of the 200 retained rows. Problem rows can still age out, and the header and Inspect button counts still cover the window's lifetime. The log shows representative payloads for unmarked repeats, not a complete request/reply trace.
 
 **Reversal cost.** Drop the fold and lookback arguments at the shell's call site to go back to one row per message.
+
+## D-083 · A link names relays, and the shell says which ones before it dials
+
+**Context.** NAP-LINK lets a shell choose the destination of a link, including inside itself, and a named applet's `naddr` carries relay hints written by the applet that sent it. Honouring those hints lets an applet holding only `link` steer which servers the shell contacts, before the person has seen anything; ignoring them makes an address that works when pasted into the launcher fail when clicked, because the applet's own relay is not in the `apps` tier.
+
+**Decision.** A link's hints are used and filtered: `wss:` only, no loopback, private, local or internal host, one spelling per relay (`appletLinkTarget`). The lookup prompt names the hosts it will ask, beside the address, so the person sees where their shell is about to connect before allowing it. A `nostr:` link that names no named applet — a profile, a note, another kind, an address with a query or fragment, text around the address — is answered `unsupported-scheme` before the firewall asks, rather than questioned about an applet the shell would then refuse. The manifest's own `server` hosts are not disclosed at that point: they come from the signed manifest the person is about to review, and the review names its publisher and artifact.
+
+**Consequences.** The hints an applet sends cannot reach a plain-text socket, the person's own machine or their local network, and the question a link raises says what it will dial. The hints are asked in the same round as the shell's `apps` tier, and the `super` tier follows when neither holds the manifest, so a hint the shell cannot reach cannot stop a lookup its own relays would answer. The firewall rule for `link.open` still decides whether the question is put at all: a person who allowed links from an applet lets the lookup happen without it, and still sees the review before the target runs.
+
+**Reversal cost.** Low. The filter is one function, `appletLinkTarget`; the refusal is one wrapper around kehto's link service. Dropping either changes no wire format.

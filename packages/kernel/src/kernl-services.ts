@@ -25,9 +25,11 @@ import {
   type Uploader,
 } from '@kehto/services';
 import type { Theme } from '@napplet/nap/theme/types';
-import type { EventTemplate, NostrEvent } from '@napplet/core';
+import type { EventTemplate, NappletMessage, NostrEvent } from '@napplet/core';
 import { createBridgeRegistry, createBridgeResourceResolver, type BridgeContext, type BridgeRegistry, type ResourceResolveInit } from '@kernlize/bridges';
-import type { KernlHost, RelayTiers } from './types.js';
+import type { AppletSummary, KernlHost, RelayTiers } from './types.js';
+import type { AskChannel } from './asks/channel.js';
+import { appletLinkTarget, type AppletLinkPointer } from './applets/link.js';
 import { createKernlMedia, type KernlMedia } from './media/kernl-media.js';
 import type { ApplesaucePool } from './applesauce/relay-hooks.js';
 import { createAppletRelayService, createOutboxRelayPool } from './applesauce/relay-backend.js';
@@ -54,7 +56,7 @@ export function isTheme(value: Record<string, unknown> | undefined): value is Re
 }
 
 /**
- * Protocols an applet may ask the shell to open.
+ * Protocols an applet may ask the shell to open outside itself.
  *
  * @example
  * ```ts
@@ -76,6 +78,10 @@ export interface KernlServiceDeps {
   /** Gates the outbox service's publishes, which kehto signs without naming the window. */
   readonly consent: SigningConsent;
   readonly host: Pick<KernlHost, 'notify' | 'openLink' | 'storage' | 'outboxCache' | 'outboxCacheStorage'>;
+  /** The kernel's questions to the person; without it an applet link is refused. */
+  readonly asks: AskChannel;
+  /** The verified applet a window runs, which a link it sends is attributed to. */
+  readonly appletOf: (windowId: string) => AppletSummary | undefined;
   /** The bridges module's registry; without it the `resource` domain is not offered and the shell plays only what applets play themselves. */
   readonly bridges?: BridgeRegistry;
   /** The hooks NAP-NOTIFY reaches, the kernel's notification router's (D-081); without them each notification is drawn by `host.notify`. */
@@ -344,13 +350,63 @@ function gateOutboxPublish(outbox: ServiceHandler, consent: SigningConsent): Ser
   };
 }
 
+/** A NAP-LINK request as it arrives, before kehto validates its fields. */
+interface LinkOpenRequest extends NappletMessage {
+  readonly id?: unknown;
+  readonly url?: unknown;
+}
+
+/** The answer kehto sends for a link it will not open. */
+interface LinkOpenRefusal extends NappletMessage {
+  readonly id: string;
+  readonly status: 'denied';
+  readonly error: string;
+}
+
+/** Whether a `link.open` message names something the shell cannot open as an applet. */
+function refusesAppletLink(message: NappletMessage): boolean {
+  if (message.type !== 'link.open') return false;
+  const link = message as LinkOpenRequest;
+  // kehto drops a link whose id it cannot answer; refusing it here would answer a message it ignores.
+  if (typeof link.id !== 'string' || link.id.length === 0 || link.id.length > 256) return false;
+  return typeof link.url === 'string' && /^nostr:/i.test(link.url) && appletLinkTarget(link.url) === undefined;
+}
+
+/**
+ * Refuse a `nostr:` link that names no named applet before kehto puts it to the person. NAP-LINK lets
+ * the shell choose the destination, and a profile, a note, another kind or a malformed address is no
+ * applet to look up: answering `unsupported-scheme` keeps the question for the links the shell can
+ * act on, instead of asking about one it will then refuse (D-056).
+ *
+ * @param link - kehto's link service.
+ * @returns The same service, refusing what is not an applet address before the firewall asks.
+ * @example
+ * ```ts
+ * registry.link = appletLinksOnly(createLinkService({ open }));
+ * ```
+ */
+function appletLinksOnly(link: ServiceHandler): ServiceHandler {
+  return {
+    ...link,
+    handleMessage(windowId, message, send) {
+      if (refusesAppletLink(message)) {
+        const refusal: LinkOpenRefusal = { type: 'link.open.result', id: (message as LinkOpenRequest).id as string, status: 'denied', error: 'unsupported-scheme' };
+        send(refusal);
+        return;
+      }
+      link.handleMessage(windowId, message, send);
+    },
+  };
+}
+
 /**
  * Register kehto's reference services over the shell's applesauce layer.
  *
  * `relay`, `identity`, `theme`, `notify`, `link`, `resource`,
  * and `outbox` are wired; every network path goes through the one pool, every
  * resource fetch through the bridge registry's SSRF policy, links open only
- * over `https:` and `mailto:`, notifications surface through the host, outbox
+ * over `https:` and `mailto:` externally, or are put to the person as the
+ * review of a linked applet. Notifications surface through the host, outbox
  * publishes pass the consent gate before they are signed, and remote tools are
  * called under each window's own key. An applet's shortcut runs in the focused
  * window only.
@@ -385,14 +441,27 @@ export function createKernlServices(deps: KernlServiceDeps): KernlServices {
     notify: createNotifyService(deps.notify ?? {
       present: ({ windowId, message }) => deps.host.notify({ title: message.title, windowId, tone: 'info', ...(message.body ? { body: message.body } : {}) }),
     }),
-    link: createLinkService({
-      allowedProtocols: LINK_PROTOCOLS,
-      // kehto calls this only after the firewall let this exact link through, so the host need not ask again (D-056).
-      open: ({ url }) => {
-        deps.host.openLink(url.href, { approved: true });
-        return { status: 'opened' };
+    link: appletLinksOnly(createLinkService({
+      allowedProtocols: [...LINK_PROTOCOLS, 'nostr:'],
+      // Kehto authorizes this exact link before either the lookup or external navigation (D-056).
+      async open({ windowId, url, signal }) {
+        if (url.protocol !== 'nostr:') {
+          deps.host.openLink(url.href, { approved: true });
+          return { status: 'opened' };
+        }
+        const source = deps.appletOf(windowId);
+        if (!source) return { status: 'denied' };
+        // The wrapper above refused every `nostr:` link that is not a named applet before kehto asked.
+        const pointer = appletLinkTarget(url.href) as AppletLinkPointer;
+        const opened = await deps.asks.ask({
+          kind: 'link.open-applet', windowId, applet: source.identity,
+          facts: { source: source.title, pointer },
+          defaultText: { title: 'Open an applet link' },
+          ...(signal ? { signal } : {}),
+        });
+        return { status: opened ? 'opened' : 'denied' };
       },
-    }),
+    })),
     // The firewall approves a web address's server before it is contacted (D-056); a bridge's reason becomes a NAP-RESOURCE code (D-055).
     ...(deps.bridges ? { resource } : {}),
     media: media.handler,

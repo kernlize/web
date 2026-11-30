@@ -4,7 +4,7 @@ import type { ApprovalSignal, RelayEventResult, ServiceHandler, ServiceRuntimeCo
 import type { NappletMessage, NostrFilter } from '@napplet/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { createIndexedDbOutboxCache } from '../../../../apps/web/src/shell/outbox-indexeddb.js';
-import { createKernlServices, createRelayTiers, type OutboxCacheBacking } from '@kernlize/kernel';
+import { createAskChannel, createKernlServices, createRelayTiers, type OutboxCacheBacking } from '@kernlize/kernel';
 import { After, Given, Then, When } from 'quickpickle';
 import { expect, vi } from 'vitest';
 import { allowAllSigning, createFakePool, MemoryStorage, signEvent, type CoreWorld, type ReqMessage } from './world.js';
@@ -37,6 +37,8 @@ function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking) 
     auth: { getSigner: () => null, getUserPubkey: () => identity },
     consent: allowAllSigning,
     host: { storage, outboxCacheStorage: storage, ...(outboxCache ? { outboxCache } : {}), notify() {}, openLink() {} },
+    asks: createAskChannel({ host: {} }),
+    appletOf: () => undefined,
     shortcuts: { isFocused: () => true },
     resolveIdentity: () => artifact ? { dTag: 'test-tree', aggregateHash: artifact } : null,
   }).registry.outbox as ServiceHandler;

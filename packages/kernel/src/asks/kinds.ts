@@ -4,7 +4,7 @@ import type { NostrEvent } from 'applesauce-core/helpers';
 import type { SettingsPrompt } from '../applets/applet-config.js';
 import type { NoticeKind } from '../notifications/types.js';
 import type { DownloadQuestion, UploadDetails } from './facts.js';
-import type { AppletIdentity, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
+import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
 
 /**
  * Every question the kernel puts to the person, by kind: the facts the host receives, kernl's own
@@ -22,6 +22,8 @@ export interface AskKinds {
   readonly 'connection.direct': { readonly facts: { readonly requirements: readonly PermissionRequirement[] }; readonly text: ConsentSummary; readonly answer: boolean };
   /** A request a firewall rule says to ask about, such as opening a link. `undefined` dismisses it, and with no renderer it is refused (D-056). Withdrawn after ten minutes. */
   readonly 'firewall.approve': { readonly facts: FirewallSummary; readonly text: { readonly title: string }; readonly answer: FirewallChoice | undefined };
+  /** Review the applet a link names before it runs: the host resolves and verifies the address, then shows what it found. False cancels without installing or opening it. */
+  readonly 'link.open-applet': { readonly facts: { readonly source: string; readonly pointer: Extract<AppletPointer, { kind: 'address' }> }; readonly text: { readonly title: string }; readonly answer: boolean };
   /** Which applet takes a request one applet made of another. `undefined` cancels it; with no renderer kehto refuses a request no default settles. */
   readonly 'intent.choose-handler': { readonly facts: HandlerPrompt; readonly text: { readonly title: string }; readonly answer: HandlerChoice | undefined };
   /** Which provider carries a reply to someone who wrote through another. `undefined` dismisses it, which stops the send; with no renderer the order picks. */
@@ -79,7 +81,7 @@ export type AskRenderers = { readonly [K in AskKind]?: AskRenderer<K> };
  * ASK_KINDS.includes('sign.replace'); // true
  * ```
  */
-export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upload.file', 'download.add', 'connection.direct', 'firewall.approve', 'intent.choose-handler', 'messaging.choose-reply', 'settings.present', 'notify.permission']);
+export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upload.file', 'download.add', 'connection.direct', 'firewall.approve', 'link.open-applet', 'intent.choose-handler', 'messaging.choose-reply', 'settings.present', 'notify.permission']);
 
 /**
  * The answer each kind gets when no renderer draws it, when its renderer fails, or when the window
@@ -96,6 +98,7 @@ export const ASK_REFUSALS: { readonly [K in AskKind]: AskAnswer<K> } = Object.fr
   'download.add': false,
   'connection.direct': false,
   'firewall.approve': undefined,
+  'link.open-applet': false,
   'intent.choose-handler': undefined,
   'messaging.choose-reply': undefined,
   'settings.present': undefined,

@@ -1,5 +1,6 @@
 import { createAskRenderers } from '@kernlize/ui-model';
 import type { AskRenderers, KernlHost, StorageLike } from './contract';
+import type { AppletLinkQueue } from './applet-link-queue.svelte';
 import type { ConsentQueue } from './consent-queue.svelte';
 import type { FirewallQueue } from './firewall-queue.svelte';
 import type { HandlerQueue } from './handler-queue.svelte';
@@ -15,6 +16,7 @@ import type { WindowStore } from './window-store.svelte';
 interface HostDeps {
   readonly storage: StorageLike;
   readonly consent: Pick<ConsentQueue, 'model'>;
+  readonly appletLinks: Pick<AppletLinkQueue, 'model'>;
   readonly firewall: Pick<FirewallQueue, 'model'>;
   readonly settings: Pick<SettingsQueue, 'model'>;
   readonly notices: NoticeStore;
@@ -78,6 +80,7 @@ function asksFor(deps: HostDeps): AskRenderers {
     'download.add': consent,
     'connection.direct': consent,
     'firewall.approve': deps.firewall.model,
+    'link.open-applet': deps.appletLinks.model,
     'intent.choose-handler': deps.handlers.model,
     'messaging.choose-reply': deps.replies.model,
     'settings.present': deps.settings.model,
@@ -105,7 +108,7 @@ export function createHost(deps: HostDeps): KernlHost {
       const report = describeStop(reason, details, Date.now());
       deps.windows.markRevoked(windowId, report);
       // A stopped applet's questions go with it, each answered with its refusal (#74).
-      for (const queue of [deps.consent, deps.firewall, deps.handlers, deps.replies, deps.settings, deps.permissions]) queue.model.dismissWindow(windowId);
+      for (const queue of [deps.consent, deps.firewall, deps.appletLinks, deps.handlers, deps.replies, deps.settings, deps.permissions]) queue.model.dismissWindow(windowId);
       deps.notifier.raise('shell.applet-stopped', { title: `${title} was stopped`, body: report.words, windowId });
     },
   };

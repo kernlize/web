@@ -27,6 +27,7 @@ export interface AppletOptions {
   readonly optional?: readonly string[];
   /** The artifact; {@link APPLET_HTML} by default. */
   readonly html?: string;
+  readonly title?: string;
 }
 
 /** Sign a named applet manifest whose artifact is `options.html`, {@link APPLET_HTML} by default. */
@@ -42,7 +43,7 @@ export function signApplet(options: AppletOptions): SignedApplet {
     tags: [
       ['d', 'feed'],
       ['x', hash],
-      ['title', 'Feed applet'],
+      ['title', options.title ?? 'Feed applet'],
       ...(options.requires ?? ['identity', 'outbox']).map((domain) => ['R', domain]),
       ...(options.optional ?? ['config', 'theme', 'cvm']).map((domain) => ['O', domain]),
       ...options.servers.map((server) => ['server', server]),
@@ -106,21 +107,22 @@ export function generalRelays(behaviour: RelayBehaviour): Record<string, RelayBe
  * Route every secure websocket and the named blob hosts; a relay that holds serves the applet and any `extra` events. A relay host not listed is down, so the
  * shell's built-in servers never reach the real network from a test.
  */
-export async function fakeNetwork(page: Page, applet: SignedApplet, relays: Readonly<Record<string, RelayBehaviour>>, blobs: Readonly<Record<string, 'has' | 'down'>>, extra: readonly VerifiedEvent[] = []): Promise<FakeNetwork> {
+export async function fakeNetwork(page: Page, applet: SignedApplet | readonly SignedApplet[], relays: Readonly<Record<string, RelayBehaviour>>, blobs: Readonly<Record<string, 'has' | 'down'>>, extra: readonly VerifiedEvent[] = []): Promise<FakeNetwork> {
+  const applets = Array.isArray(applet) ? applet : [applet as SignedApplet];
   const network: FakeNetwork = { dialled: [], blobRequests: [], lookups: [] };
   // Secure sockets only: every relay the shell knows is one, and a dev server's own plain socket is left alone.
   await page.routeWebSocket(/^wss:\/\//, (socket) => {
     const { host } = new URL(socket.url());
     network.dialled.push(host);
-    answer(socket, relays[host] ?? 'down', [applet.event, ...extra], () => network.lookups.push(host));
+    answer(socket, relays[host] ?? 'down', [...applets.map(({ event }) => event), ...extra], () => network.lookups.push(host));
   });
   for (const [host, state] of Object.entries(blobs)) {
     await page.route(`https://${host}/**`, async (route) => {
       network.blobRequests.push(route.request().url());
       if (state === 'down') return route.abort('connectionrefused');
-      const wanted = route.request().url().endsWith(`/${applet.hash}`);
+      const wanted = applets.find(({ hash }) => route.request().url().endsWith(`/${hash}`));
       return route.fulfill(wanted
-        ? { status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: applet.html }
+        ? { status: 200, contentType: 'application/octet-stream', headers: { 'access-control-allow-origin': '*' }, body: wanted.html }
         : { status: 404, headers: { 'access-control-allow-origin': '*' }, body: '' });
     });
   }
