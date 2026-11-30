@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { fakeNetwork, signApplet } from './live-network';
 
@@ -37,11 +37,19 @@ async function targetRecords(page: Page, publisher: string, hash: string) {
 
 test.use({ expectedConsoleError: /WebSocket|ERR_CONNECTION|NS_ERROR|can.t establish a connection/i });
 
+/** The screens this spec draws, written where `APPLET_LINK_SCREENSHOTS` points when a PR needs them. */
+async function shot(name: string, target: Locator): Promise<void> {
+  const dir = process.env.APPLET_LINK_SCREENSHOTS;
+  if (dir) await target.screenshot({ path: `${dir}/${name}.png` });
+}
+
 test('applet addresses stay internal and review verified permissions before installing', async ({ page, context }) => {
   const { frame, network, target, question, review } = await start(page);
   await frame.getByRole('button', { name: 'Stats' }).click();
   await expect(question).toBeVisible();
   await expect(question).toContainText('Toy Rocket wants to');
+  await expect(question.getByText('Relays')).toBeVisible();
+  await shot('lookup', question);
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expect(frame.locator('#out')).toHaveText('denied');
   expect(network.lookups).not.toContain('target.test');
@@ -54,6 +62,7 @@ test('applet addresses stay internal and review verified permissions before inst
   await expect(review).not.toContainText('Pretend Publisher');
   await expect(review.getByRole('group', { name: 'Required' }).getByRole('checkbox')).toBeChecked();
   await expect(review.getByRole('group', { name: 'Optional' }).getByRole('checkbox')).not.toBeChecked();
+  await shot('install-and-open', review);
   await review.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(frame.locator('#out')).toHaveText('denied');
   expect(await targetRecords(page, target.pubkey, target.hash)).toEqual({ installed: false, grants: false });
@@ -80,7 +89,7 @@ test('a linked applet without permissions says so, and Escape declines', async (
   await frame.getByRole('button', { name: 'Stats' }).click();
   await question.getByRole('button', { name: 'Look up applet' }).click();
   await expect(review.getByText('No permissions requested.', { exact: true })).toBeVisible();
-  if (process.env.APPLET_LINK_SCREENSHOT) await review.screenshot({ path: process.env.APPLET_LINK_SCREENSHOT });
+  await shot('no-permissions', review);
   await page.keyboard.press('Escape');
   await expect(frame.locator('#out')).toHaveText('denied');
   expect(await targetRecords(page, target.pubkey, target.hash)).toEqual({ installed: false, grants: false });
