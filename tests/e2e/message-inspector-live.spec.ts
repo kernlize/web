@@ -176,6 +176,7 @@ test('a request and reply burst folds without hiding the error or guard warnings
   await expect(requests.locator('pre')).toContainText('"greeting"');
   // The time stays the payload's while the row is open, and moves on once it is closed.
   await expect(requests.locator('time')).toHaveAttribute('datetime', openedAt!);
+  await proof(page, '07-open-row');
   await requests.locator('summary').click();
   await expect(requests.locator('pre')).toHaveCount(0);
   await expect(requests.locator('time')).toHaveAttribute('datetime', new Date(burstAt + 1000).toISOString());
