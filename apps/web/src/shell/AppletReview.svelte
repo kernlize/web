@@ -16,13 +16,15 @@
     /** Where "Remember grants" is kept. Without it the grants are always remembered and the checkbox is not shown. */
     storage?: StorageLike;
     onback: () => void;
+    /** Show who published it; without it their name is plain text. */
+    onperson?: (pubkey: string) => void;
     /** Called after the user's grant choices were written. Throw to show an error. */
     onconfirm?: (summary: AppletSummary) => Promise<void>;
     /** An applet link keeps this review in scope until the new window mounts. */
     linked?: { readonly source: string; readonly start: (apply: () => void) => Promise<void> };
   }
 
-  const { kernl, summary, action, storage, onback, onconfirm, linked }: Props = $props();
+  const { kernl, summary, action, storage, onback, onperson, onconfirm, linked }: Props = $props();
 
   const input: GrantInput = {
     requires: summary.requires,
@@ -78,7 +80,7 @@
 <article class="summary" aria-live="polite">
   <header>
     <h3>{#if linked}{linked.source} wants to {action === 'Open' ? 'open' : 'install and open'}{' '}{/if}{summary.title}</h3>
-    <p class="shell-muted">{#if linked}<span title={summary.publisher}>Publisher: {abbreviate(summary.publisher)}</span>{:else}<Publisher {kernl} applet={summary} />{/if}</p>
+    <p class="shell-muted">{#if linked}<span title={summary.publisher}>Publisher: {abbreviate(summary.publisher)}</span>{:else}<Publisher {kernl} applet={summary} {onperson} avatar />{/if}</p>
   </header>
   {#if summary.description}<p>{summary.description}</p>{/if}
   {#if accepts}<p class="shell-muted">Other applets can ask it to {accepts}.</p>{/if}

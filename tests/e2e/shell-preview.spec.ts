@@ -435,8 +435,8 @@ test('settings say downloads from peers happen in kernl, and sharing and mail op
 
 test('an empty desktop reads as two sentences and the sign-in choices follow the preview', async ({ page }) => {
   await page.goto(`${base}/app/?preview=1`);
-  await expect(page.getByRole('heading', { name: 'Sign in another way' })).toBeVisible();
-  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await expect(page.getByRole('list', { name: 'Ways to sign in' })).toBeVisible();
+  await page.getByRole('button', { name: /^Try the preview/ }).click();
   await expect(page.locator('.desktop .empty p')).toHaveText(/^No applets open\. (Press|Use)/);
 });
 

@@ -1,7 +1,8 @@
 import { Subscription, type Observable } from 'rxjs';
 import type { ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import { createIntentService } from '@kehto/services';
-import type { HandlerChoice, HandlerPrompt, Intents, KernlHost, RelayTiers, ApplesaucePool, MountedApplet } from '@kernlize/kernel';
+import type { IntentBehavior, IntentResult } from '@napplet/core';
+import { SHELL_SENDER, type HandlerChoice, type HandlerPrompt, type Intents, type KernlHost, type RelayTiers, type ApplesaucePool, type MountedApplet } from '@kernlize/kernel';
 import { createHandlerDefaults, type PreferenceSigner } from './intents/defaults.js';
 import { createIntentDelivery } from './intents/delivery.js';
 import { createInstalledApplets, type InstalledApplets } from './intents/installed.js';
@@ -11,7 +12,7 @@ type IntentWindow = Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>;
 
 /** What {@link createKernlIntents} needs from the composed shell. */
 export interface KernlIntentDeps {
-  readonly host: Pick<KernlHost, 'storage' | 'now' | 'notify' | 'openApplet' | 'focusApplet'>;
+  readonly host: Pick<KernlHost, 'storage' | 'now' | 'openApplet' | 'focusApplet'>;
   /** Asks the person which applet takes a request; without it, a request no default settles is refused. */
   readonly choose?: (prompt: HandlerPrompt) => Promise<HandlerChoice | undefined>;
   readonly pool: ApplesaucePool;
@@ -21,6 +22,8 @@ export interface KernlIntentDeps {
   /** Live applets and their startup domains by window id; the source of every sender identity. */
   readonly handles: ReadonlyMap<string, Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>>;
   readonly retry?: { readonly intervalMs: number; readonly attempts: number };
+  /** Where a request a handler could not take is told: the module's declared notice (D-081). */
+  readonly notify: (notice: { readonly title: string; readonly body: string }) => void;
 }
 
 /** The intent service for kehto's registry, the user-facing surface and the installed set the lifecycle writes. */
@@ -37,6 +40,9 @@ const FAILURES: Readonly<Record<string, string>> = {
   'unavailable:window': 'It could not be opened.',
   'unavailable:handler': 'It is no longer installed.',
 };
+
+/** A queryless convention identity, `napplet:<archetype>/<action>`. */
+const CONVENTION = /^napplet:([a-z0-9-]+)\/([a-z0-9-]+)$/;
 
 /** What the user is told when the host itself failed while opening the handler. */
 const UNREACHABLE = 'It could not be reached.';
@@ -79,7 +85,7 @@ function withContext(inner: ServiceHandler, hold: (context: ServiceRuntimeContex
  * @returns The service handler, the facade and the installed set.
  * @example
  * ```ts
- * const intents = createKernlIntents({ host, pool, tiers, identity, handles });
+ * const intents = createKernlIntents({ host, pool, tiers, identity, handles, notify: (notice) => context.notify({ kind: 'intents.handler-failed', ...notice }) });
  * services.registry.intent = intents.handler;
  * ```
  */
@@ -116,16 +122,28 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
     installed,
     defaults,
     ...(deps.choose ? { choose: deps.choose } : {}),
-    describeSender: titleOf,
+    describeSender: (sender) => (sender === SHELL_SENDER ? undefined : titleOf(sender)),
     deliver: (params) =>
       deliver(params).catch((error: Error) => {
         const body = error.message === 'unavailable:delivery' && params.behavior?.focus === false
           ? 'Show the applet and try again. Check that it has the grant to receive requests.'
           : FAILURES[error.message] ?? UNREACHABLE;
-        host.notify({ title: `${titleOf(params.handler)} could not take the request`, body, tone: 'warning' });
+        deps.notify({ title: `${titleOf(params.handler)} could not take the request`, body });
         throw error;
       }),
   });
+
+  // The router keeps one request per sender while it asks, so the shell's own requests go one at a time.
+  let shellQueue: Promise<unknown> = Promise.resolve();
+  function open(convention: string, options: { readonly payload?: unknown; readonly behavior?: IntentBehavior } = {}): Promise<IntentResult> {
+    const [, archetype, action] = CONVENTION.exec(convention) ?? [];
+    if (!archetype || !action) return Promise.resolve({ ok: false, error: 'invalid convention' });
+    const request = { archetype, action, convention, ...options };
+    const result = shellQueue.then(() => router.invoke(request, { sender: SHELL_SENDER }));
+    // A request that fails still lets the next one go.
+    shellQueue = Promise.allSettled([result]);
+    return result;
+  }
 
   const service = createIntentService({ resolver: router, resolveSender: (windowId) => handles.get(windowId)?.summary.manifest.catalogId });
   const subscriptions = new Subscription();
@@ -146,6 +164,7 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
       uninstall: (catalogId) => installed.remove(catalogId),
       record: (summary) => installed.install(summary),
       defaults,
+      open,
     },
     close: () => subscriptions.unsubscribe(),
   };

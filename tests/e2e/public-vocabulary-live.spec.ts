@@ -26,7 +26,7 @@ async function offline(page: Page): Promise<void> {
 async function signInReadOnly(page: Page, path = '/app/'): Promise<void> {
   await page.goto(path);
   await expect(page.getByRole('heading', { name: 'Who is at the keyboard?' })).toBeVisible();
-  await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: /^Read-only/ }).click();
   await page.getByRole('textbox', { name: 'Identity' }).fill(ACCOUNT);
   await expectClean(page, 'read-only sign-in, filled');
   await page.getByRole('button', { name: 'Continue' }).click();
@@ -40,11 +40,13 @@ test('the live sign-in names no protocol', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Who is at the keyboard?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try the preview' })).toHaveCount(0);
   await expectClean(page, 'live sign-in');
-  for (const [item, button] of [['Connect a remote signer', 'Connect'], ['Read-only', 'Choose'], ['Create a local identity', 'Create']] as const) {
-    await page.getByRole('listitem').filter({ hasText: item }).getByRole('button', { name: button }).click();
+  for (const item of ['Remote signer', 'Read-only', 'Create a local identity', 'Passkey']) {
+    await page.getByRole('button', { name: new RegExp(`^${item}`) }).click();
     await expectClean(page, `live sign-in: ${item}`);
     await page.getByRole('button', { name: 'Back' }).click();
   }
+  await page.getByRole('button', { name: /^Other sign-in options/ }).click();
+  await expectClean(page, 'live sign-in: other options');
 });
 
 test('the live settings show every default relay and file server by its own host, in words that name no protocol', async ({ page }) => {
@@ -53,16 +55,17 @@ test('the live settings show every default relay and file server by its own host
   // Every section is read once, which also draws it: the lists below are spread over Servers and Connections.
   const settings = await expectCleanSettings(page, 'live settings');
   // The shell's own relay lists, the file servers uploads use while the identity has chosen none (D-033),
-  // and the general relays again, which introduce people while the person has chosen none (D-043).
-  const defaults = [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS, ...core.DEFAULT_RELAY_TIERS.super];
+  // the general relays again, which introduce people while the person has chosen none (D-043), and where scrolls are looked for (D-078).
+  const defaults = [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS, ...core.DEFAULT_RELAY_TIERS.super, ...core.DEFAULT_SCROLL_RELAYS];
   const shown = await page.locator('[data-address]').evaluateAll((items) => items.map((item) => item.getAttribute('data-address')));
   expect(shown.sort()).toEqual([...defaults].sort());
   // Every one is shown by its own host, nothing dropped and no nickname, even where the host holds a word the shell avoids (D-051).
   await settings.getByRole('tab', { name: 'Servers' }).click();
-  for (const address of [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS]) {
+  for (const address of [...Object.values(core.DEFAULT_RELAY_TIERS).flat(), ...core.DEFAULT_FILE_SERVERS, ...core.DEFAULT_SCROLL_RELAYS]) {
     await expect(settings.locator(`[data-address="${address}"]`).first()).toContainText(new URL(address).host);
   }
-  await expect(page.getByText('relay.napplet.soy', { exact: true })).toBeVisible();
+  // It is both an applet relay and a scroll relay by default.
+  await expect(page.getByText('relay.napplet.soy', { exact: true }).first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove relay.napplet.soy from Applet relays' })).toBeVisible();
   // A read-only account can neither sign nor decrypt, so private, legacy, ratchet and group messages all ask for a different account (D-016).
   await settings.getByRole('tab', { name: 'Messages' }).click();
@@ -101,9 +104,10 @@ test('every reason the core gives for an unavailable provider has plain words', 
   expect(messagingError(new Error('something raw:with-a-code'))).toBe('That did not work. Try again.');
 });
 
-test('with no preview and no remembered account the sign-in choices are headed "Sign in"', async ({ page }) => {
+test('the sign-in choices are one list, with no headings that split it (D-080)', async ({ page }) => {
   await offline(page);
   await page.goto('/app/');
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Ways to sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Sign in another way' })).toHaveCount(0);
 });

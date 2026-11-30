@@ -1,0 +1,133 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from './live-network';
+
+const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
+
+/**
+ * The sign-in list orders itself by what the browser has (D-080): a signing extension puts the
+ * extension first, a wallet without one puts the wallets first, and nothing puts a passkey first.
+ * A wallet that cannot be used waits behind "Other sign-in options" with a link to get it. The
+ * wallets here are stand-ins injected into the page the way the real ones inject themselves;
+ * OneKey's is the test signer under OneKey's own name, so signing in with it runs the real path.
+ */
+
+const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</title></head><body></body></html>';
+
+async function live(page: Page): Promise<void> {
+  const applet = signApplet({ servers: ['https://blobs.test'], requires: [], optional: [], html: BLANK });
+  await fakeNetwork(page, applet, { 'catalogue.test': 'holds', ...generalRelays('empty') }, { 'blobs.test': 'has' });
+}
+
+/** OneKey puts one provider both under its own name and where a signing extension goes. */
+async function installOneKey(page: Page): Promise<string> {
+  const signer = await installSignerExtension(page);
+  await page.addInitScript(() => {
+    const win = window as unknown as { nostr?: unknown; $onekey?: { nostr?: unknown } };
+    win.$onekey = { nostr: win.nostr };
+  });
+  return signer.pubkey;
+}
+
+/** MetaMask announcing itself (EIP-6963), with Snaps. */
+async function installMetaMask(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const provider = { request: async ({ method }: { method: string }) => (method === 'wallet_getSnaps' ? {} : null) };
+    window.addEventListener('eip6963:requestProvider', () => {
+      window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info: { rdns: 'io.metamask', name: 'MetaMask', uuid: 'test', icon: '' }, provider } }));
+    });
+  });
+}
+
+async function passkeys(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+  });
+}
+
+const rows = (page: Page) => page.getByRole('list', { name: 'Ways to sign in' }).locator(':scope > li > button[data-method]');
+const methods = async (page: Page): Promise<string[]> => rows(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-method') ?? ''));
+
+test('a signing extension puts itself and the remote signer first', async ({ page }) => {
+  await live(page);
+  await installSignerExtension(page);
+  await page.goto(`${base}/app/`);
+  await expect(rows(page).first()).toHaveAttribute('data-method', 'extension');
+  expect(await methods(page)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
+  await expect(rows(page).first()).toHaveClass(/top/);
+});
+
+test('a wallet without an extension puts the wallet first and signs in through it', async ({ page }) => {
+  await live(page);
+  const pubkey = await installOneKey(page);
+  await installMetaMask(page);
+  await page.goto(`${base}/app/`);
+  await expect(rows(page).first()).toHaveAttribute('data-method', 'onekey');
+  expect(await methods(page)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+  await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'About Browser extension' })).toHaveAttribute('href', /07\.md$/);
+
+  await page.getByRole('button', { name: /Other sign-in options \(2\)/ }).click();
+  await expect(page.getByRole('button', { name: /^MetaMask Not ready yet/ })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Get OKX Wallet' })).toHaveAttribute('href', 'https://web3.okx.com/download');
+
+  await page.getByRole('button', { name: /^OneKey/ }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]'))).toEqual([expect.objectContaining({ type: 'onekey', pubkey })]);
+});
+
+/** WebAuthn refuses an IP address as the site a passkey belongs to, so the shell is opened by name. */
+function byName(baseURL: string | undefined): string {
+  const url = new URL(`${base}/app/`, baseURL);
+  if (url.hostname === '127.0.0.1') url.hostname = 'localhost';
+  return url.href;
+}
+
+test('a newcomer starts with a passkey, which brings the same identity back after a reload', async ({ page, baseURL }) => {
+  await live(page);
+  await passkeys(page);
+  await page.goto(byName(baseURL));
+  await expect(rows(page).first()).toHaveAttribute('data-method', 'passkey');
+  expect(await methods(page)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+
+  await page.getByRole('button', { name: /^Passkey/ }).click();
+  await page.getByRole('button', { name: 'Make a new passkey' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ type: string; pubkey: string; signer: unknown }>);
+  expect(stored).toEqual([expect.objectContaining({ type: 'passkey', signer: { credentialId: expect.any(String) } })]);
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
+  expect(after.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+
+  // Using the passkey again from its row, not from the remembered identity, still leaves one identity.
+  await page.reload();
+  await page.getByRole('button', { name: /^Passkey/ }).click();
+  await page.getByRole('button', { name: 'Use my passkey' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  const again = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
+  expect(again.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+});
+
+test('a password identity restored on reload waits for its password instead of opening a desktop that cannot sign', async ({ page }) => {
+  await live(page);
+  await page.goto(`${base}/app/`);
+  await page.getByRole('button', { name: /^Create a local identity/ }).click();
+  await page.getByLabel(/^Password/).fill('correct horse battery');
+  await page.getByLabel('Repeat the password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Create and sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+});

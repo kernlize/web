@@ -8,6 +8,7 @@ function modulesFrom(options: KernlOptions): readonly AnyKernlModule[] {
     ...(isTheme(options.theme) ? { theme: options.theme } : {}),
     ...(options.eventCache ? { eventCache: options.eventCache } : {}),
     ...(options.controllers ? { controllers: options.controllers } : {}),
+    ...(options.notifications ? { notifications: options.notifications } : {}),
     ...(options.shortcuts ? { shortcuts: options.shortcuts } : {}),
     ...(options.intentRetry ? { intentRetry: options.intentRetry } : {}),
     ...(options.bridges ? { bridges: options.bridges } : {}),

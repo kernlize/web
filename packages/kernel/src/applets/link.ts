@@ -30,7 +30,7 @@ function hintRelays(relays: readonly string[]): string[] {
  * Read a link as a named applet's address, and nothing else: a profile, a note, a kind that is not
  * a manifest, an address with a query or fragment, or text around the address is not one. Relay
  * hints are filtered to secure, public hosts, so the address a link carries can only point the
- * shell at relays a person could reach anyway (D-077).
+ * shell at relays a person could reach anyway (D-083).
  *
  * @param href - The link, as the applet sent it.
  * @returns The pointer, with its usable relay hints; undefined when the link names no named applet.

@@ -15,6 +15,7 @@ import {
   createThemeService,
   createUploadService,
   type ConfigServiceOptions,
+  type NotifyServiceOptions,
   type OutboxPublishResult,
   type OutboxRouter,
   type RelayListEntry,
@@ -76,13 +77,15 @@ export interface KernlServiceDeps {
   readonly auth: Pick<AuthHooks, 'getSigner'> & Partial<Pick<AuthHooks, 'getUserPubkey'>>;
   /** Gates the outbox service's publishes, which kehto signs without naming the window. */
   readonly consent: SigningConsent;
-  readonly host: Pick<KernlHost, 'notify' | 'openLink' | 'storage' | 'outboxCacheStorage'>;
+  readonly host: Pick<KernlHost, 'notify' | 'openLink' | 'storage' | 'outboxCache' | 'outboxCacheStorage'>;
   /** The kernel's questions to the person; without it an applet link is refused. */
   readonly asks: AskChannel;
   /** The verified applet a window runs, which a link it sends is attributed to. */
   readonly appletOf: (windowId: string) => AppletSummary | undefined;
   /** The bridges module's registry; without it the `resource` domain is not offered and the shell plays only what applets play themselves. */
   readonly bridges?: BridgeRegistry;
+  /** The hooks NAP-NOTIFY reaches, the kernel's notification router's (D-081); without them each notification is drawn by `host.notify`. */
+  readonly notify?: NotifyServiceOptions;
   /** Applet settings (NAP-CONFIG); without them the `config` domain is not offered. */
   readonly config?: ConfigServiceOptions;
   /** Uploads for applets (NAP-UPLOAD); without it the `upload` domain is not offered. */
@@ -307,7 +310,7 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
   if (!deps.cacheOutboxReads) return createOutboxService({ router: accepting });
   return createCachedOutboxService({
     router: accepting,
-    cache: createOutboxEventCache(deps.host.outboxCacheStorage),
+    cache: createOutboxEventCache(deps.host.outboxCacheStorage, deps.host.outboxCache),
   });
 }
 
@@ -435,7 +438,7 @@ export function createKernlServices(deps: KernlServiceDeps): KernlServices {
     identity: createIdentityService({ getSigner: createIdentitySigner(deps.auth), ...identity }),
     // `null` leaves the domain to the theme module, which answers it or, left out, has it withheld (D-062).
     ...(deps.theme === null ? {} : { theme: theme.handler }),
-    notify: createNotifyService({
+    notify: createNotifyService(deps.notify ?? {
       present: ({ windowId, message }) => deps.host.notify({ title: message.title, windowId, tone: 'info', ...(message.body ? { body: message.body } : {}) }),
     }),
     link: appletLinksOnly(createLinkService({

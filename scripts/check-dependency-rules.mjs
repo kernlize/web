@@ -204,6 +204,7 @@ export const MODULE_SOURCES = {
   multiplayer: ['multiplayer/'],
   people: ['people/'],
   profiles: ['profiles/'],
+  scrolls: ['scrolls/'],
   social: ['social/'],
 };
 

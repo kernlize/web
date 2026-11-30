@@ -16,6 +16,7 @@ The kernel raises two kinds whatever you compose. Each module raises the kinds i
 | `intent.choose-handler` | intents | a `HandlerChoice` | `undefined`: cancelled |
 | `messaging.choose-reply` | messaging | a `ReplyAnswer` | `undefined`, and the person's provider order picks |
 | `settings.present` | settings | nothing | without it, `config` is not offered |
+| `notify.permission` | notifications | `'allow'`, `'later'` or `'never'` | `undefined`: the applet stays quiet ([Compose notifications](./compose-notifications.md)) |
 
 A kind you register no renderer for gets its refusal, never an allow, and so does a renderer that throws. Register every kind your modules raise that you want the person to be able to say yes to.
 

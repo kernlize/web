@@ -19,19 +19,21 @@
 
 <div class="backdrop">
   <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="firewall-title" aria-describedby="firewall-lines firewall-note" data-kind={summary.kind} {@attach trapFocus(() => denyButton)}>
-    <p class="who">
-      <span class="shell-badge">{shortId(summary.applet.identity.hash)}</span>
-      {summary.applet.title} wants to
-      <span class="shell-badge warn">firewall</span>
-    </p>
-    <h2 id="firewall-title">{firewallTitle(summary)}</h2>
-    <dl id="firewall-lines" class="lines">
-      {#each firewallLines(summary) as line, index (index)}
-        <div><dt>{line.label}</dt><dd>{line.value}</dd></div>
-      {/each}
-    </dl>
-    <p id="firewall-note" class="shell-muted note">{firewallNote(summary)}</p>
-    {#if waiting > 0}<p class="shell-muted note" role="status">{waiting} more {waiting === 1 ? 'question is' : 'questions are'} waiting.</p>{/if}
+    <div class="body">
+      <p class="who">
+        <span class="shell-badge">{shortId(summary.applet.identity.hash)}</span>
+        {summary.applet.title} wants to
+        <span class="shell-badge warn">firewall</span>
+      </p>
+      <h2 id="firewall-title">{firewallTitle(summary)}</h2>
+      <dl id="firewall-lines" class="lines">
+        {#each firewallLines(summary) as line, index (index)}
+          <div><dt>{line.label}</dt><dd>{line.value}</dd></div>
+        {/each}
+      </dl>
+      <p id="firewall-note" class="shell-muted note">{firewallNote(summary)}</p>
+      {#if waiting > 0}<p class="shell-muted note" role="status">{waiting} more {waiting === 1 ? 'question is' : 'questions are'} waiting.</p>{/if}
+    </div>
     <div class="shell-actions">
       <button type="button" class="shell-button" bind:this={denyButton} onclick={() => onanswer('deny')}>{choiceWords('deny', summary)}</button>
       {#each allows as choice, index (choice)}
@@ -48,26 +50,38 @@
     z-index: 300;
     background: color-mix(in srgb, var(--bg-sunken) 70%, transparent);
     display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
     place-items: center;
     padding: 1rem;
   }
 
+  /* Applets choose the hosts and names a question shows, so nothing in it may widen the dialog or push the answers off screen: text wraps anywhere, and the body scrolls above actions that stay put. */
   .dialog {
     width: min(100%, 30rem);
+    max-height: 100%;
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+    overflow-wrap: anywhere;
     background: var(--bg-raised);
     border: 1px solid var(--line-strong);
     border-top: 3px solid var(--accent);
     border-radius: var(--radius);
-    padding: 1.25rem 1.5rem 1.5rem;
-    display: grid;
-    gap: 0.9rem;
     box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+  }
+
+  .body {
+    overflow: auto;
+    padding: 1.25rem 1.5rem 0;
+    display: grid;
+    align-content: start;
+    gap: 0.9rem;
   }
 
   .who {
     margin: 0;
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
     font-size: 0.9rem;
     color: var(--ink-muted);
@@ -99,7 +113,6 @@
 
   dd {
     margin: 0;
-    overflow-wrap: anywhere;
   }
 
   .note {
@@ -108,7 +121,7 @@
   }
 
   .shell-actions {
+    padding: 0.9rem 1.5rem 1.5rem;
     justify-content: flex-end;
-    flex-wrap: wrap;
   }
 </style>

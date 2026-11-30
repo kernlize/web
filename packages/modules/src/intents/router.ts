@@ -10,8 +10,8 @@ export interface IntentRouterOptions {
   readonly defaults: HandlerDefaults;
   /** Ask the user to pick a handler; absent in hosts with no chooser. */
   readonly choose?: (prompt: HandlerPrompt) => Promise<HandlerChoice | undefined>;
-  /** A plain name for the applet that asked, from its runtime-attested catalogue id. */
-  readonly describeSender: (sender: string) => string;
+  /** A plain name for the applet that asked, from its runtime-attested catalogue id; undefined when the shell asked. */
+  readonly describeSender: (sender: string) => string | undefined;
   /** Start or reuse the target and deliver; the promise settles when delivery succeeded or failed for good. */
   readonly deliver: (params: IntentDispatchParams) => Promise<void>;
 }
@@ -65,11 +65,12 @@ export function createIntentRouter(options: IntentRouterOptions): IntentRouter {
       })
       .sort((a, b) => rank(a.id) - rank(b.id));
     const hint = request.handlerHint?.address;
+    const source = options.describeSender(sender);
     const choice = await options.choose({
       archetype: request.archetype,
       action: request.action,
       convention: request.convention,
-      source: options.describeSender(sender),
+      ...(source === undefined ? {} : { source }),
       options: choices,
       ...(hint ? { recommended: hint } : {}),
     });

@@ -88,7 +88,7 @@ Where a module has parts with heavy libraries, each part is its own import. The 
 
 ## Presets
 
-A preset is a module list with its options. `kernlPreset(options)` from `@kernlize/preset` is kernl.run's: theme, profiles, people, social, messaging, directory, mailboxes, files, settings, catalog, stacks, keys, gamepad, intents, bridges, downloads, multiplayer and cache, in that order, typed so the shell gets each module's api. `createKernl({ host })` with no module list loads it, so a host that names none gets kernl.run's shell.
+A preset is a module list with its options. `kernlPreset(options)` from `@kernlize/preset` is kernl.run's: theme, profiles, people, social, messaging, directory, mailboxes, files, settings, scrolls, catalog, stacks, keys, gamepad, intents, bridges, downloads, multiplayer and cache, in that order, typed so the shell gets each module's api. `createKernl({ host })` with no module list loads it, so a host that names none gets kernl.run's shell.
 
 `previewPreset` is the same kernel and modules over parts that live in the page: relays in memory, sample applets signed at build time, scripted correspondents. kernl.run's preview runs it, so the preview and the live shell are one implementation.
 
@@ -123,9 +123,9 @@ What a browser downloads for three hosts, each bundled for the browser and minif
 <!-- bundle-sizes:start -->
 | Host | What it composes | Minified | Gzipped |
 | --- | --- | ---: | ---: |
-| The kernel alone | `createKernel` with no modules | 599.8 KB | 196.0 KB |
-| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 677.4 KB | 220.4 KB |
-| kernl's preset | `createKernl`, which loads all eighteen of kernl.run's modules | 1792.6 KB | 556.5 KB |
+| The kernel alone | `createKernel` with no modules | 646.4 KB | 211.5 KB |
+| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 724.1 KB | 236.2 KB |
+| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1839.8 KB | 570.7 KB |
 <!-- bundle-sizes:end -->
 
 ## Related

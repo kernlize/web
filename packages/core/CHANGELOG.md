@@ -1,5 +1,52 @@
 # @kernlize/core
 
+## 0.30.9
+
+### Patch Changes
+
+- Updated dependencies [fd463ac]
+  - @kernlize/kernel@0.7.0
+  - @kernlize/modules@0.6.0
+  - @kernlize/preset@0.5.0
+
+## 0.30.8
+
+### Patch Changes
+
+- Updated dependencies [1227166]
+- Updated dependencies [f585c26]
+  - @kernlize/modules@0.5.1
+  - @kernlize/kernel@0.6.0
+  - @kernlize/preset@0.4.2
+
+## 0.30.7
+
+### Patch Changes
+
+- Updated dependencies [2ced0dd]
+- Updated dependencies [5d29815]
+- Updated dependencies [7b6e772]
+  - @kernlize/modules@0.5.0
+  - @kernlize/kernel@0.5.0
+  - @kernlize/preset@0.4.1
+
+## 0.30.6
+
+### Patch Changes
+
+- Updated dependencies [bb8c960]
+  - @kernlize/modules@0.4.0
+  - @kernlize/preset@0.4.0
+
+## 0.30.5
+
+### Patch Changes
+
+- Updated dependencies [8519df0]
+  - @kernlize/kernel@0.4.0
+  - @kernlize/modules@0.3.2
+  - @kernlize/preset@0.3.2
+
 ## 0.30.4
 
 ### Patch Changes

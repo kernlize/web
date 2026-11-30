@@ -96,7 +96,18 @@ interface Found {
   readonly withdrawn: Withdrawals;
 }
 
-function hintsFor(event: NostrEvent, relays: readonly string[]): readonly string[] {
+/**
+ * Where a manifest can be fetched again: two relays it was seen on, else the first two asked.
+ *
+ * @param event - The manifest.
+ * @param relays - The relays the store asked.
+ * @returns Up to two relay URLs.
+ * @example
+ * ```ts
+ * hintsFor(event, catalogRelays(tiers)); // ['wss://relay.napplet.soy', 'wss://relay.damus.io']
+ * ```
+ */
+export function hintsFor(event: NostrEvent, relays: readonly string[]): readonly string[] {
   const seen = [...(getSeenRelays(event) ?? [])];
   return seen.length > 0 ? seen.slice(0, 2) : relays.slice(0, 2);
 }

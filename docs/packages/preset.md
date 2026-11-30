@@ -6,7 +6,7 @@ kernl's preset: the module list kernl.run runs over the kernel, `createKernl`, w
 | --- | --- |
 | npm | `@kernlize/preset` |
 | JSR | `@kernl/preset` |
-| Version | `0.3.1` |
+| Version | `0.5.0` |
 | Entry | `./dist/index.js`, types `./dist/index.d.ts` |
 | Dependencies | `@kernlize/kernel`, `@kernlize/modules`, `@kernlize/bridges`, `@kernlize/messaging` (`workspace:^`) |
 | Peer dependencies | `@napplet/nap` |
@@ -33,7 +33,7 @@ const kernl = createKernl({ host, modules: kernlPreset() });
 kernl.messaging.list().map((entry) => entry.provider.id); // ['private', 'legacy', 'ratchet', 'group']
 ```
 
-`kernlPreset(options)` names kernl.run's eighteen modules (including stacks and controller input) in setup order and hands each one its options. `createKernl({ host })` with no `modules` composes the same list from the options it is given.
+`kernlPreset(options)` names kernl.run's twenty modules (including stacks and controller input) in setup order and hands each one its options. `createKernl({ host })` with no `modules` composes the same list from the options it is given.
 
 ## Relays that live in the page
 

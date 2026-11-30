@@ -2,6 +2,8 @@
   import Publisher from './Publisher.svelte';
   import type { AppletPointer, AppletStack, AppletSummary, BootMode, CatalogEntry, MountPlan, ShellKernl, StackMember, StorageLike } from './contract';
   import AppletReview from './AppletReview.svelte';
+  import AuthorsBrowser from './AuthorsBrowser.svelte';
+  import AuthorView from './AuthorView.svelte';
   import InstalledApplets from './InstalledApplets.svelte';
   import { explainOpenFailure } from './launcher-reasons';
   import { forgetRecent, readRecent, rememberRecent, type RecentApplet } from './recent';
@@ -11,6 +13,7 @@
   import { installStack, missedWords, openStack, resolveStack } from './stack-opening';
   import StackReview from './StackReview.svelte';
   import StoreBrowser from './StoreBrowser.svelte';
+  import ScrollBrowser from './ScrollBrowser.svelte';
 
   interface Props {
     kernl: ShellKernl;
@@ -20,11 +23,15 @@
     onopen: (plan: MountPlan) => void;
     onopenmember: (member: StackGrantMember, choice: GrantChoices, remember: boolean) => Promise<void>;
     onopenall: (problem: string | null) => void;
+    /** Open Settings at the servers, where the scroll relays are. */
+    onrelays?: () => void;
+    /** Open someone's profile in the person's profile applet. */
+    onperson?: (pubkey: string) => void;
   }
 
-  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall }: Props = $props();
+  const { kernl, mode, storage, initialAddress = '', onopen, onopenmember, onopenall, onrelays, onperson }: Props = $props();
 
-  type Tab = 'store' | 'stacks' | 'installed' | 'recent';
+  type Tab = 'store' | 'authors' | 'stacks' | 'scrolls' | 'installed' | 'recent';
 
   // The address the shell resolves stays in state; the search field is cleared once an applet is
   // found, so a raw address is never echoed back in the summary (D-006).
@@ -34,8 +41,17 @@
   let pending = $state.raw<{ stack: AppletStack; members: readonly StackGrantMember[]; missed: number } | null>(null);
   let info = $state<string | null>(null);
   let busy = $state(false);
+  /** The stack whose applets are being looked up, so only its own button says it is opening. */
+  let openingStack = $state<string | null>(null);
   let error = $state<string | null>(null);
   let recent = $state.raw<readonly RecentApplet[]>(readRecent(storage));
+  // Whose applets the store shows, after their name was clicked in a listing or under Authors.
+  let author = $state<string | null>(null);
+  const showAuthor = (pubkey: string): void => {
+    info = null;
+    error = null;
+    author = pubkey;
+  };
 
   /** Look up one applet and put it in front of the person, as the review that single applets get. */
   async function look(pointer: AppletPointer, shown: string): Promise<void> {
@@ -77,6 +93,7 @@
     info = null;
     error = null;
     busy = true;
+    openingStack = stack.id;
     try {
       const { found, missed } = await resolveStack(kernl, stack);
       if (found.length === 0) {
@@ -95,6 +112,7 @@
       error = explainOpenFailure(reason);
     } finally {
       busy = false;
+      openingStack = null;
     }
   }
 
@@ -131,12 +149,19 @@
   {:else if review}
     {@const { summary, address } = review}
     {#key review}
-      <AppletReview {kernl} {summary} {storage} action="Run" onback={() => (review = null)} onconfirm={(found) => run(found, address)} />
+      <AppletReview {kernl} {summary} {storage} {onperson} action="Run" onback={() => (review = null)} onconfirm={(found) => run(found, address)} />
+    {/key}
+  {:else if author}
+    {#if error}<p class="shell-error" role="alert">{error}</p>{/if}
+    {#key author}
+      <AuthorView {kernl} pubkey={author} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} onprofile={(pubkey) => onperson?.(pubkey)} onback={() => (author = null)} />
     {/key}
   {:else}
     <div class="tabs" role="tablist" aria-label="Applets">
       <button type="button" role="tab" aria-selected={tab === 'store'} class:on={tab === 'store'} onclick={() => (tab = 'store')}>Store</button>
+      <button type="button" role="tab" aria-selected={tab === 'authors'} class:on={tab === 'authors'} onclick={() => (tab = 'authors')}>Authors</button>
       <button type="button" role="tab" aria-selected={tab === 'stacks'} class:on={tab === 'stacks'} onclick={() => (tab = 'stacks')}>Stacks</button>
+      <button type="button" role="tab" aria-selected={tab === 'scrolls'} class:on={tab === 'scrolls'} onclick={() => (tab = 'scrolls')}>Scrolls</button>
       <button type="button" role="tab" aria-selected={tab === 'installed'} class:on={tab === 'installed'} onclick={() => (tab = 'installed')}>Yours</button>
       {#if recent.length}
         <button type="button" role="tab" aria-selected={tab === 'recent'} class:on={tab === 'recent'} onclick={() => (tab = 'recent')}>Recent</button>
@@ -147,9 +172,14 @@
 
     {#if tab === 'store'}
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so the store shows its three sample applets. Sign in to the live shell to browse every published applet.</p>{/if}
-      <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} />
+      <StoreBrowser {kernl} {busy} onpick={(entry: CatalogEntry) => resolve(entry.address)} onaddress={resolve} onchangescroll={() => (tab = 'scrolls')} onperson={showAuthor} />
+    {:else if tab === 'authors'}
+      <AuthorsBrowser {kernl} onauthor={showAuthor} />
+    {:else if tab === 'scrolls'}
+      {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so Scrolls shows the built-in and two samples.</p>{/if}
+      <ScrollBrowser {kernl} {onrelays} onused={() => (tab = 'store')} />
     {:else if tab === 'stacks'}
-      <StackBrowser {kernl} {busy} onopenstack={pickStack} onopenmember={openMember} />
+      <StackBrowser {kernl} {busy} opening={openingStack} onopenstack={pickStack} onopenmember={openMember} />
     {:else if tab === 'installed'}
       <InstalledApplets {kernl} {mode} {busy} onopen={resolve} />
     {:else}
@@ -158,7 +188,7 @@
           <li class="shell-card row">
             <div>
               <h4>{entry.title}</h4>
-              <p class="shell-muted"><Publisher {kernl} applet={entry} /></p>
+              <p class="shell-muted"><Publisher {kernl} applet={entry} onperson={showAuthor} avatar /></p>
             </div>
             <div class="shell-actions">
               <button type="button" class="shell-button" onclick={() => resolve(entry.address)} disabled={busy}>Open</button>
@@ -172,11 +202,19 @@
 </div>
 
 <style>
+  /* The window centres what it holds; the launcher fills it, so a short list keeps the window's width. */
+  .launcher {
+    width: 100%;
+  }
+
   .tabs {
     display: flex;
     gap: 0.25rem;
     border-bottom: 1px solid var(--line);
     margin-bottom: 1rem;
+    /* Six tabs are wider than a phone: the row scrolls sideways rather than pushing the window wider. */
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .tabs button {
@@ -187,6 +225,7 @@
     border-bottom: 2px solid transparent;
     padding: 0.4rem 0.75rem;
     cursor: pointer;
+    flex: none;
   }
 
   .tabs button.on {

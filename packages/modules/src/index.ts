@@ -105,6 +105,7 @@ export { mailboxesModule } from './modules/mailboxes.js';
 export { filesModule } from './modules/files.js';
 export { settingsModule } from './modules/settings.js';
 export { catalogModule } from './modules/catalog.js';
+export { scrollsModule, type ScrollsModuleOptions } from './modules/scrolls.js';
 export { keysModule } from './modules/keys.js';
 export { intentsModule } from './modules/intents.js';
 export { bridgesModule } from './modules/bridges.js';
@@ -114,6 +115,23 @@ export { messagingModule, type MessagingModuleOptions } from './modules/messagin
 export { legacyDm, privateDm } from './messaging/providers.js';
 export { messagingProviderModule, type MessagingProviderModule, type ProviderOptions, type ProviderParts } from './messaging/provider-module.js';
 export { themeModule, type ThemeApi } from './modules/theme.js';
+export { notificationsModule } from './modules/notifications.js';
+export {
+  createWebNotifier,
+  type GeneralPreferences,
+  type KindDelivery,
+  type KnownSource,
+  type NotificationGroup,
+  type NotificationLayout,
+  type NotificationPreferences,
+  type NotificationsApi,
+  type NotificationsOptions,
+  type SourceChange,
+  type StoredNotification,
+  type SystemNotice,
+  type SystemNotifier,
+  type SystemPermission,
+} from './notifications/index.js';
 export { socialModule } from './modules/social.js';
 export { commonActionsFor } from './social/network-actions.js';
 export { createCvmRelayPool, createRemoteToolsService, mergeFamilies, type RemoteToolsOptions } from './multiplayer/remote-tools.js';
@@ -126,9 +144,21 @@ export { createDirectSignaling, DIRECT_MAX_PAYLOAD_BYTES, DIRECT_SIGNAL_KIND, DI
 export { PERSON_HINT_TIMEOUT_MS, createPeople, parsePerson, type People, type PeopleOptions, type PersonPointer } from './people/person.js';
 export { locateRecipients, locateSendRecipients } from './messaging/locate-recipients.js';
 export { createProfiles, toProfileCard, type ProfileCard, type ProfileLoader, type ProfilePointer, type Profiles, type ProfilesOptions } from './profiles/profiles.js';
+export { NIP05_TIMEOUT_MS, createNip05Verifier, type Nip05Options, type Nip05Status } from './profiles/nip05.js';
 export { addressOf, newestEntries, toCatalogEntry, type CatalogEntry } from './catalog/entry.js';
-export { CATALOG_EMIT_MS, CATALOG_LIMIT, CATALOG_SETTLE_MS, CATALOG_TIMEOUT_MS, catalogRelays, loadCatalog, streamCatalog, type LoadCatalogOptions } from './catalog/fetch.js';
+export { streamVersions, versionCoordinate, type AppletVersion, type VersionOptions } from './catalog/versions.js';
+export { CATALOG_EMIT_MS, CATALOG_LIMIT, CATALOG_SETTLE_MS, CATALOG_TIMEOUT_MS, catalogRelays, hintsFor, loadCatalog, streamCatalog, type LoadCatalogOptions } from './catalog/fetch.js';
+export { listingScroll, streamScrollListing, type CatalogListing, type ListingScroll, type ScrollListingOptions } from './catalog/scroll-listing.js';
 export { fuzzyScore, popularTopics, searchCatalog, type CatalogQuery, type TopicCount } from './catalog/search.js';
+export { SCROLL_KIND, MAX_SCROLL_BYTES, parseScroll, tryParseScroll } from './scrolls/event.js';
+export { encodeParams } from './scrolls/params.js';
+export { serveScroll, type ScrollPort } from './scrolls/host.js';
+export { DEFAULT_SCROLL_LIMITS, runScroll, type RunScrollOptions } from './scrolls/session.js';
+export { inlineScrollEngine, workerScrollEngine, type ScrollWorker } from './scrolls/engines.js';
+export { OUTBOX_LOOKUP_MS, SCROLL_REQUEST_TIMEOUT_MS, browseScrolls, builtInStoreScroll, createScrollRequester, resolveScroll, scrollPointer, type ScrollNetwork, type ScrollPointer } from './scrolls/lookup.js';
+export { DEFAULT_SCROLL_RELAYS, createScrollSettings, type ScrollLookup, type ScrollSettings } from './scrolls/settings.js';
+export { createScrollSlots, unfilledParams, type ScrollSlots, type SlotChoice } from './scrolls/slots.js';
+export type * from './scrolls/types.js';
 export { createInstalledApplets, type InstallableApplet, type InstalledApplet, type InstalledApplets, type InstalledContract } from './intents/installed.js';
 export {
   HANDLER_PREFERENCES_KIND,

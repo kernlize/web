@@ -24,6 +24,7 @@ Finish interrupted work before starting new work. Never discard changes you did 
 | `apps/web` | `@kernlize/web` | Astro site: landing at `/`, long-form pages under `/about/`, shell at `/app/` |
 | `applets/messages` | `@kernlize/applet-messages` | The Messages applet the shell ships: a single-file napplet over the `dm` domain, built with the napplet toolchain (its own `AGENTS.md` applies inside it) |
 | `applets/samples` | `@kernlize/applet-samples` | Notes, Pulse and Profiles: three sample napplets from one page, each button a real SDK call; the build signs their manifests with a throwaway key into `shipped/` |
+| `scrolls` | `@kernlize/scrolls` | kernl's scrolls (NIP-5C wasm programs) in AssemblyScript: the built-in store scroll and samples, with build, ship and publish scripts; private |
 | `docs` | `@kernlize/docs` | VitePress site at `/docs/` |
 | `scripts` | | Build, audit and guard scripts |
 | `features` | | Cross-package behaviour specs |
@@ -77,7 +78,8 @@ Code, features, step definitions and docs change in the same PR.
 | `pnpm build` | Build every package and shipped applet through turbo |
 | `pnpm type-check` | `tsc --noEmit` everywhere |
 | `pnpm test` | Features and unit tests with coverage thresholds |
-| `pnpm test:applets` | Each shipped applet's own guidance tests, unit tests, type-check and build |
+| `pnpm test:applets` | Each shipped applet's own guidance tests, unit tests, type-check and build, and the scrolls' tests |
+| `pnpm scrolls:build` / `pnpm scrolls:publish <name> --relay <host> [--yes]` | Build every scroll (and regenerate the built-in in modules) / sign with `SCROLL_SECRET_KEY` and publish; a dry run without `--yes` |
 | `pnpm test:e2e` | Playwright against the built site |
 | `pnpm docs:dev` / `pnpm docs:check` | VitePress dev server / docs gate |
 | `pnpm site:dev` / `pnpm site:build` | Astro dev server / full Pages artifact in `.pages/` |

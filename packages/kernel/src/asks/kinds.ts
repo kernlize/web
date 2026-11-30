@@ -2,6 +2,7 @@ import type { PermissionRequirement } from '@kehto/runtime';
 import type { ReplyAnswer, ReplyPrompt } from '@kernlize/messaging';
 import type { NostrEvent } from 'applesauce-core/helpers';
 import type { SettingsPrompt } from '../applets/applet-config.js';
+import type { NoticeKind } from '../notifications/types.js';
 import type { DownloadQuestion, UploadDetails } from './facts.js';
 import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
 
@@ -29,7 +30,16 @@ export interface AskKinds {
   readonly 'messaging.choose-reply': { readonly facts: ReplyPrompt; readonly text: { readonly title: string }; readonly answer: ReplyAnswer | undefined };
   /** An applet's settings form. It asks nothing back; without a renderer the `config` domain is not offered (D-036). */
   readonly 'settings.present': { readonly facts: SettingsPrompt; readonly text: { readonly title: string }; readonly answer: void };
+  /**
+   * Whether an applet may notify the person beyond the quiet delivery its grant allows (D-081).
+   * `allow` is kept for this exact code, `never` mutes the applet, `later` and `undefined` keep it
+   * quiet for the session. Withdrawn at the firewall's deadline.
+   */
+  readonly 'notify.permission': { readonly facts: { readonly kind?: NoticeKind }; readonly text: { readonly title: string; readonly body: string }; readonly answer: NotifyPermissionAnswer | undefined };
 }
+
+/** The person's answer to an applet asking to notify them. */
+export type NotifyPermissionAnswer = 'allow' | 'later' | 'never';
 
 /** The name of an ask kind. */
 export type AskKind = keyof AskKinds;
@@ -71,7 +81,7 @@ export type AskRenderers = { readonly [K in AskKind]?: AskRenderer<K> };
  * ASK_KINDS.includes('sign.replace'); // true
  * ```
  */
-export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upload.file', 'download.add', 'connection.direct', 'firewall.approve', 'link.open-applet', 'intent.choose-handler', 'messaging.choose-reply', 'settings.present']);
+export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upload.file', 'download.add', 'connection.direct', 'firewall.approve', 'link.open-applet', 'intent.choose-handler', 'messaging.choose-reply', 'settings.present', 'notify.permission']);
 
 /**
  * The answer each kind gets when no renderer draws it, when its renderer fails, or when the window
@@ -92,4 +102,5 @@ export const ASK_REFUSALS: { readonly [K in AskKind]: AskAnswer<K> } = Object.fr
   'intent.choose-handler': undefined,
   'messaging.choose-reply': undefined,
   'settings.present': undefined,
+  'notify.permission': undefined,
 });

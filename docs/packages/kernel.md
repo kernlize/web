@@ -6,7 +6,7 @@ kernl's floor: what every kernl shell runs, whatever modules it names. It holds 
 | --- | --- |
 | npm | `@kernlize/kernel` |
 | JSR | `@kernl/kernel` |
-| Version | `0.3.0` |
+| Version | `0.7.0` |
 | Entry | `./dist/index.js`, types `./dist/index.d.ts`; also `./crypto`, `./seal` and `./asks` |
 | Dependencies | `@kernlize/guard`, `@kernlize/messaging`, `@kernlize/bridges` (`workspace:^`), `@kehto/*`, `@noble/*`, `applesauce-*`, `rxjs` |
 | Peer dependencies | `@napplet/core`, `@napplet/nap` |
@@ -39,11 +39,52 @@ kernl's own module list is `kernlPreset`, and `createKernl` from `@kernlize/core
 
 ## Outbox reads
 
-With the cache module and an event cache opener, the kernel replays [shared public tree observations](../concepts/persistence.md#outbox-replay) after an Outbox read is approved. `outbox.subscribe` delivers cached events before opening the approved relays. `outbox.query` returns cached matches together with the relay results at the normal completion time. No applet changes or additional grants are needed. Hosts can supply `KernlHost.outboxCacheStorage` to retain observations across reloads in the same tab. This storage must not be shared across tabs; if omitted, observations live only in page memory. Without an opener the Outbox service uses the relay router directly.
+With the cache module and an event cache opener, the kernel replays [shared public tree observations](../concepts/persistence.md#outbox-replay) after an Outbox read is approved. `outbox.subscribe` delivers cached events before opening the approved relays. `outbox.query` merges cached matches with the relay results. The kernel waits up to 250 ms for persistent cache reads. No applet changes or additional grants are needed. Without an opener the Outbox service uses the relay router directly.
+
+| Host hook or type | Contract |
+| --- | --- |
+| `KernlHost.outboxCache` | Optional asynchronous `OutboxCacheBacking`. Keep observations isolated to the current tab's namespace if they survive reloads. |
+| `OutboxCacheBacking` | `visit(visitor)` delivers records newest by creation time, then ascending by event ID, stopping when the visitor returns `false`. `observe(event, relay)` upserts a live observation. `close()` releases the backing without clearing it. |
+| `OutboxCacheRecord` | A signed `event` and its observed `relays`. The kernel checks the signature, filters and relay plan before replay. |
+| `KernlHost.outboxCacheStorage` | Legacy tab-scoped `StorageLike` fallback when no asynchronous backing is supplied. Keeps the previous small size and count limits, with no age expiry. Without either hook, the cache lives only in page memory. |
+
+## Notifications
+
+The kernel keeps NAP-NOTIFY and hands each notification, attributed to its window's verified applet, to one `NotificationSink` ([D-081](../decisions.md#d-081)). A module provides it as `ModuleInstance.notifications`. Without one, `createHostSink` draws everything through `KernlHost.notify`.
+
+| Export | Contract |
+| --- | --- |
+| `NotificationSink` | `present` (or throw `NotificationRefused`), `withdraw`, `badge`, `registerKind`, `requestPermission`, `release`. |
+| `KernlModule.notices`, `KernelOptions.notices` | The kinds a module (`<id>.*`) or the host (`shell.*`) may raise. |
+| `KernelContext.notify`, `Kernel.notify` | Raise a declared notice; `invalid:notice-undeclared:<kind>` otherwise. Returns a `NotificationHandle`. |
+| `KERNEL_NOTICE_KINDS` | The kernel's own: `kernel.firewall-storage`. |
+| `createNotificationRouter`, `appletSourceOf` | The router the kernel composes, and how it names a window's applet. |
+| `notify.permission` | The ask an applet's permission request becomes; `'allow'`, `'later'` or `'never'`. |
 
 ## Reviewed grants and intent focus
 
 `withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it. A host receives the optional focus choice when opening an applet for an intent; `focus: false` keeps the current window in front.
+
+## Wallet and passkey identities
+
+Besides applesauce's own account types, `createKernlAccounts` registers four identity types that keep no key ([D-080](../decisions.md#d-080)).
+
+| Type | Signs through | Remembered as |
+| --- | --- | --- |
+| `OneKeyIdentity` (`onekey`) | `window.$onekey.nostr` | type and public key |
+| `OkxIdentity` (`okx`) | `window.okxwallet.nostr` | type and public key |
+| `SnapIdentity` (`metamask-snap`) | a MetaMask Snap, by `wallet_invokeSnap` | the Snap id |
+| `PasskeyIdentity` (`passkey`) | a key derived from the passkey's PRF secret | the credential id; restored locked |
+
+```ts
+import { SnapIdentity, createPasskeyIdentity, detectSignIn, needsUnlock } from '@kernlize/kernel';
+
+const found = await detectSignIn({ snapId: 'npm:@example/identity-snap' });
+const identity = found.passkey === 'ready' ? await createPasskeyIdentity('alice') : await SnapIdentity.connect('npm:@example/identity-snap');
+needsUnlock(identity); // false: it was just unlocked
+```
+
+A Snap answers `getPublicKey`, `signEvent`, `nip04.encrypt`, `nip04.decrypt`, `nip44.encrypt` and `nip44.decrypt` with the browser-extension shapes. `detectSignIn` reads a page without prompting and reports `extension`, `metamask`, `onekey`, `okx` (each `ready`, `missing`, `outdated` or `unsupported`) and `passkey`.
 
 ## Light entries
 

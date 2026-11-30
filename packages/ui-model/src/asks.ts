@@ -103,6 +103,7 @@ export function createAskQueues(): AskQueues {
     'intent.choose-handler': createAskQueue(),
     'messaging.choose-reply': createAskQueue(),
     'settings.present': createAskQueue(),
+    'notify.permission': createAskQueue(),
   };
 }
 

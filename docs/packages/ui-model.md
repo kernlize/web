@@ -6,7 +6,7 @@ Framework-free view models for a kernl shell's panels. A host's UI binds to them
 | --- | --- |
 | npm | `@kernlize/ui-model` |
 | JSR | `@kernl/ui-model` |
-| Version | `0.3.1` |
+| Version | `0.5.0` |
 | Entry | `./dist/index.js`, types `./dist/index.d.ts` |
 | Dependencies | `@kernlize/guard`, `@kernlize/kernel`, `@kernlize/messaging` (`workspace:^`), `rxjs ^7.8.2` |
 | Peer dependencies | none |
@@ -77,12 +77,24 @@ consent.current$.subscribe((ask) => draw(ask?.defaultText.title));
 consent.answer(true);
 ```
 
+## Notifications
+
+`createNotificationCenter(kernl.notifications)` gives a bell its count (`badge`, never past `99+`) and its list. The list carries:
+
+- the groups as the person chose them;
+- the banner about notifications outside kernl;
+- whether it is open, and on which face.
+
+Its actions (`activate`, `remove`, `markAllRead`, `clear`, `turnOnOutside`) go to the module.
+
+`createNotificationSettings` gives the rows the Settings window and the list's own settings both draw: each source with its kinds and where each shows. `listedRows` narrows them to the sources in the list, and `timeLabel` writes times as the list shows them.
+
 ## Logs, notices and the unread count
 
 These keep order, caps and counts; the words are the host's. All of them are kept in memory only.
 
 - **`createGuardLog(keep = 50)`:** the newest guard events (`events$`), the windows in quarantine (`quarantined$`), and a `total$` that keeps counting after old events go.
-- **`createTrafficLog(keep = 200)`:** what each window sent and received, newest first, with its error and warning marks counted past the rows kept. `retain(ids)` forgets closed windows. The traffic can hold private messages, so it is never stored.
+- **`createTrafficLog(keep = 200, fold?, lookback = 1)`:** what each window sent and received, newest first. `fold(kept, arriving)` runs on up to `lookback` recent rows, newest first. The first match moves to the front without evicting another row. `total(windowId)` counts arrivals even after folding or eviction; `add(row, false)` excludes supplemental rows such as guard entries from the total, but still counts their marks. `retain(ids)` forgets closed windows. The traffic can hold private messages, so it is never stored.
 - **`createNoticeStore(schedule?)`:** each notice goes by itself after `NOTICE_LIFETIME_MS` for its tone, or when dismissed.
 - **`createUnreadCount()`:** counts messages from other people that arrive while the person is elsewhere. A provider's own unread number never goes down, because nothing tells a provider what was read.
 
@@ -95,6 +107,18 @@ const notices = createNoticeStore();
 const list = document.createElement('ul');
 notices.items$.subscribe((items) => list.replaceChildren(...items.map((item) => Object.assign(document.createElement('li'), { textContent: item.title }))));
 notices.push({ title: 'Saved', tone: 'info' });
+```
+
+## Sign-in options
+
+`planSignIn(detection)` orders the ways to sign in by what `detectSignIn` found ([D-080](../decisions.md#d-080)): `shown` is the list, each row `top`, `likely` or `quiet`, and `others` are the wallets and passkey that cannot be used here, each with a download or info `link`.
+
+```ts
+import { detectSignIn } from '@kernlize/kernel';
+import { planSignIn } from '@kernlize/ui-model';
+
+const plan = planSignIn(await detectSignIn());
+plan.shown.map((option) => option.method); // ['passkey', 'look', 'create', 'remote', 'readonly', 'extension'] for a newcomer
 ```
 
 ## Exports
@@ -113,8 +137,10 @@ notices.push({ title: 'Saved', tone: 'info' });
 | `createAskQueues` | `() => AskQueues` | One queue for each ask kind. |
 | `createAskRenderers` | `(queues: AskQueuesByKind) => AskRenderers` | `KernlHost.asks` over the queues; a kind left out has no renderer, so the kernel refuses it. |
 | `createGuardLog`, `createTrafficLog`, `createNoticeStore`, `createUnreadCount` | factories | The logs, notices and unread count above. |
+| `TrafficFold` | `(kept: R, arriving: R) => R \| undefined` | Whether an arriving traffic row repeats a recent one, and what to move to the front. |
+| `planSignIn` | `(detection: SignInDetection) => SignInPlan` | The sign-in list and the options behind "Other sign-in options". |
 | `NOTICE_LIFETIME_MS` | `{ info: 6000, warning: 12000 }` | How long each tone stays on screen. |
 | `PACKAGE_NAME` | `'@kernlize/ui-model'` | |
-| `GrantInput`, `GrantState`, `GrantChoices`, `GrantGroup`, `GrantGroupId`, `GrantRow`, `GrantOp`, `AskQueue`, `AskQueues`, `AskQueuesByKind`, `GuardLog`, `TrafficLog`, `TrafficRow`, `TrafficMarks`, `Notice`, `NoticeStore`, `UnreadCount` | types | |
+| `GrantInput`, `GrantState`, `GrantChoices`, `GrantGroup`, `GrantGroupId`, `GrantRow`, `GrantOp`, `AskQueue`, `AskQueues`, `AskQueuesByKind`, `GuardLog`, `TrafficLog`, `TrafficRow`, `TrafficMarks`, `Notice`, `NoticeStore`, `UnreadCount`, `SignInMethod`, `SignInEmphasis`, `SignInOption`, `SignInPlan` | types | |
 
 Generated module: [`_kernlize_ui-model`](../api/modules/_kernlize_ui-model.html){target="_self"}

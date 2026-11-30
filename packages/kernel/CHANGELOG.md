@@ -1,5 +1,37 @@
 # @kernlize/kernel
 
+## 0.7.0
+
+### Minor Changes
+
+- fd463ac: Notifications (D-081). The kernel keeps NAP-NOTIFY, attributes every notification to its window's verified applet, and hands it to one `NotificationSink`, falling back to `KernlHost.notify` when no module provides one. Kernel parts, modules (`KernlModule.notices`, `context.notify`) and hosts (`KernelOptions.notices`, `kernl.notify`) raise notices of declared kinds through the same path. A new ask kind, `notify.permission`, answers an applet's permission request.
+
+  `notificationsModule` in `@kernlize/modules/notifications` (and in kernl's preset) fills the sink. It keeps the list in memory, shows pop-ups, badges and system notifications, groups the list, and keeps the person's choices per identity and per browser. It is quiet by default. Its parts, and host-added surfaces, are exported for hosts that compose their own. `@kernlize/ui-model` adds `createNotificationCenter` and `createNotificationSettings`.
+
+  Breaking: `createKernlIntents` now requires `notify` for a request a handler could not take.
+
+## 0.6.0
+
+### Minor Changes
+
+- f585c26: Wallet and passkey identities (D-080). `OneKeyIdentity` and `OkxIdentity` sign through the wallet's injected provider, `SnapIdentity` through a MetaMask Snap (`wallet_invokeSnap`), and `PasskeyIdentity` (`createPasskeyIdentity`, `usePasskeyIdentity`) through a key derived from a passkey's PRF secret. None persists a key; a passkey identity restores locked, and `needsUnlock(account)` says when a password or passkey identity must be unlocked before it signs. `createKernlAccounts` registers all four types. `detectSignIn` reads a page for a signing extension, MetaMask, OneKey, OKX and passkeys without prompting, and `planSignIn` from `@kernlize/ui-model` orders the sign-in options by what it found.
+
+## 0.5.0
+
+### Minor Changes
+
+- 5d29815: `kernl.intents.open(convention, { payload, behavior })` hands work to an applet on the shell's own behalf, routed like an applet's request; the handler hears `SHELL_SENDER` as the sender. `HandlerPrompt.source` is absent when the shell asked. `kernl.profiles.verifyNip05(address, pubkey)` and `createNip05Verifier` check a NIP-05 address against its domain.
+
+### Patch Changes
+
+- 7b6e772: A pinned version or root applet, which has no `d` tag, is guarded under its hash: before, its first message made the rate limiter throw for an empty subject.
+
+## 0.4.0
+
+### Minor Changes
+
+- 8519df0: Allow hosts to back public Outbox observations with asynchronous storage. The web shell uses IndexedDB and keeps observations without a time limit, evicting the least recently observed events when the shared 100 MiB budget would be exceeded.
+
 ## 0.3.0
 
 ### Minor Changes

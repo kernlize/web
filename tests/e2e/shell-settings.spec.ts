@@ -182,9 +182,9 @@ test('in a narrow window the tabs become a row across the top and nothing overfl
   // In a row the arrows across move between tabs, and the arrows down are left alone.
   await tab(settings, 'General').click();
   await page.keyboard.press('ArrowRight');
-  await expect(tab(settings, 'Servers')).toBeFocused();
+  await expect(tab(settings, 'Notifications')).toBeFocused();
   await page.keyboard.press('ArrowDown');
-  await expect(tab(settings, 'Servers')).toHaveAttribute('aria-selected', 'true');
+  await expect(tab(settings, 'Notifications')).toHaveAttribute('aria-selected', 'true');
   await page.keyboard.press('ArrowLeft');
   await expect(tab(settings, 'General')).toHaveAttribute('aria-selected', 'true');
 });

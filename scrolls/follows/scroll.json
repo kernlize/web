@@ -1,0 +1,8 @@
+{
+  "name": "Follows only",
+  "description": "Applets from people you follow.",
+  "params": [
+    ["me", "you", "public_key", "required"],
+    ["limit", "how many applets to ask for", "number", ""]
+  ]
+}

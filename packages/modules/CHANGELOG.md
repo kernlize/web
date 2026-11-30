@@ -1,5 +1,54 @@
 # @kernlize/modules
 
+## 0.6.0
+
+### Minor Changes
+
+- fd463ac: Notifications (D-081). The kernel keeps NAP-NOTIFY, attributes every notification to its window's verified applet, and hands it to one `NotificationSink`, falling back to `KernlHost.notify` when no module provides one. Kernel parts, modules (`KernlModule.notices`, `context.notify`) and hosts (`KernelOptions.notices`, `kernl.notify`) raise notices of declared kinds through the same path. A new ask kind, `notify.permission`, answers an applet's permission request.
+
+  `notificationsModule` in `@kernlize/modules/notifications` (and in kernl's preset) fills the sink. It keeps the list in memory, shows pop-ups, badges and system notifications, groups the list, and keeps the person's choices per identity and per browser. It is quiet by default. Its parts, and host-added surfaces, are exported for hosts that compose their own. `@kernlize/ui-model` adds `createNotificationCenter` and `createNotificationSettings`.
+
+  Breaking: `createKernlIntents` now requires `notify` for a request a handler could not take.
+
+### Patch Changes
+
+- Updated dependencies [fd463ac]
+  - @kernlize/kernel@0.7.0
+
+## 0.5.1
+
+### Patch Changes
+
+- 1227166: `profiles.card$(pubkey)` replays the current card to a watcher that subscribes while the previous watcher's lookup is still kept alive, instead of staying silent until the profile changes. Signing the same identity back in within the keep-alive window no longer leaves the shell without a session.
+- Updated dependencies [f585c26]
+  - @kernlize/kernel@0.6.0
+
+## 0.5.0
+
+### Minor Changes
+
+- 2ced0dd: `kernl.catalog.versions(coordinate)` and `streamVersions` list every version of one applet its publisher published: its own manifest and each pinned version that names it. `versionCoordinate` gives the coordinate from a manifest.
+- 5d29815: `kernl.intents.open(convention, { payload, behavior })` hands work to an applet on the shell's own behalf, routed like an applet's request; the handler hears `SHELL_SENDER` as the sender. `HandlerPrompt.source` is absent when the shell asked. `kernl.profiles.verifyNip05(address, pubkey)` and `createNip05Verifier` check a NIP-05 address against its domain.
+
+### Patch Changes
+
+- Updated dependencies [5d29815]
+- Updated dependencies [7b6e772]
+  - @kernlize/kernel@0.5.0
+
+## 0.4.0
+
+### Minor Changes
+
+- bb8c960: Run NIP-5C scrolls: `@kernlize/modules/scrolls` hosts kind 1227 wasm programs (the `nostr.*` imports, parameter encoding, limits, a Worker or on-thread engine), and `scrollsModule` gives `kernl.scrolls` to browse, look up, run and choose them per slot. The catalog lists whatever the `store` slot's scroll displays through the new `kernl.catalog.listing()`; the built-in scroll makes the store's previous requests. Both presets load the scrolls module before the catalog, and take a `scrolls` option for its engine.
+
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [8519df0]
+  - @kernlize/kernel@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes
