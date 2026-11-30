@@ -1,19 +1,25 @@
 <script lang="ts">
-  import type { ConsentPrompt } from './contract';
+  import type { ConsentQuestion } from './consent-queue.svelte';
+  import type { AskAnswer } from './contract';
   import { shortId } from './contract';
   import { trapFocus } from './focus-trap';
   import { eventDetails } from './event-details';
 
   interface Props {
-    prompt: Pick<ConsentPrompt, 'summary'>;
+    prompt: ConsentQuestion;
     appletTitle: string;
     /** The active account's key; records it signs read "your account". */
     accountKey?: string | undefined;
-    onanswer: (allowed: boolean) => void;
+    onanswer: (answer: AskAnswer<ConsentQuestion['kind']>) => void;
   }
 
   const { prompt, appletTitle, accountKey, onanswer }: Props = $props();
   const summary = $derived(prompt.summary);
+  // A routine write may be allowed for a while; a replacing or erasing one is asked about every time (D-080).
+  const timed = $derived(prompt.leaseMs === undefined ? '' : `Allow for ${Math.round(prompt.leaseMs / 60_000)} minutes`);
+  // Signing takes three answers, the other three kinds take yes or no (D-080).
+  const refusal = $derived<'deny' | false>(prompt.kind === 'sign.replace' ? 'deny' : false);
+  const allowance = $derived<'once' | true>(prompt.kind === 'sign.replace' ? 'once' : true);
   let denyButton = $state<HTMLButtonElement | null>(null);
   let advanced = $state(false);
 </script>
@@ -60,8 +66,11 @@
       {/if}
     </div>
     <div class="shell-actions">
-      <button type="button" class="shell-button" bind:this={denyButton} onclick={() => onanswer(false)}>Deny</button>
-      <button type="button" class="shell-button primary" onclick={() => onanswer(true)}>Allow</button>
+      <button type="button" class="shell-button" bind:this={denyButton} onclick={() => onanswer(refusal)}>Deny</button>
+      <button type="button" class="shell-button primary" onclick={() => onanswer(allowance)}>Allow</button>
+      {#if timed}
+        <button type="button" class="shell-button" onclick={() => onanswer('timed')}>{timed}</button>
+      {/if}
     </div>
   </section>
 </div>

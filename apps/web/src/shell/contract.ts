@@ -16,7 +16,9 @@ export type ShellKernl = Omit<Kernl, 'bridge' | 'eventStore' | 'pool' | 'fs'> & 
 
 export type {
   Ask,
+  AskAnswer,
   AskChannel,
+  AskRenderer,
   AskRenderers,
   AppletHandle,
   AppletMessage,
@@ -33,6 +35,7 @@ export type {
   CatalogEntry,
   ConsentPrompt,
   ConsentSummary,
+  SignAnswer,
   Firewall,
   FirewallChoice,
   FirewallDecision,

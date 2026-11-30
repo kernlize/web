@@ -1,18 +1,32 @@
 /* global $derived */
 import { createAskQueue, type AskQueue } from '@kernlize/ui-model';
-import type { ConsentSummary } from './contract';
+import type { Ask, AskAnswer, ConsentSummary } from './contract';
 import { observe } from './observe.svelte';
 
 /** The four kinds the consent dialog draws. */
 export type ConsentKind = 'sign.replace' | 'upload.file' | 'download.add' | 'connection.direct';
 
+/** What the dialog shows for the question in front: what the person is told, and whether a timed answer is offered. */
+export interface ConsentQuestion {
+  readonly kind: ConsentKind;
+  readonly summary: ConsentSummary;
+  /** How long a timed answer lasts, when the kernel offers one; absent for a write it never covers (D-080). */
+  readonly leaseMs?: number;
+}
+
+function questionOf(ask: Ask<ConsentKind> | undefined): ConsentQuestion | undefined {
+  if (!ask) return undefined;
+  const leaseMs = (ask.facts as { leaseMs?: number }).leaseMs;
+  return { kind: ask.kind, summary: ask.defaultText as ConsentSummary, ...(leaseMs === undefined ? {} : { leaseMs }) };
+}
+
 /** The consent dialog's binding to its ask queue: one question at a time across the four kinds, in arrival order (#74). */
 export class ConsentQueue {
   readonly model: AskQueue<ConsentKind> = createAskQueue();
   readonly #waiting = observe(this.model.waiting$, []);
-  readonly current = $derived(this.#waiting.value[0] && { summary: this.#waiting.value[0].defaultText as ConsentSummary });
+  readonly current = $derived(questionOf(this.#waiting.value[0]));
 
-  answer(allowed: boolean): void {
-    this.model.answer(allowed);
+  answer(answer: AskAnswer<ConsentKind>): void {
+    this.model.answer(answer);
   }
 }
