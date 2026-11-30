@@ -1,4 +1,5 @@
 import type { Firewall, FirewallChoice, FirewallDecision, FirewallRequest, FirewallRuleTarget, FirewallSummary } from './contract';
+import { appletLinkTarget } from '@kernlize/core';
 import { domainLabel } from '@kernlize/ui-model';
 
 /** What the firewall does with a request no answer covers. */
@@ -26,14 +27,28 @@ export const LINK_REQUEST = 'link.open';
 export function destinationOf(target: string): string {
   try {
     const url = new URL(target);
-    return url.protocol === 'mailto:' ? 'your mail app' : url.host;
+    if (url.protocol === 'mailto:') return 'your mail app';
+    return url.host || target;
   } catch {
     return target;
   }
 }
 
+/** The link a question is about, when the question is one link; an applet's asks carry no others. */
+function linkOf(summary: Pick<FirewallSummary, 'kind' | 'requests'>): FirewallRequest | undefined {
+  return summary.kind === 'link' ? summary.requests[0] : undefined;
+}
+
+/** Whether a question is about a link to a named applet, rather than a page outside the shell. */
 export function isAppletLink(summary: Pick<FirewallSummary, 'kind' | 'requests'>): boolean {
-  return summary.kind === 'link' && summary.requests.some((request) => request.target.startsWith('nostr:'));
+  const link = linkOf(summary);
+  return link !== undefined && appletLinkTarget(link.target) !== undefined;
+}
+
+/** The hosts a link asks the shell to dial before its own relays. */
+function relayHosts(target: string): string {
+  const pointer = appletLinkTarget(target);
+  return (pointer?.relays ?? []).map((relay) => new URL(relay).host).join(', ');
 }
 
 function sentenceList(items: readonly string[]): string {
@@ -62,8 +77,10 @@ function lineFor(request: FirewallRequest): FirewallLine {
 
 /** What a firewall prompt shows under its question. Rows that would read the same are shown once. */
 export function firewallLines(summary: Pick<FirewallSummary, 'kind' | 'requests'>): readonly FirewallLine[] {
-  if (summary.kind === 'link') {
-    const [link] = summary.requests as readonly [FirewallRequest, ...FirewallRequest[]];
+  const link = linkOf(summary);
+  if (link) {
+    const relays = relayHosts(link.target);
+    if (relays) return [{ label: 'Applet link', value: link.target }, { label: 'Relays', value: relays }];
     if (isAppletLink(summary)) return [{ label: 'Applet link', value: link.target }];
     return [{ label: 'Link', value: link.target }, { label: 'Leads to', value: destinationOf(link.target) }];
   }
@@ -77,8 +94,12 @@ const NOTES: Readonly<Record<FirewallSummary['kind'], string>> = {
   request: 'One of your firewall rules asks about this.',
 };
 
+const APPLET_LINK_NOTE = 'You can review its permissions before it opens.';
+
 /** The one line under a firewall prompt: what happens, or why the person is asked. */
-export const firewallNote = (kind: FirewallSummary['kind']): string => NOTES[kind];
+export function firewallNote(summary: Pick<FirewallSummary, 'kind' | 'requests'>): string {
+  return isAppletLink(summary) ? APPLET_LINK_NOTE : NOTES[summary.kind];
+}
 
 const CHOICE_WORDS: Readonly<Record<FirewallChoice, string>> = {
   'allow-once': 'Allow once',
@@ -87,14 +108,15 @@ const CHOICE_WORDS: Readonly<Record<FirewallChoice, string>> = {
   deny: 'Don’t allow',
 };
 
-/** The words on an answer's button. A link is opened or not; anything else is allowed or not. */
-export function choiceWords(choice: FirewallChoice, kind: FirewallSummary['kind']): string {
-  if (kind !== 'link') return CHOICE_WORDS[choice];
+/** The words on an answer's button. A link is opened or not, and an applet link is looked up or not. */
+export function choiceWords(choice: FirewallChoice, summary: Pick<FirewallSummary, 'kind' | 'requests'>): string {
+  if (summary.kind !== 'link') return CHOICE_WORDS[choice];
+  if (isAppletLink(summary)) return choice === 'deny' ? 'Cancel' : 'Look up applet';
   return choice === 'deny' ? 'Don’t open' : 'Open link';
 }
 
 function whatOf(request: FirewallRequest): string {
-  if (request.operation === LINK_REQUEST) return `opening ${destinationOf(request.target)}`;
+  if (request.operation === LINK_REQUEST) return appletLinkTarget(request.target) ? 'looking up a linked applet' : `opening ${destinationOf(request.target)}`;
   if (request.kind === 'network') return `${domainLabel(request.domain)}, reaching ${destinationOf(request.target)}`;
   return domainLabel(request.domain);
 }

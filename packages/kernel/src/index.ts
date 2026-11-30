@@ -103,6 +103,7 @@ export {
 } from './consent/handler.js';
 export { createFallbackSubtle, installCryptoFallback, randomUuidFallback, renderRandomUuidFallbackScript, type CryptoFallbackReport, type CryptoScope } from './crypto/index.js';
 export { createAppletConfig, type AppletConfigOptions, type SettingsPrompt } from './applets/applet-config.js';
+export { appletLinkTarget, type AppletLinkPointer } from './applets/link.js';
 export type { AnyKernlModule, IntersectionOf, KernelContext, KernlModule, ModuleApiEntry, ModuleApis, ModuleIdentity, ModuleInstance, ReplaceablePointer } from './module-host/module.js';
 export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal } from './asks/kinds.js';
 export { createAskChannel, toAskChannel, type AskChannel, type AskChannelOptions, type AskHost } from './asks/channel.js';

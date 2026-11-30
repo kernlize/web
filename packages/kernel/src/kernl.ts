@@ -5,7 +5,7 @@ import type { AccountManager, IAccount } from 'applesauce-accounts';
 import type { BridgeRegistry } from '@kernlize/bridges';
 import { buildShellCapabilities, createShellBridge, type ShellAdapter, type ShellBridge } from '@kehto/shell';
 import { QUARANTINE_WINDOW_MS, createGuardConfig, describeMitigations, type GuardConfig, type GuardEvent } from '@kernlize/guard';
-import type { AppletIdentity, AppletStopLimit, GuardFacade, Intents, Kernel, KernelOptions, RelayTiers, Session } from './types.js';
+import type { AppletIdentity, AppletStopLimit, AppletSummary, GuardFacade, Intents, Kernel, KernelOptions, RelayTiers, Session } from './types.js';
 import { createStorageSecrets } from './secrets/secrets.js';
 import { createKernlAccounts } from './applesauce/accounts.js';
 import { isReadOnlyAccount } from './applesauce/auth-hooks.js';
@@ -165,6 +165,8 @@ interface ServiceParts {
   readonly handles: ReadonlyMap<string, MountedApplet>;
   /** Whether a window is the focused one, as the guard sees it. */
   readonly isFocused: (windowId: string) => boolean;
+  readonly asks: KernlServiceDeps['asks'];
+  readonly appletOf: KernlServiceDeps['appletOf'];
 }
 
 /** kehto's services over the kernel's parts; `theme` and `common` are left to modules (D-062). */
@@ -180,6 +182,8 @@ function servicesFor(options: KernelOptions, parts: ServiceParts): ReturnType<ty
     auth: { getSigner: () => parts.adapter().auth.getSigner(), getUserPubkey: () => parts.adapter().auth.getUserPubkey() },
     consent: parts.consent,
     host,
+    asks: parts.asks,
+    appletOf: parts.appletOf,
     ...(parts.bridges ? { bridges: parts.bridges } : {}),
     theme: null,
     shortcuts: { isFocused: parts.isFocused },
@@ -255,6 +259,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const traffic = createAppletTraffic((windowId) => handles.has(windowId));
 
   const identityOf = (windowId: string): AppletIdentity | undefined => handles.get(windowId)?.summary.identity;
+  const appletOf = (windowId: string): AppletSummary | undefined => handles.get(windowId)?.summary;
   const modulesSetUp: { composed?: ComposedModules } = {};
   // The cache module's lookup, asked before any relay; nothing is cached until it is set up or when it is left out.
   const cacheRequest = (filters: Filter[]): Promise<NostrEvent[]> => (modulesSetUp.composed?.apis.cache as CacheLookup | undefined)?.cacheRequest(filters) ?? Promise.resolve([]);
@@ -264,7 +269,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const asks = createAskChannel({ host, isAsking: (windowId, ask) => handles.get(windowId)?.summary.identity.hash === ask.applet?.hash });
   const consent = createSigningConsent({ host: asks, lookupBefore, resolveApplet: identityOf, pubkey: () => accounts.active?.pubkey });
   const secrets = options.secrets ?? createStorageSecrets(host.storage);
-  const composed = composeOrClose(modules, { eventStore, pool, tiers, storage: host.storage, accounts, consent, replaceableLoader, appletOf: (windowId) => handles.get(windowId)?.summary, host, asks, isFocused, focusChanges$: pipeline.focusChanges$, applets: () => handles, secrets, holds(windowId, domain) {
+  const composed = composeOrClose(modules, { eventStore, pool, tiers, storage: host.storage, accounts, consent, replaceableLoader, appletOf, host, asks, isFocused, focusChanges$: pipeline.focusChanges$, applets: () => handles, secrets, holds(windowId, domain) {
     const identity = handles.get(windowId)?.summary.identity;
     const record = identity && grants.get(identity);
     return !!record && !record.blocked && record.domains.includes(domain);
@@ -277,7 +282,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const profiles = composed.apis.profiles as SessionNames | undefined;
   const bridges = composed.apis.bridges as BridgeRegistry | undefined;
   const cacheOutboxReads = (composed.apis.cache as CacheLookup | undefined)?.cacheOutboxReads === true;
-  const services = servicesFor(options, { pool, tiers, eventStore, adapter: () => adapter, consent, bridges, handles, isFocused, cacheOutboxReads });
+  const services = servicesFor(options, { pool, tiers, eventStore, adapter: () => adapter, consent, bridges, handles, isFocused, cacheOutboxReads, asks, appletOf });
 
   Object.assign(services.registry, composed.services);
   const { extensions } = composed;

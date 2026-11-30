@@ -141,30 +141,54 @@ Feature: Shell services and adapter
       | slsk   | slsk://ada/Music/01.flac                                                | slsk://ada/Music/01.flac                                                |
       | mailto | mailto:ada@example.com?subject=Hi                                       | mailto:ada@example.com?subject=Hi                                       |
 
-  Scenario: A named applet address only goes to the internal link opener
-    Given kernl services with an internal applet link opener
+  Scenario: A named applet address is put to the person, never opened as a web link
+    Given kernl services with an internal applet link review
+    And the exact link passes the firewall
     When window "w1" opens a link to a kind 35129 address
-    Then the internal opener received the address from "w1"
-    And the service replied with a "link.open.result" whose "status" is "opened"
-    And the host opened 0 links
-
-  Scenario: A named applet address needs no relay hints
-    Given kernl services with an internal applet link opener
-    When window "w1" opens an applet-shaped link with "no relay hints"
+    Then the shell asked to open an applet link from "w1" naming "Toy Rocket"
+    And the review names the applet "routstr-stats" at the relays "wss://relay.damus.io, wss://nos.lol"
+    And the firewall was asked about the link 1 times
+    When the person allows the applet link
     Then the service replied with a "link.open.result" whose "status" is "opened"
     And the host opened 0 links
 
-  Scenario: An internal opener can refuse an applet link
-    Given kernl services with an internal applet link opener that refuses
+  Scenario: Refusing the review opens nothing
+    Given kernl services with an internal applet link review
     When window "w1" opens a link to a kind 35129 address
+    Then the shell asked to open an applet link from "w1" naming "Toy Rocket"
+    When the person refuses the applet link
     Then the service replied with a "link.open.result" whose "status" is "denied"
     And the host opened 0 links
 
-  Scenario Outline: Other applet-shaped links are not sent to any opener
-    Given kernl services with an internal applet link opener
+  Scenario: A named applet address needs no relay hints
+    Given kernl services with an internal applet link review
+    When window "w1" opens an applet-shaped link with "no relay hints"
+    Then the shell asked to open an applet link from "w1" naming "Toy Rocket"
+    And the review names the applet "test" at the relays ""
+    When the person allows the applet link
+    Then the service replied with a "link.open.result" whose "status" is "opened"
+    And the host opened 0 links
+
+  Scenario: The relays a link names are cut to the secure, public ones the shell may dial
+    Given kernl services with an internal applet link review
+    When window "w1" opens an applet-shaped link with "unusable relay hints"
+    Then the review names the applet "test" at the relays "wss://nos.lol"
+
+  Scenario: An all-caps address names the same applet
+    Given kernl services with an internal applet link review
+    When window "w1" opens an applet-shaped link with "all caps"
+    Then the review names the applet "routstr-stats" at the relays "wss://relay.damus.io, wss://nos.lol"
+    When the person allows the applet link
+    Then the service replied with a "link.open.result" whose "status" is "opened"
+
+  Scenario Outline: Other applet-shaped links are refused before the firewall asks
+    Given kernl services with an internal applet link review
+    And the exact link passes the firewall
     When window "w1" opens an applet-shaped link with "<defect>"
     Then the service replied with a "link.open.result" whose "status" is "denied"
-    And no applet link was sent to the internal opener
+    And the service replied with a "link.open.result" whose "error" is "unsupported-scheme"
+    And no applet link was put to the person
+    And the firewall was asked about the link 0 times
     And the host opened 0 links
 
     Examples:
@@ -177,8 +201,27 @@ Feature: Shell services and adapter
       | mixed case    |
       | space         |
 
-  Scenario: Hosts without an internal opener refuse applet links
-    Given kernl services with a signing account and a fake bridge registry
+  Scenario Outline: A message kehto does not answer gets no reply from the shell
+    Given kernl services with an internal applet link review
+    When service "link" handles '<message>' from window "w1"
+    Then <outcome>
+
+    Examples:
+      | message                                            | outcome                                                                  |
+      | {"type":"link.open","url":"nostr:naddr1qq"}         | the service sent no reply                                                |
+      | {"type":"link.open","id":"","url":"nostr:naddr1qq"} | the service sent no reply                                                |
+      | {"type":"link.open","id":"x"}                       | the service replied with a "link.open.result" whose "status" is "denied" |
+      | {"type":"notify.send","id":"x"}                     | the service sent no reply                                                |
+
+  Scenario: A link from a window the shell cannot name is refused
+    Given kernl services with an internal applet link review
+    When window "w2" opens a link to a kind 35129 address
+    Then the service replied with a "link.open.result" whose "status" is "denied"
+    And no applet link was put to the person
+    And the host opened 0 links
+
+  Scenario: Without a review to draw, an applet link is refused
+    Given kernl services without an applet link review
     When window "w1" opens a link to a kind 35129 address
     Then the service replied with a "link.open.result" whose "status" is "denied"
     And the host opened 0 links

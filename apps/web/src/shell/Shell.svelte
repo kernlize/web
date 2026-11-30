@@ -6,8 +6,6 @@
   import { boot } from './boot';
   import AppletLinkReview from './AppletLinkReview.svelte';
   import { AppletLinkQueue } from './applet-link-queue.svelte';
-  import { reviewAppletLink } from './applet-link';
-  import { explainOpenFailure } from './launcher-reasons';
   import AppletSettings from './AppletSettings.svelte';
   import ConsentDialog from './ConsentDialog.svelte';
   import { ConsentQueue } from './consent-queue.svelte';
@@ -92,16 +90,6 @@
     void boot(host, new URLSearchParams(location.search), opened).then((result) => {
       booted = result;
       const { kernl } = result;
-      const review = host.asks?.['link.open-applet'];
-      if (review) opener.link = reviewAppletLink({
-        kernl,
-        source: (id) => {
-          const window = windows.get(id);
-          return window?.status === 'running' ? window.plan.summary : undefined;
-        },
-        review,
-        failed: (reason) => notices.push({ title: 'Could not open the applet link', body: explainOpenFailure(reason), tone: 'warning' }),
-      });
       // An applet is told the colours when it opens; this tells the ones already open when they change,
       // starting from the palette the shell was started with, so a switch made during boot is not lost (D-064).
       cleanups.push(followShellTheme(themeSignals, readToken, (theme) => kernl.theme.publish(theme), opened));

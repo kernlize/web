@@ -356,19 +356,3 @@ Then("window {string}'s question was answered no", async (world: HostWorld, wind
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(hostOf(world).answers.get(windowId)).toBe(false);
 });
-
-const linkedPointer = { kind: 'address', identifier: 'linked', eventKind: 35129, pubkey: 'a'.repeat(64), relays: [] } as const;
-
-Then('an internal link is refused without an applet opener', async (world: HostWorld) => {
-  expect(await hostOf(world).host.openAppletLink?.('w1', linkedPointer)).toBe(false);
-  expect(hostOf(world).opened).toHaveLength(0);
-});
-
-Then("an internal link goes to the host's applet opener when wired", async (world: HostWorld) => {
-  const { host, opener, opened } = hostOf(world);
-  const controller = new AbortController();
-  opener.link = vi.fn(async () => true);
-  expect(await host.openAppletLink?.('w1', linkedPointer, controller.signal)).toBe(true);
-  expect(opener.link).toHaveBeenCalledWith('w1', linkedPointer, controller.signal);
-  expect(opened).toHaveLength(0);
-});

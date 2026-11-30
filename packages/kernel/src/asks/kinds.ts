@@ -3,7 +3,7 @@ import type { ReplyAnswer, ReplyPrompt } from '@kernlize/messaging';
 import type { NostrEvent } from 'applesauce-core/helpers';
 import type { SettingsPrompt } from '../applets/applet-config.js';
 import type { DownloadQuestion, UploadDetails } from './facts.js';
-import type { AppletIdentity, AppletSummary, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
+import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
 
 /**
  * Every question the kernel puts to the person, by kind: the facts the host receives, kernl's own
@@ -21,8 +21,8 @@ export interface AskKinds {
   readonly 'connection.direct': { readonly facts: { readonly requirements: readonly PermissionRequirement[] }; readonly text: ConsentSummary; readonly answer: boolean };
   /** A request a firewall rule says to ask about, such as opening a link. `undefined` dismisses it, and with no renderer it is refused (D-056). Withdrawn after ten minutes. */
   readonly 'firewall.approve': { readonly facts: FirewallSummary; readonly text: { readonly title: string }; readonly answer: FirewallChoice | undefined };
-  /** Review another verified applet a link points to. False cancels without installing or opening it. */
-  readonly 'link.open-applet': { readonly facts: { readonly source: string; readonly target: AppletSummary }; readonly text: { readonly title: string }; readonly answer: boolean };
+  /** Review the applet a link names before it runs: the host resolves and verifies the address, then shows what it found. False cancels without installing or opening it. */
+  readonly 'link.open-applet': { readonly facts: { readonly source: string; readonly pointer: Extract<AppletPointer, { kind: 'address' }> }; readonly text: { readonly title: string }; readonly answer: boolean };
   /** Which applet takes a request one applet made of another. `undefined` cancels it; with no renderer kehto refuses a request no default settles. */
   readonly 'intent.choose-handler': { readonly facts: HandlerPrompt; readonly text: { readonly title: string }; readonly answer: HandlerChoice | undefined };
   /** Which provider carries a reply to someone who wrote through another. `undefined` dismisses it, which stops the send; with no renderer the order picks. */

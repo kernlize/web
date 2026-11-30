@@ -30,7 +30,6 @@ interface HostDeps {
  * fills `open` once it is on screen; until then nothing opens and the request is reported as failed.
  */
 export interface AppletOpener {
-  link?: KernlHost['openAppletLink'];
   open?: NonNullable<KernlHost['openApplet']>;
 }
 
@@ -94,7 +93,6 @@ export function createHost(deps: HostDeps): KernlHost {
       if (!options?.approved && !window.confirm(`Leave kernl and open this link?\n\n${url}`)) return;
       window.open(url, '_blank', 'noopener,noreferrer');
     },
-    openAppletLink: async (windowId, pointer, signal) => await deps.opener.link?.(windowId, pointer, signal) ?? false,
     getVisibility: (windowId) => deps.windows.visibilityOf(windowId),
     openApplet: async (address, options) => deps.opener.open?.(address, options),
     focusApplet: (windowId) => deps.windows.focus(windowId),

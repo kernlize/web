@@ -5,6 +5,7 @@ import { naddrEncode } from 'applesauce-core/helpers';
 import { PrivateKeySigner } from 'applesauce-signers';
 import { AccountManager } from 'applesauce-accounts';
 import { PrivateKeyAccount } from 'applesauce-accounts/accounts';
+import type { ApprovalSignal, ServiceRuntimeContext } from '@kehto/runtime';
 import type { ShellAdapter } from '@kehto/shell';
 import type { ConfigServiceOptions, Uploader } from '@kehto/services';
 import type { NappletMessage } from '@napplet/core';
@@ -13,6 +14,7 @@ import type { MessagingBackend, MessagingRegistry } from '@kernlize/messaging';
 import { createMemoryBackend } from '@kernlize/messaging';
 import {
   createAppletConfig,
+  createAskChannel,
   createBlossomUploader,
   createDefaultBridges,
   createDefaultMessaging,
@@ -21,7 +23,8 @@ import {
   isTheme,
   resourceInitFor,
   wrapAccountSigner,
-  type KernlHost,
+  type Ask,
+  type AppletSummary,
   type KernlServices,
   type RelayTiers,
 } from '@kernlize/core';
@@ -32,7 +35,10 @@ interface ServicesScratch {
   sent: NappletMessage[];
   notices: Array<{ title: string; body?: string; windowId?: string; tone: string }>;
   links: string[];
-  appletLinks: Parameters<NonNullable<KernlHost['openAppletLink']>>[];
+  appletAsks: Ask<'link.open-applet'>[];
+  /** The review the person has not answered yet: calling it is their answer. */
+  linkReview: { answer?: (opened: boolean) => void };
+  firewallAsks: string[];
   bridgeCalls: Array<{ uri: string; requester: BridgeContext['requester'] }>;
   pubkey: string;
   bridges: BridgeRegistry;
@@ -59,7 +65,7 @@ function fakeBridges(calls: ServicesScratch['bridgeCalls']): BridgeRegistry {
   };
 }
 
-async function build(world: CoreWorld, options: { signer?: boolean; theme?: Record<string, unknown> | null; uploader?: Uploader; config?: ConfigServiceOptions; appletLink?: boolean } = {}): Promise<void> {
+async function build(world: CoreWorld, options: { signer?: boolean; theme?: Record<string, unknown> | null; uploader?: Uploader; config?: ConfigServiceOptions; appletAsk?: boolean } = {}): Promise<void> {
   const s = scratch(world);
   const signer = new PrivateKeySigner();
   const pubkey = await signer.getPublicKey();
@@ -68,7 +74,29 @@ async function build(world: CoreWorld, options: { signer?: boolean; theme?: Reco
   const bridges = fakeBridges(bridgeCalls);
   const notices: ServicesScratch['notices'] = [];
   const links: string[] = [];
-  const appletLinks: ServicesScratch['appletLinks'] = [];
+  const appletAsks: ServicesScratch['appletAsks'] = [];
+  const firewallAsks: string[] = [];
+  const linkReview: ServicesScratch['linkReview'] = {};
+  const asks = createAskChannel({
+    host: {
+      asks: options.appletAsk === false ? {} : {
+        'link.open-applet': (ask) => {
+          appletAsks.push(ask);
+          return new Promise<boolean>((opened) => void (linkReview.answer = opened));
+        },
+      },
+    },
+  });
+  const source: AppletSummary = {
+    identity: IDENTITY,
+    title: 'Toy Rocket',
+    description: '',
+    publisher: pubkey,
+    requires: [],
+    optional: [],
+    archetypes: [],
+    manifest: { kind: 35129, pubkey, dTag: 'toy-rocket', catalogId: 'toy-rocket', paths: [], aggregateHash: IDENTITY.aggregateHash, servers: [], requires: [], archetypes: [] },
+  };
   const theme = options.theme;
   const services = createKernlServices({
     pool: s.pool,
@@ -80,11 +108,9 @@ async function build(world: CoreWorld, options: { signer?: boolean; theme?: Reco
       storage: s.storage,
       notify: (notice) => void notices.push(notice),
       openLink: (url) => void links.push(url),
-      ...(options.appletLink === undefined ? {} : { openAppletLink: async (...args: ServicesScratch['appletLinks'][number]) => {
-        appletLinks.push(args);
-        return options.appletLink as boolean;
-      } }),
     },
+    asks,
+    appletOf: (windowId) => (windowId === 'w1' ? source : undefined),
     bridges,
     ...(theme === null ? { theme } : isTheme(theme) ? { theme } : {}),
     ...(options.uploader ? { uploader: options.uploader } : {}),
@@ -92,7 +118,7 @@ async function build(world: CoreWorld, options: { signer?: boolean; theme?: Reco
     shortcuts: { isFocused: () => true },
     resolveIdentity: (windowId) => (windowId === 'w1' ? IDENTITY : null),
   });
-  s.services = { services, sent: [], notices, links, appletLinks, bridgeCalls, pubkey, bridges, signer } satisfies ServicesScratch;
+  s.services = { services, sent: [], notices, links, appletAsks, linkReview, firewallAsks, bridgeCalls, pubkey, bridges, signer } satisfies ServicesScratch;
 }
 
 async function settle(): Promise<void> {
@@ -123,8 +149,19 @@ Given('kernl services without a signer', async (world: CoreWorld) => {
   await build(world, { signer: false });
 });
 
-Given('kernl services with an internal applet link opener', async (world: CoreWorld) => build(world, { appletLink: true }));
-Given('kernl services with an internal applet link opener that refuses', async (world: CoreWorld) => build(world, { appletLink: false }));
+Given('kernl services with an internal applet link review', async (world: CoreWorld) => build(world));
+Given('kernl services without an applet link review', async (world: CoreWorld) => build(world, { appletAsk: false }));
+
+Given('the exact link passes the firewall', (world: CoreWorld) => {
+  const s = state(world);
+  s.firewallAsks.length = 0;
+  s.services.registry.link?.onRegistered?.({
+    authorizeOperation: async (_windowId, operation, _requirements, execute) => {
+      s.firewallAsks.push(operation);
+      return { status: 'executed', value: await execute(new AbortController().signal as ApprovalSignal) };
+    },
+  } as ServiceRuntimeContext);
+});
 
 const STATS_LINK = 'nostr:naddr1qvzqqqyf8ypzqjl32rpa7lyzzge6x5j7yquuaw405c6sfarygvz0c5r69nc0zgwaqy28wumn8ghj7un9d3shjtnyv9kh2uewd9hszrthwden5te0dehhxtnvdakqqrtjda6hgum5wgkhxarpw3esedljyh';
 
@@ -137,8 +174,11 @@ async function linkFrom(world: CoreWorld, windowId: string, url: string): Promis
 When('window {string} opens a link to a kind 35129 address', async (world: CoreWorld, windowId: string) => linkFrom(world, windowId, STATS_LINK));
 
 When('window {string} opens an applet-shaped link with {string}', async (world: CoreWorld, windowId: string, defect: string) => {
+  const hints = naddrEncode({ kind: 35129, pubkey: state(world).pubkey, identifier: 'test', relays: ['wss://nos.lol', 'ws://insecure.test', 'wss://localhost', 'wss://10.0.0.2', 'https://not-a-relay.test', 'wss://nos.lol/'] });
   const cases: Record<string, string> = {
     'no relay hints': `nostr:${naddrEncode({ kind: 35129, pubkey: state(world).pubkey, identifier: 'test' })}`,
+    'unusable relay hints': `nostr:${hints}`,
+    'all caps': STATS_LINK.toUpperCase(),
     'wrong kind': `nostr:${naddrEncode({ kind: 30023, pubkey: state(world).pubkey, identifier: 'test' })}`,
     malformed: 'nostr:naddr1qq',
     'query suffix': `${STATS_LINK}?next=other`,
@@ -150,16 +190,35 @@ When('window {string} opens an applet-shaped link with {string}', async (world: 
   await linkFrom(world, windowId, cases[defect]!);
 });
 
-Then('the internal opener received the address from {string}', (world: CoreWorld, windowId: string) => {
-  expect(state(world).appletLinks).toEqual([[windowId, {
-    kind: 'address', eventKind: 35129, identifier: 'routstr-stats',
-    pubkey: '4bf150c3df7c821233a3525e2039cebaafa63504f4644304fc507a2cf0f121dd',
-    relays: ['wss://relay.damus.io', 'wss://nos.lol'],
-  }, undefined]]);
+Then('the shell asked to open an applet link from {string} naming {string}', (world: CoreWorld, windowId: string, source: string) => {
+  const [ask] = state(world).appletAsks;
+  expect(ask?.windowId).toBe(windowId);
+  expect(ask?.facts.source).toBe(source);
+  expect(ask?.applet).toEqual(IDENTITY);
+  expect(ask?.defaultText).toEqual({ title: 'Open an applet link' });
 });
 
-Then('no applet link was sent to the internal opener', (world: CoreWorld) => {
-  expect(state(world).appletLinks).toHaveLength(0);
+Then('the review names the applet {string} at the relays {string}', (world: CoreWorld, identifier: string, relays: string) => {
+  const pointer = state(world).appletAsks[0]?.facts.pointer;
+  expect(pointer).toMatchObject({ kind: 'address', eventKind: 35129, identifier, relays: splitList(relays) });
+});
+
+When('the person allows the applet link', async (world: CoreWorld) => {
+  state(world).linkReview.answer?.(true);
+  await settle();
+});
+
+When('the person refuses the applet link', async (world: CoreWorld) => {
+  state(world).linkReview.answer?.(false);
+  await settle();
+});
+
+Then('no applet link was put to the person', (world: CoreWorld) => {
+  expect(state(world).appletAsks).toHaveLength(0);
+});
+
+Then('the firewall was asked about the link {int} times', (world: CoreWorld, count: number) => {
+  expect(state(world).firewallAsks).toEqual(Array.from({ length: count }, () => 'link.open'));
 });
 
 Then('the service registry has {string}', (world: CoreWorld, names: string) => {
@@ -200,6 +259,10 @@ function lastOfType(world: CoreWorld, type: string): Record<string, unknown> {
   if (!found) throw new Error(`no ${type} among ${state(world).sent.map((message) => message.type).join(',')}`);
   return fields(found);
 }
+
+Then('the service sent no reply', (world: CoreWorld) => {
+  expect(state(world).sent).toEqual([]);
+});
 
 Then('the service replied with a {string} whose {string} is {string}', (world: CoreWorld, type: string, field: string, value: string) => {
   expect(lastOfType(world, type)[field]).toBe(value);

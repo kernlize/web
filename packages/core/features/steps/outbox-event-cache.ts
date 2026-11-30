@@ -2,7 +2,7 @@ import { EventStore } from 'applesauce-core';
 import { merge, Subject } from 'rxjs';
 import type { ApprovalSignal, RelayEventResult, ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import type { NappletMessage, NostrFilter } from '@napplet/core';
-import { createKernlServices, createRelayTiers } from '@kernlize/kernel';
+import { createAskChannel, createKernlServices, createRelayTiers } from '@kernlize/kernel';
 import { Given, Then, When } from 'quickpickle';
 import { expect } from 'vitest';
 import { allowAllSigning, createFakePool, MemoryStorage, signEvent, type CoreWorld, type ReqMessage } from './world.js';
@@ -35,6 +35,8 @@ function state(storage = new MemoryStorage()) {
     auth: { getSigner: () => null, getUserPubkey: () => identity },
     consent: allowAllSigning,
     host: { storage, outboxCacheStorage: storage, notify() {}, openLink() {} },
+    asks: createAskChannel({ host: {} }),
+    appletOf: () => undefined,
     shortcuts: { isFocused: () => true },
     resolveIdentity: () => artifact ? { dTag: 'test-tree', aggregateHash: artifact } : null,
   }).registry.outbox as ServiceHandler;
