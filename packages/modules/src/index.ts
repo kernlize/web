@@ -115,6 +115,23 @@ export { messagingModule, type MessagingModuleOptions } from './modules/messagin
 export { legacyDm, privateDm } from './messaging/providers.js';
 export { messagingProviderModule, type MessagingProviderModule, type ProviderOptions, type ProviderParts } from './messaging/provider-module.js';
 export { themeModule, type ThemeApi } from './modules/theme.js';
+export { notificationsModule } from './modules/notifications.js';
+export {
+  createWebNotifier,
+  type GeneralPreferences,
+  type KindDelivery,
+  type KnownSource,
+  type NotificationGroup,
+  type NotificationLayout,
+  type NotificationPreferences,
+  type NotificationsApi,
+  type NotificationsOptions,
+  type SourceChange,
+  type StoredNotification,
+  type SystemNotice,
+  type SystemNotifier,
+  type SystemPermission,
+} from './notifications/index.js';
 export { socialModule } from './modules/social.js';
 export { commonActionsFor } from './social/network-actions.js';
 export { createCvmRelayPool, createRemoteToolsService, mergeFamilies, type RemoteToolsOptions } from './multiplayer/remote-tools.js';

@@ -22,6 +22,8 @@ export interface KernlIntentDeps {
   /** Live applets and their startup domains by window id; the source of every sender identity. */
   readonly handles: ReadonlyMap<string, Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>>;
   readonly retry?: { readonly intervalMs: number; readonly attempts: number };
+  /** Where a request a handler could not take is told: the module's declared notice (D-080), or `host.notify` without one. */
+  readonly notify?: (notice: { readonly title: string; readonly body: string }) => void;
 }
 
 /** The intent service for kehto's registry, the user-facing surface and the installed set the lifecycle writes. */
@@ -126,7 +128,9 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
         const body = error.message === 'unavailable:delivery' && params.behavior?.focus === false
           ? 'Show the applet and try again. Check that it has the grant to receive requests.'
           : FAILURES[error.message] ?? UNREACHABLE;
-        host.notify({ title: `${titleOf(params.handler)} could not take the request`, body, tone: 'warning' });
+        const title = `${titleOf(params.handler)} could not take the request`;
+        if (deps.notify) deps.notify({ title, body });
+        else host.notify({ title, body, tone: 'warning' });
         throw error;
       }),
   });

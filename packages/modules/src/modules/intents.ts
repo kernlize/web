@@ -1,6 +1,9 @@
 import { createKernlIntents } from '../kernl-intents.js';
 import type { NostrEvent } from '@napplet/core';
-import type { HandlerPrompt, Intents, KernlModule } from '@kernlize/kernel';
+import type { HandlerPrompt, Intents, KernlModule, NoticeKind } from '@kernlize/kernel';
+
+/** The notice the intents module raises: a request the chosen applet could not take (D-080). */
+const NOTICES: readonly NoticeKind[] = Object.freeze([Object.freeze({ id: 'intents.handler-failed', label: 'Requests an applet could not take' })]);
 
 /** kernl's own heading for the handler question. */
 const CHOOSER_TEXT = Object.freeze({ title: 'Choose an applet' });
@@ -23,6 +26,7 @@ export function intentsModule(options: { readonly retry?: { readonly intervalMs:
   return {
     id: 'intents',
     asks: ['intent.choose-handler'],
+    notices: NOTICES,
     setup(context) {
       const intents = createKernlIntents({
         host: context.host,
@@ -39,6 +43,7 @@ export function intentsModule(options: { readonly retry?: { readonly intervalMs:
           },
         },
         handles: context.applets(),
+        notify: ({ title, body }) => void context.notify({ kind: 'intents.handler-failed', title, body }),
         ...(options.retry ? { retry: options.retry } : {}),
       });
       return { services: { intent: intents.handler }, api: intents.intents, dispose: () => intents.close() };

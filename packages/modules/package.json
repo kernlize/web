@@ -1,7 +1,7 @@
 {
   "name": "@kernlize/modules",
   "version": "0.5.0",
-  "description": "kernl's modules over the kernel: messaging, bridges, downloads, uploads, the catalog, scrolls, stacks, gamepad, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, the theme, settings, social actions, keys and the window manager",
+  "description": "kernl's modules over the kernel: messaging, bridges, downloads, uploads, the catalog, scrolls, stacks, gamepad, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, notifications, the theme, settings, social actions, keys and the window manager",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -86,6 +86,10 @@
     "./stacks": {
       "types": "./dist/stacks/index.d.ts",
       "import": "./dist/stacks/index.js"
+    },
+    "./notifications": {
+      "types": "./dist/notifications/index.d.ts",
+      "import": "./dist/notifications/index.js"
     },
     "./theme": {
       "types": "./dist/theme/index.d.ts",
