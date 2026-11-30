@@ -1,5 +1,18 @@
 # @kernlize/ui-model
 
+## 0.6.0
+
+### Minor Changes
+
+- f5c66c2: `createTrafficLog(keep, fold?, lookback = 1)` can merge an arrival into a recent matching row and move it to the front, even when a burst interleaves requests and replies. `total(windowId)` counts arrivals after folding or eviction. Use `add(row, false)` for supplemental rows that should count toward marks but not the total.
+
+### Patch Changes
+
+- ef992f7: Open a named applet address from NAP-LINK inside the shell. The kernel refuses any `nostr:` link that names no named applet before the firewall asks, then puts the address to the person as `link.open-applet`; the host resolves and reviews the verified target before mounting it. A link's relay hints are cut to secure public relays and named in the lookup prompt. `KernlHost.openAppletLink` is gone and `createKernlServices` takes the ask channel and the source applet. The installed artifact hash is retained so a new version is not mistaken for one already reviewed.
+- Updated dependencies [ef992f7]
+  - @kernlize/kernel@0.8.0
+  - @kernlize/modules@0.6.1
+
 ## 0.5.0
 
 ### Minor Changes
