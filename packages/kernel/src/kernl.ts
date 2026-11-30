@@ -31,8 +31,7 @@ import { checkModules, setupModules, type ComposedModules, type KernelContextPar
 import type { AnyKernlModule, ModuleApis } from './module-host/module.js';
 import { supportsDomainBindings } from './applets/domain-bindings.js';
 import { KERNEL_NOTICE_KINDS, createNotificationRouter, type NotificationRouter } from './notifications/router.js';
-import type { AppletSource } from './notifications/types.js';
-import { MESSAGES_DOMAIN } from './grants/message-isolation.js';
+import { appletSourceOf } from './notifications/source.js';
 
 /** What the kernel reads of a profile to label the session: whether one was found, and its name. */
 export interface SessionCard {
@@ -195,19 +194,10 @@ function servicesFor(options: KernelOptions, parts: ServiceParts): ReturnType<ty
   });
 }
 
-/** The applet a window runs, as a notification's source: the kernel's word for it, never the applet's (D-080). */
-function appletSource(handles: ReadonlyMap<string, MountedApplet>, windowId: string): AppletSource | undefined {
-  const handle = handles.get(windowId);
-  if (!handle) return undefined;
-  const { summary } = handle;
-  const key = summary.builtin ? `builtin:${summary.identity.dTag}` : `${summary.publisher}:${summary.identity.dTag}`;
-  return { origin: 'applet', windowId, applet: { key, title: summary.title, dTag: summary.identity.dTag, hash: summary.identity.hash }, sealed: handle.domains.includes(MESSAGES_DOMAIN) };
-}
-
 /** The kernel's notification router, with the kernel's kinds and the host's declared (D-080). */
 function notificationsFor(options: KernelOptions, handles: ReadonlyMap<string, MountedApplet>): NotificationRouter {
   const { host } = options;
-  const router = createNotificationRouter({ host, ...(host.now ? { now: host.now.bind(host) } : {}), sourceOf: (windowId) => appletSource(handles, windowId) });
+  const router = createNotificationRouter({ host, ...(host.now ? { now: host.now.bind(host) } : {}), sourceOf: (windowId) => appletSourceOf(windowId, handles.get(windowId)) });
   router.declare('kernel', KERNEL_NOTICE_KINDS);
   router.declare('shell', options.notices ?? []);
   return router;
@@ -308,7 +298,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const { extensions } = composed;
   const guarding = createShellFirewall({
     host, asks, pipeline, handles, guardEvents$,
-    notify: ({ title, body }) => void notifications.notify('kernel', { kind: 'kernel.firewall-storage', title, ...(body === undefined ? {} : { body }) }),
+    notify: ({ title, body }) => void notifications.notify('kernel', { kind: 'kernel.firewall-storage', title, body }),
   });
   const adapter: ShellAdapter = createShellAdapter({
     pool,

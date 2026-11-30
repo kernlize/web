@@ -5,8 +5,8 @@ Feature: The Settings window's sections
   the person was in. Escape closes the shell-drawn window the person is
   working in.
 
-  Scenario: the sections are the six a person looks for, in order
-    Then the Settings sections read "General, Servers, Messages, Connections, Downloads, Media"
+  Scenario: the sections are the seven a person looks for, in order
+    Then the Settings sections read "General, Notifications, Servers, Messages, Connections, Downloads, Media"
     And no Settings section is named after a protocol
     And the Settings tab for "servers" is "settings-tab-servers" and controls "settings-panel-servers"
 
@@ -15,12 +15,12 @@ Feature: The Settings window's sections
 
     Examples:
       | orientation | from      | key        | to        |
-      | vertical    | general   | ArrowDown  | servers   |
+      | vertical    | general   | ArrowDown  | notifications |
       | vertical    | media     | ArrowDown  | general   |
       | vertical    | downloads | ArrowDown  | media     |
-      | vertical    | servers   | ArrowUp    | general   |
+      | vertical    | servers   | ArrowUp    | notifications |
       | vertical    | general   | ArrowUp    | media     |
-      | horizontal  | general   | ArrowRight | servers   |
+      | horizontal  | general   | ArrowRight | notifications |
       | horizontal  | media     | ArrowRight | general   |
       | horizontal  | messages  | ArrowLeft  | servers   |
       | horizontal  | general   | ArrowLeft  | media     |

@@ -34,3 +34,7 @@ Feature: One path for the shell's own notices
     When the host raises a "shell.saved" notice "Saved" with the action "undo"
     And the person chooses "undo" on "Saved"
     Then the host heard the action "undo"
+
+  Scenario: a host that names no modules hands its notification options to kernl's own
+    Given a kernl shell with kernl's modules whose list opens as a drawer
+    Then the notification list opens as a drawer

@@ -9,6 +9,7 @@ import { DEFAULT_NOTIFICATION_LIMITS, createRateLimiter } from './rate-limit.js'
 import { createPreferenceStore, type KindDelivery, type PreferenceStore, type SourcePreference } from './preferences.js';
 import { DEFAULT_KIND, createSourceRegistry, type SourceRegistry } from './sources.js';
 import type { NotificationsApi, NotificationsContext, NotificationsOptions } from './types.js';
+import type { SystemNotifier } from './web-notifier.js';
 
 /** A notification someone may still act on: its interactions, and its notification outside kernl if one shows. */
 interface Live {
@@ -70,9 +71,9 @@ function activate(state: State, id: string, actionId?: string): void {
   settle(state, id, 'user');
 }
 
-function showOutside(state: State, item: StoredNotification, urgent: boolean): { close(): void } | undefined {
-  const { system } = state.options;
-  if (!system) return undefined;
+function showOutside(state: State, item: StoredNotification, urgent: boolean): { close(): void } {
+  // Outside kernl is resolved only while the browser's permission is granted, which only a notifier can report.
+  const system = state.options.system as SystemNotifier;
   const hidden = item.source.origin === 'applet' && item.source.sealed && !state.preferences.get().showSealedText;
   return system.show(
     {
@@ -274,7 +275,8 @@ export function createNotifications(options: NotificationsOptions, context: Noti
     system: new BehaviorSubject<SystemPermission>(options.system?.permission() ?? 'unsupported'),
     live: new Map(),
   };
-  const unwatch = options.system?.watch?.(() => state.system.next(options.system?.permission() ?? 'unsupported'));
+  const { system } = options;
+  const unwatch = system?.watch?.(() => state.system.next(system.permission()));
   return {
     sink: sinkFor(state),
     api: apiFor(state),

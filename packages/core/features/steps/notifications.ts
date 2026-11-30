@@ -145,6 +145,14 @@ When('a kernl shell is composed with two notifications modules', async (world: C
   await attempt(world, () => bootWith(world, [first, second]));
 });
 
+Given("a kernl shell with kernl's modules whose list opens as a drawer", (world: CoreWorld) => {
+  boot(world, { notifications: { defaults: { layout: 'drawer' } } }, blobFetcher(world));
+});
+
+Then('the notification list opens as a drawer', (world: CoreWorld) => {
+  expect(api(world).preferences().layout).toBe('drawer');
+});
+
 Then('it was refused with {string}', (world: CoreWorld, reason: string) => {
   expect(scratch(world).errors.map((error) => error.message)).toContain(reason);
 });

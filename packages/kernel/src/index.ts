@@ -123,6 +123,7 @@ export {
 } from './notifications/types.js';
 export { KERNEL_NOTICE_KINDS, createNotificationRouter, type NotificationRouter, type NotificationRouterOptions } from './notifications/router.js';
 export { createHostSink } from './notifications/host-sink.js';
+export { appletSourceOf } from './notifications/source.js';
 export { createAskChannel, toAskChannel, type AskChannel, type AskChannelOptions, type AskHost } from './asks/channel.js';
 export { KERNEL_DOMAINS, MODULE_NATIVE_DOMAINS, checkModules, mergeExtensions, setupModules, type ComposedModules, type KernelContextParts } from './module-host/compose.js';
 export { createKernlNetwork, type KernlNetwork, type KernlNetworkParts } from './kernl-network.js';

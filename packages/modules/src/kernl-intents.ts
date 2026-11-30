@@ -12,7 +12,7 @@ type IntentWindow = Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>;
 
 /** What {@link createKernlIntents} needs from the composed shell. */
 export interface KernlIntentDeps {
-  readonly host: Pick<KernlHost, 'storage' | 'now' | 'notify' | 'openApplet' | 'focusApplet'>;
+  readonly host: Pick<KernlHost, 'storage' | 'now' | 'openApplet' | 'focusApplet'>;
   /** Asks the person which applet takes a request; without it, a request no default settles is refused. */
   readonly choose?: (prompt: HandlerPrompt) => Promise<HandlerChoice | undefined>;
   readonly pool: ApplesaucePool;
@@ -22,8 +22,8 @@ export interface KernlIntentDeps {
   /** Live applets and their startup domains by window id; the source of every sender identity. */
   readonly handles: ReadonlyMap<string, Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>>;
   readonly retry?: { readonly intervalMs: number; readonly attempts: number };
-  /** Where a request a handler could not take is told: the module's declared notice (D-080), or `host.notify` without one. */
-  readonly notify?: (notice: { readonly title: string; readonly body: string }) => void;
+  /** Where a request a handler could not take is told: the module's declared notice (D-080). */
+  readonly notify: (notice: { readonly title: string; readonly body: string }) => void;
 }
 
 /** The intent service for kehto's registry, the user-facing surface and the installed set the lifecycle writes. */
@@ -85,7 +85,7 @@ function withContext(inner: ServiceHandler, hold: (context: ServiceRuntimeContex
  * @returns The service handler, the facade and the installed set.
  * @example
  * ```ts
- * const intents = createKernlIntents({ host, pool, tiers, identity, handles });
+ * const intents = createKernlIntents({ host, pool, tiers, identity, handles, notify: (notice) => context.notify({ kind: 'intents.handler-failed', ...notice }) });
  * services.registry.intent = intents.handler;
  * ```
  */
@@ -128,9 +128,7 @@ export function createKernlIntents(deps: KernlIntentDeps): KernlIntents {
         const body = error.message === 'unavailable:delivery' && params.behavior?.focus === false
           ? 'Show the applet and try again. Check that it has the grant to receive requests.'
           : FAILURES[error.message] ?? UNREACHABLE;
-        const title = `${titleOf(params.handler)} could not take the request`;
-        if (deps.notify) deps.notify({ title, body });
-        else host.notify({ title, body, tone: 'warning' });
+        deps.notify({ title: `${titleOf(params.handler)} could not take the request`, body });
         throw error;
       }),
   });

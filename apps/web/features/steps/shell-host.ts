@@ -5,6 +5,7 @@ import { ASK_KINDS, type Ask, type AskKind, type AskRenderer, type FirewallSumma
 import { createAskQueue, type AskQueue } from '@kernlize/ui-model';
 import type { ReplyPrompt } from '@kernlize/messaging';
 import type { AppletStopLimit, ConsentPrompt, FirewallPrompt, KernlHost, StorageLike } from '../../src/shell/contract.ts';
+import { createShellNotifier } from '../../src/shell/shell-notices.ts';
 import { createHost, pickStorage, PREVIEW_STORAGE_PREFIX, scopedStorage, type AppletOpener } from '../../src/shell/host.ts';
 import { SHELL_CHORDS, shellShortcut, type ShortcutRunner } from '../../src/shell/shortcuts.ts';
 import { describeStop, type StopReport } from '../../src/shell/stop-words.ts';
@@ -138,6 +139,9 @@ Given('the shell host with window {string} titled {string}', (world: HostWorld, 
     firewall: { model: models.firewall },
     settings: { model: models.settings },
     notices: { push: (notice: unknown) => notices.push(notice) },
+    permissions: { model: createAskQueue() },
+    // No shell is attached, so the host's own notices fall back to the toasts, as before a shell is up (D-080).
+    notifier: createShellNotifier({ push: (notice) => void notices.push(notice) }),
     windows: {
       get: (id: string) => {
         const window = windows.get(id);

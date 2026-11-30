@@ -25,8 +25,8 @@ export interface ShellFirewallParts {
   /** Live handles keyed by window id; a budget report names the applet its window runs. */
   readonly handles: ReadonlyMap<string, MountedApplet>;
   readonly guardEvents$: Subject<GuardEvent>;
-  /** Where the firewall's own notices go: the kernel's notification router (D-080), or `host.notify` without one. */
-  readonly notify?: KernlHost['notify'];
+  /** Where the firewall's own notices go: the kernel's notification router (D-080). */
+  readonly notify: (notice: { readonly title: string; readonly body?: string }) => void;
 }
 
 /** The firewall's host side before kehto's runtime exists, and the rest once it does. */
@@ -78,7 +78,7 @@ export function createShellFirewall({ host, asks, pipeline, handles, guardEvents
     },
   };
   const permissions = createFirewallPermissions({
-    host: { storage: host.storage, notify: (notice) => (notify ?? host.notify.bind(host))(notice), ...(host.now ? { now } : {}) },
+    host: { storage: host.storage, notify: (notice) => notify(notice), ...(host.now ? { now } : {}) },
     asks: asking,
     rules,
     appletOf: (principal) => planned.get(plannedKey(permissionRuleSubject(principal), principal.artifactHash)),

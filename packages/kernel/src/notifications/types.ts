@@ -110,7 +110,7 @@ export interface NotificationSink {
 export interface ShellNotice {
   readonly kind: string;
   readonly title: string;
-  readonly body?: string;
+  readonly body?: string | undefined;
   /** The kind's default otherwise. */
   readonly priority?: NotificationPriority;
   /** The window it is about, which the person is taken to when they click it. */
