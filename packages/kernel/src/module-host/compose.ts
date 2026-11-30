@@ -12,6 +12,8 @@ import type { AddressPointerLoader } from 'applesauce-loaders/loaders';
 import type { AppletSummary, RelayTiers, StorageLike } from '../types.js';
 import type { AskChannel } from '../asks/channel.js';
 import type { AnyKernlModule, KernelContext, ModuleInstance } from './module.js';
+import type { NotificationRouter } from '../notifications/router.js';
+import type { NotificationSink } from '../notifications/types.js';
 
 /**
  * Domains the kernel answers whatever modules are loaded, kehto's own (`shell`, `storage`, `inc`)
@@ -84,6 +86,8 @@ export interface KernelContextParts {
   /** Whether a window is the focused one, as the guard sees it. */
   readonly isFocused: (windowId: string) => boolean;
   readonly focusChanges$?: Observable<string>;
+  /** The kernel's notification router, which each module raises its declared notices through (D-080). */
+  readonly notifications: NotificationRouter;
 }
 
 /** The modules once set up: what they answer, what planning adds, their apis and their teardown. */
@@ -93,10 +97,12 @@ export interface ComposedModules {
   readonly apis: Readonly<Record<string, unknown>>;
   /** Native domains no module answers; see {@link MODULE_NATIVE_DOMAINS}. */
   readonly unanswered: readonly string[];
+  /** The one module's notification sink, or none (D-080). */
+  readonly notifications: NotificationSink | undefined;
   dispose(): void;
 }
 
-function contextFor(parts: KernelContextParts, apis: Readonly<Record<string, unknown>>): Omit<KernelContext, 'ask'> {
+function contextFor(parts: KernelContextParts, apis: Readonly<Record<string, unknown>>): Omit<KernelContext, 'ask' | 'notify'> {
   const { accounts } = parts;
   const pubkey$: Observable<string | undefined> = accounts.active$.pipe(map((account) => account?.pubkey));
   return {
@@ -135,11 +141,14 @@ function contextFor(parts: KernelContextParts, apis: Readonly<Record<string, unk
   };
 }
 
-/** The context a module is handed: it may ask only the kinds it declared (D-067). */
-function withAsks(context: Omit<KernelContext, 'ask'>, module: AnyKernlModule, asks: AskChannel): KernelContext {
+/** The context a module is handed: it may ask only the kinds it declared (D-067), and raise only the notices it declared (D-080). */
+function withAsks(context: Omit<KernelContext, 'ask' | 'notify'>, module: AnyKernlModule, parts: Pick<KernelContextParts, 'asks' | 'notifications'>): KernelContext {
   const declared = module.asks ?? [];
+  const { asks, notifications } = parts;
+  notifications.declare(module.id, module.notices ?? []);
   return {
     ...context,
+    notify: (notice) => notifications.notify(module.id, notice),
     ask(ask) {
       if (!declared.includes(ask.kind)) return Promise.reject(new Error(`invalid:ask-undeclared:${ask.kind}`));
       return asks.ask(ask);
@@ -204,9 +213,10 @@ export function setupModules(modules: readonly AnyKernlModule[], parts: KernelCo
   const instances: ModuleInstance<unknown>[] = [];
   try {
     for (const module of modules) {
-      const instance = offered(module.setup(withAsks(context, module, parts.asks)), bindings);
+      const instance = offered(module.setup(withAsks(context, module, parts)), bindings);
       const taken = Object.keys(instance.services ?? {}).find((domain) => KERNEL_DOMAINS.includes(domain));
       if (taken !== undefined) throw new Error(`invalid:module-domain:${taken}`);
+      if (instance.notifications && instances.some((other) => other.notifications)) throw new Error(`invalid:module-duplicate-sink:${module.id}`);
       instances.push(instance);
       if (instance.api !== undefined) apis[module.id] = instance.api;
     }
@@ -220,6 +230,7 @@ export function setupModules(modules: readonly AnyKernlModule[], parts: KernelCo
     extensions: mergeExtensions(instances.map((instance) => instance.extensions)),
     apis,
     unanswered: Object.freeze(MODULE_NATIVE_DOMAINS.filter((domain) => !(domain in services))),
+    notifications: instances.find((instance) => instance.notifications)?.notifications,
     dispose: () => disposeAll(instances),
   };
 }

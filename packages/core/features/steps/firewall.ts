@@ -19,7 +19,7 @@ import {
   type MountPlan,
 } from '@kernlize/core';
 import { createGuardConfig } from '@kernlize/guard';
-import { blobFetcher, boot, hello, k, mountFrame, settle, vector } from './kernl.js';
+import { blobFetcher, boot, hello, k, mountFrame, settle, told, vector } from './kernl.js';
 import { attempt, scratch, splitList, type CoreWorld } from './world.js';
 import { approvalAsks } from './prompt-asks.js';
 
@@ -251,7 +251,7 @@ Then('mounting the last of those plans works', (world: CoreWorld) => {
 });
 
 Then('the host was told {string}', (world: CoreWorld, title: string) => {
-  expect(k(world).record.notices).toContainEqual(expect.objectContaining({ title, tone: 'warning' }));
+  expect(told(world)).toContainEqual(expect.objectContaining({ title, tone: 'warning' }));
 });
 
 Given('firewall rules over the host storage with {string}', (world: CoreWorld, init: string) => {

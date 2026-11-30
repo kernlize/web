@@ -4,7 +4,7 @@ import { Given, Then, When } from 'quickpickle';
 import { decodeAddressPointer } from 'applesauce-core/helpers';
 import type { IntentResult } from '@napplet/core';
 import { createWindowManager, SHELL_SENDER, type AppletSummary, type CatalogEntry, type HandlerPrompt, type KernlHost, type WindowManager } from '@kernlize/core';
-import { boot, k } from './kernl.js';
+import { boot, k, told } from './kernl.js';
 import { attempt, createFakeFrame, scratch, signManifest, splitList, type CoreWorld, type ManifestVector } from './world.js';
 import { handlerAsks } from './prompt-asks.js';
 
@@ -322,11 +322,11 @@ Then('the host was asked to open {string}', (world: CoreWorld, name: string) => 
 });
 
 async function expectNotice(world: CoreWorld, title: string, body: string): Promise<void> {
-  await vi.waitFor(() => expect(k(world).record.notices).toContainEqual({ title, body, tone: 'warning' }), WAIT);
+  await vi.waitFor(() => expect(told(world)).toContainEqual({ title, body, tone: 'warning' }), WAIT);
 }
 
 Then('the user was told {string}', async (world: CoreWorld, title: string) => {
-  await vi.waitFor(() => expect(k(world).record.notices).toContainEqual(expect.objectContaining({ title, tone: 'warning' })), WAIT);
+  await vi.waitFor(() => expect(told(world)).toContainEqual(expect.objectContaining({ title, tone: 'warning' })), WAIT);
 });
 
 Then('the user was told {string} and asked to show it before retrying', (world: CoreWorld, title: string) =>
