@@ -74,3 +74,4 @@ import './rogue-window.js';
 import './floor.js';
 import './modules.js';
 import './asks.js';
+import './wallet-signers.js';

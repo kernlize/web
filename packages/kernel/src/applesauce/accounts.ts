@@ -1,7 +1,18 @@
-import { AccountManager, type IAccount, type SerializedAccount } from 'applesauce-accounts';
+import { AccountManager, type IAccount, type IAccountConstructor, type SerializedAccount } from 'applesauce-accounts';
+import type { ISigner } from 'applesauce-signers';
 import { registerCommonAccountTypes } from 'applesauce-accounts/accounts';
 import type { StorageLike } from '../types.js';
 import { createNamespacedStore } from '../persistence/store.js';
+import { PasskeyIdentity } from './passkey.js';
+import { SnapIdentity } from './snap-signer.js';
+import { OkxIdentity, OneKeyIdentity } from './wallet-signers.js';
+
+/**
+ * kernl's own identity types: wallets and passkeys (D-080). The cast is the one
+ * applesauce's `IAccountConstructor` needs: no `BaseAccount` subclass matches its
+ * `IAccount` under `exactOptionalPropertyTypes`, though each is one at runtime.
+ */
+const KERNL_IDENTITY_TYPES = [OneKeyIdentity, OkxIdentity, SnapIdentity, PasskeyIdentity] as unknown as readonly IAccountConstructor<ISigner, unknown, unknown>[];
 
 const ACCOUNTS_KEY = 'accounts:v1';
 const ACTIVE_KEY = 'active-account:v1';
@@ -72,6 +83,7 @@ export function createKernlAccounts(storage: StorageLike): AccountManager {
   const store = createNamespacedStore(storage, 'kernl');
   const manager = new KernlAccountManager();
   registerCommonAccountTypes(manager);
+  for (const type of KERNL_IDENTITY_TYPES) manager.registerType(type);
   restore(manager, store.getJson<SerializedAccount[]>(ACCOUNTS_KEY, []), store.getJson<string | null>(ACTIVE_KEY, null));
 
   manager.accounts$.subscribe(() => {

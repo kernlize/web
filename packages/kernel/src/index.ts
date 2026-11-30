@@ -47,6 +47,10 @@ export {
 export { MESSAGES_DOMAIN, MESSAGE_COMPANION_DOMAINS, capabilitiesInForce, domainsInForce, sealsApplet, withheldDomains } from './grants/message-isolation.js';
 export { KernlAccountManager, PLAINTEXT_KEY_ACCOUNT_TYPES, createKernlAccounts } from './applesauce/accounts.js';
 export { THROWAWAY_IDENTITY_TYPE, ThrowawayIdentity, createThrowawayIdentity } from './applesauce/throwaway.js';
+export { OkxIdentity, OneKeyIdentity, WalletProviderSigner, okxProvider, oneKeyProvider, type WalletNostrProvider, type WalletScope } from './applesauce/wallet-signers.js';
+export { SnapIdentity, SnapSigner, discoverMetaMask, type Eip1193Provider, type Eip6963Scope, type SnapIdentityData } from './applesauce/snap-signer.js';
+export { PasskeyIdentity, PasskeySigner, createPasskeyIdentity, needsUnlock, usePasskeyIdentity, type PasskeyCredentials, type PasskeyIdentityData } from './applesauce/passkey.js';
+export { detectSignIn, type DetectSignInOptions, type SignInDetection, type SignInScope, type WalletState } from './applesauce/sign-in-detection.js';
 export { decodePointer } from './applets/pointer.js';
 export { BUILTIN_PUBLISHER, SHELL_SENDER, builtinAddress, resolveBuiltin } from './applets/builtin.js';
 export {
