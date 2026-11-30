@@ -4,9 +4,9 @@ import { fakeNetwork, signApplet } from './live-network';
 
 /**
  * The live shell, the real core and kehto's bridge, against a network that exists only in this
- * browser. Whatever an applet puts in a record, the consent dialog keeps its answers on screen: an
- * identifier with no break opportunity wraps inside the dialog, and a long dialog scrolls its body
- * while Deny and Allow stay put.
+ * browser. Whatever an applet puts in a question, the consent and firewall dialogs keep their answers
+ * on screen: text with no break opportunity wraps inside the dialog, and a long dialog scrolls its
+ * body while the answers stay put.
  */
 
 const proofs = process.env.KERNL_PROOFS_DIR;
@@ -27,8 +27,17 @@ document.getElementById('save').addEventListener('click', () => {
 });
 </script></body></html>`;
 
-async function ask(page: Page): Promise<Locator> {
-  const applet = signApplet({ servers: ['https://blobs.test/'], requires: ['relay'], optional: [], html: LIST_APPLET });
+/** An applet that asks the shell to open a link whose path never breaks. */
+const LINK = `https://docs.example.test/${HEX}${HEX}${HEX}`;
+const LINKING_APPLET = `<!doctype html><html><head><meta charset="utf-8"><title>Reader</title></head><body><h1>Reader</h1>
+<button id="go" type="button">Read the docs</button>
+<script>
+document.getElementById('go').addEventListener('click', () => window.napplet.link.open(${JSON.stringify(LINK)}).catch(() => undefined));
+</script></body></html>`;
+
+/** Sign in, look the applet up, switch on the optional grants whose labels match `grant`, and run it. */
+async function run(page: Page, html: string, requires: string[], optional: string[], grant?: RegExp): Promise<void> {
+  const applet = signApplet({ servers: ['https://blobs.test/'], requires, optional, html });
   await fakeNetwork(page, applet, { 'catalogue.test': 'holds' }, { 'blobs.test': 'has' });
   await page.goto('/app/');
   await page.getByRole('button', { name: 'Create' }).click();
@@ -38,7 +47,13 @@ async function ask(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('searchbox', { name: 'Find an applet' }).fill(applet.address(['wss://catalogue.test']));
   await page.getByRole('button', { name: 'Look up' }).click();
-  await page.getByRole('region', { name: 'Applets window' }).getByRole('button', { name: 'Run' }).click();
+  const store = page.getByRole('region', { name: 'Applets window' });
+  if (grant) await store.getByRole('checkbox', { name: grant }).check();
+  await store.getByRole('button', { name: 'Run' }).click();
+}
+
+async function ask(page: Page): Promise<Locator> {
+  await run(page, LIST_APPLET, ['relay'], []);
   await page.frameLocator('iframe[data-window-id]').getByRole('button', { name: 'Save the game' }).click();
   const dialog = page.getByRole('dialog', { name: /^Change the list/ });
   await expect(dialog).toBeVisible({ timeout: 10_000 });
@@ -53,10 +68,10 @@ async function proof(page: Page, name: string): Promise<void> {
   await page.emulateMedia({ colorScheme: 'dark' });
 }
 
-/** Both answers sit wholly on screen and inside the dialog, and nothing in the dialog is wider than it. */
-async function expectAnswersReachable(dialog: Locator): Promise<void> {
+/** Every answer sits wholly on screen and inside the dialog, and nothing in the dialog is wider than it. */
+async function expectAnswersReachable(dialog: Locator, answers = ['Deny', 'Allow']): Promise<void> {
   const box = await dialog.boundingBox();
-  for (const name of ['Deny', 'Allow']) {
+  for (const name of answers) {
     const button = dialog.getByRole('button', { name });
     await expect(button).toBeInViewport({ ratio: 1 });
     const own = await button.boundingBox();
@@ -89,4 +104,14 @@ test('on a short screen the dialog scrolls its body and keeps the answers in vie
   await expectAnswersReachable(dialog);
   await dialog.getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a firewall question about a link with no break keeps its answers on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await run(page, LINKING_APPLET, [], ['link'], /opening links/);
+  await page.frameLocator('iframe[data-window-id]').getByRole('button', { name: 'Read the docs' }).click();
+  const question = page.getByRole('dialog', { name: 'Open a link outside kernl' });
+  await expect(question).toContainText(LINK);
+  await proof(page, 'firewall-long-link');
+  await expectAnswersReachable(question, ['Don’t open', 'Open link']);
 });
