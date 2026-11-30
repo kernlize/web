@@ -19,7 +19,7 @@ async function start(page: Page, permissions = true) {
   const source = signApplet({ title: 'Toy Rocket', servers: ['https://blobs.test/'], requires: ['link'], optional: [], html: sourceHtml });
   const network = await fakeNetwork(page, [source, target], { 'catalogue.test': 'holds', 'target.test': 'holds' }, { 'blobs.test': 'has' });
   await page.goto(`/app/?open=${source.address(['wss://catalogue.test'])}`);
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('button', { name: 'Create' }).click();
   await page.getByLabel(/^Password/).fill('correct horse battery');
   await page.getByLabel('Repeat the password').fill('correct horse battery');
   await page.getByRole('button', { name: 'Create and sign in' }).click();
@@ -37,10 +37,16 @@ async function targetRecords(page: Page, publisher: string, hash: string) {
 
 test.use({ expectedConsoleError: /WebSocket|ERR_CONNECTION|NS_ERROR|can.t establish a connection/i });
 
-/** The screens this spec draws, written where `APPLET_LINK_SCREENSHOTS` points when a PR needs them. */
+/** The screens this spec draws, written light and dark where `APPLET_LINK_SCREENSHOTS` points when a PR needs them. */
 async function shot(name: string, target: Locator): Promise<void> {
   const dir = process.env.APPLET_LINK_SCREENSHOTS;
-  if (dir) await target.screenshot({ path: `${dir}/${name}.png` });
+  if (!dir) return;
+  const page = target.page();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await target.screenshot({ path: `${dir}/${name}-light.png` });
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await target.screenshot({ path: `${dir}/${name}-dark.png` });
+  await page.emulateMedia({ colorScheme: null });
 }
 
 test('applet addresses stay internal and review verified permissions before installing', async ({ page, context }) => {
