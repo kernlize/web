@@ -12,7 +12,7 @@ import { createShellScrollEngine } from './scroll-engine';
 import type { NotificationsOptions } from '@kernlize/modules/notifications';
 import { SHELL_NOTICE_KINDS } from './shell-notices';
 
-/** Notifications outside kernl through the browser, sent only while the page is out of view (D-080). Loaded with the kernel, never with the page. */
+/** Notifications outside kernl through the browser, sent only while the page is out of view (D-081). Loaded with the kernel, never with the page. */
 async function browserNotifications(): Promise<NotificationsOptions> {
   const { createWebNotifier } = await import('@kernlize/modules/notifications');
   const page = globalThis.document as Document | undefined;

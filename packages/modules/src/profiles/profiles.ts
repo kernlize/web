@@ -1,4 +1,4 @@
-import { catchError, distinctUntilChanged, EMPTY, endWith, filter, firstValueFrom, ignoreElements, map, merge, Observable, share, switchMap, take, timer, type Subscription } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, endWith, filter, firstValueFrom, ignoreElements, map, merge, Observable, ReplaySubject, share, switchMap, take, timer, type Subscription } from 'rxjs';
 import type { EventStore } from 'applesauce-core';
 import { getDisplayName, getOutboxes, getProfileContent, getProfilePicture } from 'applesauce-core/helpers';
 import type { NostrEvent } from '@napplet/core';
@@ -128,6 +128,7 @@ export function createProfiles(options: ProfilesOptions): Profiles {
     return subscription;
   };
 
+  // Replayed: a watcher that arrives while the lookup is kept alive gets the current card, not silence until the next change.
   const watch = (pubkey: string): Observable<ProfileCard> =>
     new Observable<ProfileCard>((subscriber) => {
       const loading = HEX_KEY.test(pubkey) ? lookup(pubkey) : undefined;
@@ -142,7 +143,7 @@ export function createProfiles(options: ProfilesOptions): Profiles {
         updates.unsubscribe();
         loading?.unsubscribe();
       };
-    }).pipe(share({ resetOnRefCountZero: () => timer(keepAlive) }));
+    }).pipe(share({ connector: () => new ReplaySubject<ProfileCard>(1), resetOnRefCountZero: () => timer(keepAlive) }));
 
   const card = (pubkey: string): ProfileCard => toProfileCard(pubkey, store.getReplaceable(PROFILE_KIND, pubkey.toLowerCase()));
 

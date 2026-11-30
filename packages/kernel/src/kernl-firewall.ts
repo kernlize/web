@@ -25,7 +25,7 @@ export interface ShellFirewallParts {
   /** Live handles keyed by window id; a budget report names the applet its window runs. */
   readonly handles: ReadonlyMap<string, MountedApplet>;
   readonly guardEvents$: Subject<GuardEvent>;
-  /** Where the firewall's own notices go: the kernel's notification router (D-080). */
+  /** Where the firewall's own notices go: the kernel's notification router (D-081). */
   readonly notify: (notice: { readonly title: string; readonly body?: string }) => void;
 }
 

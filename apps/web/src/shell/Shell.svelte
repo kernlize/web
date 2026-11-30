@@ -1,13 +1,12 @@
 <script lang="ts">
   import './crypto-fallback';
-  import { PasswordAccount } from 'applesauce-accounts/accounts';
   import { onMount } from 'svelte';
   import './shell.css';
   import { boot } from './boot';
   import AppletSettings from './AppletSettings.svelte';
   import ConsentDialog from './ConsentDialog.svelte';
   import { ConsentQueue } from './consent-queue.svelte';
-  import { THROWAWAY_IDENTITY_TYPE } from '@kernlize/core';
+  import { THROWAWAY_IDENTITY_TYPE, needsUnlock } from '@kernlize/core';
   import type { Booted, Session } from './contract';
   import Desktop from './Desktop.svelte';
   import FirewallDialog from './FirewallDialog.svelte';
@@ -48,7 +47,7 @@
   const opener: AppletOpener = {};
   const shortcuts: ShortcutRunner = {};
   const host = createHost({ storage, consent, firewall, settings, permissions, notifier, notices, windows, handlers, replies, opener, shortcuts });
-  /** The bell, its list and the pop-ups, once the shell is up with a notifications module (D-080). */
+  /** The bell, its list and the pop-ups, once the shell is up with a notifications module (D-081). */
   let notifications = $state.raw<ShellNotifications | undefined>(undefined);
 
   let booted = $state.raw<Booted | null>(null);
@@ -61,10 +60,14 @@
   const phase = $derived(failure !== null ? 'failed' : booted === null ? 'boot' : session === null ? 'signin' : 'desktop');
   const consentTitle = $derived(consent.current ? windows.windows.find((win) => win.plan.summary.identity.hash === consent.current?.summary.applet.hash)?.plan.summary.title ?? 'An applet' : '');
 
-  /** The core restores the active account; a locked local account waits for its password. */
+  /**
+   * The core restores the active account. A locked one cannot sign, so it is not left active: it waits
+   * among the remembered identities, where signing in asks for its password or passkey.
+   */
   function restoreSession(result: Booted): void {
     const account = result.kernl.accounts.active;
-    if (!account || (account instanceof PasswordAccount && !account.unlocked)) return;
+    if (!account) return;
+    if (needsUnlock(account)) return result.kernl.accounts.clearActive();
     void result.kernl.login(account).catch((reason: unknown) => notifier.raise('shell.sign-in-failed', { title: 'Could not sign in', body: String(reason) }));
   }
 

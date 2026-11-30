@@ -3,7 +3,7 @@ import type { NotificationSink } from './types.js';
 
 /**
  * The sink a shell without a notifications module uses: every notification is drawn by
- * `KernlHost.notify`, an applet's as `info` and the shell's own as `warning`, as before D-080.
+ * `KernlHost.notify`, an applet's as `info` and the shell's own as `warning`, as before D-081.
  * Nothing is kept, so withdrawing, badges and kinds do nothing, and no applet is granted permission.
  *
  * @param host - The host whose `notify` draws them.

@@ -140,7 +140,7 @@ const kernl = createKernl({
 | `intent.choose-handler` | `HandlerPrompt` | `{ title }` | `HandlerChoice \| undefined` | `undefined`, which cancels | a request no default settles is refused |
 | `messaging.choose-reply` | `ReplyPrompt` | `{ title }` | `ReplyAnswer \| undefined` | `undefined`, which stops the send | the provider order picks |
 | `settings.present` | `SettingsPrompt` | `{ title }` | nothing | nothing | the `config` domain is not offered (D-036) |
-| `notify.permission` | `{ kind? }`, the channel it asked about | `{ title, body }` | `'allow'`, `'later'` or `'never'` | `undefined` | the applet stays quiet and hears `granted: false` (D-080) |
+| `notify.permission` | `{ kind? }`, the channel it asked about | `{ title, body }` | `'allow'`, `'later'` or `'never'` | `undefined` | the applet stays quiet and hears `granted: false` (D-081) |
 
 A `firewall.approve` or `notify.permission` renderer closes its question when `ask.signal` aborts: the applet closed, or the question waited `FIREWALL_PROMPT_TIMEOUT_MS`. A `settings.present` renderer draws a form from `ask.facts.context.schema`, masks `x-napplet-secret` fields, groups by `x-napplet-section` and opens at `ask.facts.section` when given. `context.commit(values)` validates, saves and sends the values to the applet, and throws when they do not conform; closing the form commits nothing.
 

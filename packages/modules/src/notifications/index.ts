@@ -1,6 +1,6 @@
 /**
  * `@kernlize/modules/notifications`: the notifications module on its own, and the parts it is made
- * of, so a host can compose its own (D-068, D-080).
+ * of, so a host can compose its own (D-068, D-081).
  *
  * @packageDocumentation
  */

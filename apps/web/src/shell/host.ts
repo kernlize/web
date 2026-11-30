@@ -22,7 +22,7 @@ interface HostDeps {
   readonly handlers: Pick<HandlerQueue, 'model'>;
   readonly replies: Pick<ReplyQueue, 'model'>;
   readonly permissions: Pick<NotifyPermissionQueue, 'model'>;
-  /** Where the shell's own notices go once the kernel is up (D-080). */
+  /** Where the shell's own notices go once the kernel is up (D-081). */
   readonly notifier: ShellNotifier;
   readonly opener: AppletOpener;
   readonly shortcuts: ShortcutRunner;

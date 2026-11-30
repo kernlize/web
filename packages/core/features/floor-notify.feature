@@ -1,7 +1,7 @@
 Feature: Floor: a notification names its applet and goes when its window goes, whatever modules are loaded
   The kernel keeps NAP-NOTIFY. It names the applet a notification came from from the window's
   verified summary, never from what the applet says, and withdraws a window's notifications when
-  the window is removed. Without a notifications module, the host draws them (D-061, D-080).
+  the window is removed. Without a notifications module, the host draws them (D-061, D-081).
 
   Background:
     Given a kernl host over empty storage

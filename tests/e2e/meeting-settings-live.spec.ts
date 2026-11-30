@@ -23,7 +23,7 @@ test('the person trusts tools from a shared reference, and an applet runs one by
   const server = await installToolServer(page, TOOLS, { name: 'Trust fixture', tool: 'trust_score', answer: '0.87' });
   await installSignerExtension(page);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
 
   const section = await settings(page);
   await expect(section.getByText('Using the general relays.')).toBeVisible();
@@ -63,7 +63,7 @@ test('a search that finds nothing says so in words', async ({ page }) => {
   await fakeNetwork(page, applet, generalRelays('empty'), { 'blobs.test': 'has' });
   await installSignerExtension(page);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   const section = await settings(page);
   await section.getByLabel('Find tools').fill('12'.repeat(32));
   await section.getByRole('button', { name: 'Look' }).click();

@@ -194,7 +194,7 @@ function servicesFor(options: KernelOptions, parts: ServiceParts): ReturnType<ty
   });
 }
 
-/** The kernel's notification router, with the kernel's kinds and the host's declared (D-080). */
+/** The kernel's notification router, with the kernel's kinds and the host's declared (D-081). */
 function notificationsFor(options: KernelOptions, handles: ReadonlyMap<string, MountedApplet>): NotificationRouter {
   const { host } = options;
   const router = createNotificationRouter({ host, ...(host.now ? { now: host.now.bind(host) } : {}), sourceOf: (windowId) => appletSourceOf(windowId, handles.get(windowId)) });

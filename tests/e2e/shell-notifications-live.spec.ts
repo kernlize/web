@@ -3,7 +3,7 @@ import { expect, test } from './fixtures';
 import { fakeNetwork, signApplet } from './live-network';
 
 /**
- * Notifications on the live shell (D-080): the real kernel, the notifications module and the web
+ * Notifications on the live shell (D-081): the real kernel, the notifications module and the web
  * notifier, against a network that exists only in this browser. The browser's `Notification` is
  * replaced by a recorder whose permission each test sets, so what reaches the system is checked
  * without the host machine's settings.

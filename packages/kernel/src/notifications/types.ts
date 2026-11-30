@@ -88,7 +88,7 @@ export class NotificationRefused extends Error {
 }
 
 /**
- * What the kernel hands presentation and policy to (D-080). One module may provide it; without
+ * What the kernel hands presentation and policy to (D-081). One module may provide it; without
  * one, notifications reach `KernlHost.notify`.
  */
 export interface NotificationSink {

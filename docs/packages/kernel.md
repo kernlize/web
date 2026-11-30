@@ -50,7 +50,7 @@ With the cache module and an event cache opener, the kernel replays [shared publ
 
 ## Notifications
 
-The kernel keeps NAP-NOTIFY and hands each notification, attributed to its window's verified applet, to one `NotificationSink` ([D-080](../decisions.md#d-080)). A module provides it as `ModuleInstance.notifications`. Without one, `createHostSink` draws everything through `KernlHost.notify`.
+The kernel keeps NAP-NOTIFY and hands each notification, attributed to its window's verified applet, to one `NotificationSink` ([D-081](../decisions.md#d-081)). A module provides it as `ModuleInstance.notifications`. Without one, `createHostSink` draws everything through `KernlHost.notify`.
 
 | Export | Contract |
 | --- | --- |
@@ -64,6 +64,27 @@ The kernel keeps NAP-NOTIFY and hands each notification, attributed to its windo
 ## Reviewed grants and intent focus
 
 `withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it. A host receives the optional focus choice when opening an applet for an intent; `focus: false` keeps the current window in front.
+
+## Wallet and passkey identities
+
+Besides applesauce's own account types, `createKernlAccounts` registers four identity types that keep no key ([D-080](../decisions.md#d-080)).
+
+| Type | Signs through | Remembered as |
+| --- | --- | --- |
+| `OneKeyIdentity` (`onekey`) | `window.$onekey.nostr` | type and public key |
+| `OkxIdentity` (`okx`) | `window.okxwallet.nostr` | type and public key |
+| `SnapIdentity` (`metamask-snap`) | a MetaMask Snap, by `wallet_invokeSnap` | the Snap id |
+| `PasskeyIdentity` (`passkey`) | a key derived from the passkey's PRF secret | the credential id; restored locked |
+
+```ts
+import { SnapIdentity, createPasskeyIdentity, detectSignIn, needsUnlock } from '@kernlize/kernel';
+
+const found = await detectSignIn({ snapId: 'npm:@example/identity-snap' });
+const identity = found.passkey === 'ready' ? await createPasskeyIdentity('alice') : await SnapIdentity.connect('npm:@example/identity-snap');
+needsUnlock(identity); // false: it was just unlocked
+```
+
+A Snap answers `getPublicKey`, `signEvent`, `nip04.encrypt`, `nip04.decrypt`, `nip44.encrypt` and `nip44.decrypt` with the browser-extension shapes. `detectSignIn` reads a page without prompting and reports `extension`, `metamask`, `onekey`, `okx` (each `ready`, `missing`, `outdated` or `unsupported`) and `passkey`.
 
 ## Light entries
 

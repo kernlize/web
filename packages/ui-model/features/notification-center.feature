@@ -1,5 +1,5 @@
 Feature: The bell, its list and both settings views
-  The view models a shell draws its notifications from (D-080): the bell's count, the list as
+  The view models a shell draws its notifications from (D-081): the bell's count, the list as
   the person grouped it, the line about notifications outside kernl, and the settings both the
   Settings window and the list itself show, over one api so a change in one shows in the other.
 

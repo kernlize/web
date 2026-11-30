@@ -1,7 +1,7 @@
 Feature: One path for the shell's own notices
   A kernel part, a module and the host each tell the person something through one call, with a
   kind they declared. The kind names its owner, so one owner cannot speak as another, and a notice
-  raised before a sink is attached is held until one is (D-080).
+  raised before a sink is attached is held until one is (D-081).
 
   Background:
     Given a kernl host over empty storage

@@ -246,7 +246,7 @@ function apiFor(state: State): NotificationsApi {
 }
 
 /**
- * The notifications (D-080): the kernel's sink, which decides and shows each notification, and
+ * The notifications (D-081): the kernel's sink, which decides and shows each notification, and
  * `kernl.notifications`, which a shell's UI draws and the person's choices change.
  *
  * @param options - How the implementer composes it.

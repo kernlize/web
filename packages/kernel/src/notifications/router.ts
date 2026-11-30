@@ -15,7 +15,7 @@ import {
 } from './types.js';
 
 /**
- * The notice kinds the kernel itself raises (D-080).
+ * The notice kinds the kernel itself raises (D-081).
  *
  * @example
  * ```ts
@@ -41,7 +41,7 @@ export interface NotificationRouterOptions {
   readonly sourceOf: (windowId: string) => AppletSource | undefined;
 }
 
-/** Routes every notification in the shell to one sink (D-080). */
+/** Routes every notification in the shell to one sink (D-081). */
 export interface NotificationRouter {
   /** Let `owner` raise these kinds. Each id must start `<owner>.`, or `invalid:notice-kind:<id>` is thrown. */
   declare(owner: string, kinds: readonly NoticeKind[]): void;
@@ -96,7 +96,7 @@ function kindOf(channel: NotifyChannelRegisterMessage): NoticeKind {
 }
 
 /**
- * The kernel's notification router (D-080). Applets reach it through kehto's NAP-NOTIFY service,
+ * The kernel's notification router (D-081). Applets reach it through kehto's NAP-NOTIFY service,
  * whose hooks are {@link NotificationRouter.service}; the kernel, modules and the host through
  * {@link NotificationRouter.notify}. It attributes each notification, assigns its id, and hands it
  * to the one sink: a module's, or the host's. Notices raised before a sink is attached are held.

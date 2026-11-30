@@ -75,3 +75,4 @@ import './floor.js';
 import './modules.js';
 import './asks.js';
 import './notifications.js';
+import './wallet-signers.js';

@@ -25,7 +25,7 @@ export interface NotificationsOptions {
   readonly storage?: StorageLike;
   /** Starting preferences; only the person changes them after that. */
   readonly defaults?: Partial<NotificationPreferences>;
-  /** Stages run after kernl's own; each may only narrow (D-080). */
+  /** Stages run after kernl's own; each may only narrow (D-081). */
   readonly stages?: readonly PolicyStage[];
   /** Groupers offered beside kernl's four. */
   readonly groupers?: readonly Grouper[];
@@ -61,7 +61,7 @@ export interface SourceChange {
   readonly enabled: boolean;
 }
 
-/** `kernl.notifications`: the list, the pop-ups, the badges and the person's choices (D-080). */
+/** `kernl.notifications`: the list, the pop-ups, the badges and the person's choices (D-081). */
 export interface NotificationsApi {
   /** The list, newest first. */
   readonly items$: Observable<readonly StoredNotification[]>;

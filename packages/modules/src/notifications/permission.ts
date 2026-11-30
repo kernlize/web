@@ -15,7 +15,7 @@ export type PermissionAsker = (source: AppletSource, kindId: string | undefined,
 const EMPTY_SOURCE: SourcePreference = { enabled: true, kinds: {} };
 
 /**
- * Answer applets that ask to notify (D-080). Allow is kept for the exact code that asked, Never for
+ * Answer applets that ask to notify (D-081). Allow is kept for the exact code that asked, Never for
  * the applet across versions, and Not now (or no answer) for this visit, in which the applet is not
  * asked about again. One question per applet at a time: a second request waits for the first.
  *

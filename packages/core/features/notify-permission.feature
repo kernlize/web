@@ -1,7 +1,7 @@
 Feature: An applet asks to notify
   The `notify` grant allows quiet delivery. When an applet asks for permission, the person is
   asked once: Allow lets that exact code reach them outside kernl, Never mutes the applet, and Not
-  now leaves it quiet for this visit. Nobody answering is not an allow (D-067, D-080).
+  now leaves it quiet for this visit. Nobody answering is not an allow (D-067, D-081).
 
   Background:
     Given a kernl host over empty storage

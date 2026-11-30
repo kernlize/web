@@ -2,7 +2,7 @@ import { createKernlIntents } from '../kernl-intents.js';
 import type { NostrEvent } from '@napplet/core';
 import type { HandlerPrompt, Intents, KernlModule, NoticeKind } from '@kernlize/kernel';
 
-/** The notice the intents module raises: a request the chosen applet could not take (D-080). */
+/** The notice the intents module raises: a request the chosen applet could not take (D-081). */
 const NOTICES: readonly NoticeKind[] = Object.freeze([Object.freeze({ id: 'intents.handler-failed', label: 'Requests an applet could not take' })]);
 
 /** kernl's own heading for the handler question. */

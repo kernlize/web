@@ -7,7 +7,7 @@ export type NotificationBanner = 'ask' | 'blocked' | undefined;
 /**
  * The banner for the browser's answer: an offer while it has not been asked, a line saying it
  * blocks kernl once it refused, and nothing once it allows, has no notifications, or the person
- * dismissed the banner (D-080).
+ * dismissed the banner (D-081).
  *
  * @param system - What the browser says.
  * @param dismissed - Whether the person dismissed the banner.
@@ -104,7 +104,7 @@ export interface NotificationCenter {
 }
 
 /**
- * The bell and its list (D-080): the groups as the person chose them, the unread count, the banner
+ * The bell and its list (D-081): the groups as the person chose them, the unread count, the banner
  * about notifications outside kernl, and whether the list is open and on which face.
  *
  * @param api - `kernl.notifications`.
@@ -210,7 +210,7 @@ function rowFor(api: NotificationsApi, source: KnownSource, preferences: Notific
 /**
  * The person's notification settings as rows: each source, its switch, and its kinds with where
  * each shows. The Settings window and the view inside the list draw the same model, so a change
- * in one shows in the other at once (D-080).
+ * in one shows in the other at once (D-081).
  *
  * @param api - `kernl.notifications`.
  * @returns The settings.

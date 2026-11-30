@@ -41,7 +41,7 @@
     /** Tell the user something went wrong, in the shell's notices. */
     onproblem: (title: string, body: string) => void;
     onsignout: () => void;
-    /** The bell and its list, when a module draws notifications (D-080). */
+    /** The bell and its list, when a module draws notifications (D-081). */
     notifications?: ShellNotifications | undefined;
   }
 

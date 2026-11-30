@@ -10,7 +10,7 @@ const TICK_MS = 30_000;
 
 /**
  * The bell, its list, the pop-ups and both settings views, bound to rune state over
- * `kernl.notifications` (D-080). `stop()` releases every subscription.
+ * `kernl.notifications` (D-081). `stop()` releases every subscription.
  */
 export class ShellNotifications {
   readonly api: NotificationsApi;

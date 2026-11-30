@@ -80,7 +80,7 @@ export interface KernelContext {
   canAsk(kind: AskKind): boolean;
   /**
    * Tell the person something, as a notice of a kind this module declared in
-   * {@link KernlModule.notices}; it goes wherever their notification settings send it (D-080).
+   * {@link KernlModule.notices}; it goes wherever their notification settings send it (D-081).
    * Throws `invalid:notice-undeclared:<kind>` for any other kind.
    */
   notify(notice: ShellNotice): NotificationHandle;
@@ -111,7 +111,7 @@ export interface ModuleInstance<Api = void> {
   readonly rendersBindings?: boolean;
   /** What appears on the shell as `kernl[id]`. */
   readonly api?: Api;
-  /** Where every notification in the shell is drawn and decided (D-080). One module at most provides it. */
+  /** Where every notification in the shell is drawn and decided (D-081). One module at most provides it. */
   readonly notifications?: NotificationSink;
   /** Called when the shell is destroyed, in the reverse of the order modules were loaded. */
   dispose?(): void | Promise<void>;
@@ -136,7 +136,7 @@ export interface KernlModule<Id extends string = string, Api = void> {
   readonly requires?: readonly string[];
   /** The kinds of question this module may put to the person through {@link KernelContext.ask} (D-067). */
   readonly asks?: readonly AskKind[];
-  /** The kinds of notice this module may raise through {@link KernelContext.notify}, each id starting `<id>.` (D-080). */
+  /** The kinds of notice this module may raise through {@link KernelContext.notify}, each id starting `<id>.` (D-081). */
   readonly notices?: readonly NoticeKind[];
   setup(context: KernelContext): ModuleInstance<Api>;
 }

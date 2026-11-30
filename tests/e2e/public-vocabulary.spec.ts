@@ -20,7 +20,7 @@ test('sign-in, including remote-signer pairing, names no protocol', async ({ pag
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/app/?preview=1');
   await expectClean(page, 'sign-in');
-  await page.getByRole('button', { name: 'Connect', exact: true }).click();
+  await page.getByRole('button', { name: /^Remote signer/ }).click();
   const code = page.getByRole('textbox', { name: 'Pairing code from your signer app' });
   await expect(code).toBeVisible();
   await expectClean(page, 'remote signer');

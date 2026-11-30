@@ -1,7 +1,7 @@
 Feature: Notifications: quiet by default, shaped by the person
   The notifications module decides where each notification shows: the list, a pop-up, or outside
   kernl. An applet's grant allows quiet delivery; only the person makes it louder, and only their
-  standing choice refuses one (D-080).
+  standing choice refuses one (D-081).
 
   Background:
     Given a kernl host over empty storage

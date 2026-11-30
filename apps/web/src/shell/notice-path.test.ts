@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-/** The two places that may push a toast directly: the host's fallback when no module draws notifications, and the notifier before the shell is up (D-080). */
+/** The two places that may push a toast directly: the host's fallback when no module draws notifications, and the notifier before the shell is up (D-081). */
 const ALLOWED = new Set(['host.ts', 'shell-notices.ts']);
 
 function sources(dir: string): string[] {

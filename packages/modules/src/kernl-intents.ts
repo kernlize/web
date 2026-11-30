@@ -22,7 +22,7 @@ export interface KernlIntentDeps {
   /** Live applets and their startup domains by window id; the source of every sender identity. */
   readonly handles: ReadonlyMap<string, Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>>;
   readonly retry?: { readonly intervalMs: number; readonly attempts: number };
-  /** Where a request a handler could not take is told: the module's declared notice (D-080). */
+  /** Where a request a handler could not take is told: the module's declared notice (D-081). */
   readonly notify: (notice: { readonly title: string; readonly body: string }) => void;
 }
 

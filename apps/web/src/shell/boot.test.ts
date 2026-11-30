@@ -39,7 +39,7 @@ afterEach(() => {
   signers.NostrConnectSigner.pool = undefined;
 });
 
-/** The browser's notifier and the page's visibility, which the live shell hands the notifications module (D-080). */
+/** The browser's notifier and the page's visibility, which the live shell hands the notifications module (D-081). */
 const NOTIFIES = { system: expect.objectContaining({ permission: expect.any(Function) }), isPageVisible: expect.any(Function) };
 
 describe('boot', () => {

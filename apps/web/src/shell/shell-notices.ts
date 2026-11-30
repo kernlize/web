@@ -1,7 +1,7 @@
 import type { NoticeKind, NotificationPriority, ShellNotice } from '@kernlize/kernel';
 import type { NoticeStore } from './notice-store.svelte';
 
-/** The notices kernl.run's shell raises itself, declared to the kernel so the person can choose where each shows (D-080). */
+/** The notices kernl.run's shell raises itself, declared to the kernel so the person can choose where each shows (D-081). */
 export const SHELL_NOTICE_KINDS: readonly NoticeKind[] = Object.freeze([
   Object.freeze({ id: 'shell.applet-stopped', label: 'Stopped applets', defaultPriority: 'high' as NotificationPriority }),
   Object.freeze({ id: 'shell.sign-in-failed', label: 'Sign-in problems' }),
@@ -19,7 +19,7 @@ export interface ShellNotifier {
 }
 
 /**
- * The one path the shell's own notices take (D-080): through `kernl.notify`, so the person's
+ * The one path the shell's own notices take (D-081): through `kernl.notify`, so the person's
  * notification settings apply, or as a toast while no shell is up, such as a failed start.
  *
  * @param notices - The toasts for the time before the shell is up.

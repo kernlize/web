@@ -109,6 +109,18 @@ notices.items$.subscribe((items) => list.replaceChildren(...items.map((item) => 
 notices.push({ title: 'Saved', tone: 'info' });
 ```
 
+## Sign-in options
+
+`planSignIn(detection)` orders the ways to sign in by what `detectSignIn` found ([D-080](../decisions.md#d-080)): `shown` is the list, each row `top`, `likely` or `quiet`, and `others` are the wallets and passkey that cannot be used here, each with a download or info `link`.
+
+```ts
+import { detectSignIn } from '@kernlize/kernel';
+import { planSignIn } from '@kernlize/ui-model';
+
+const plan = planSignIn(await detectSignIn());
+plan.shown.map((option) => option.method); // ['passkey', 'look', 'create', 'remote', 'readonly', 'extension'] for a newcomer
+```
+
 ## Exports
 
 | Export | Signature | Description |
@@ -125,8 +137,9 @@ notices.push({ title: 'Saved', tone: 'info' });
 | `createAskQueues` | `() => AskQueues` | One queue for each ask kind. |
 | `createAskRenderers` | `(queues: AskQueuesByKind) => AskRenderers` | `KernlHost.asks` over the queues; a kind left out has no renderer, so the kernel refuses it. |
 | `createGuardLog`, `createTrafficLog`, `createNoticeStore`, `createUnreadCount` | factories | The logs, notices and unread count above. |
+| `planSignIn` | `(detection: SignInDetection) => SignInPlan` | The sign-in list and the options behind "Other sign-in options". |
 | `NOTICE_LIFETIME_MS` | `{ info: 6000, warning: 12000 }` | How long each tone stays on screen. |
 | `PACKAGE_NAME` | `'@kernlize/ui-model'` | |
-| `GrantInput`, `GrantState`, `GrantChoices`, `GrantGroup`, `GrantGroupId`, `GrantRow`, `GrantOp`, `AskQueue`, `AskQueues`, `AskQueuesByKind`, `GuardLog`, `TrafficLog`, `TrafficRow`, `TrafficMarks`, `Notice`, `NoticeStore`, `UnreadCount` | types | |
+| `GrantInput`, `GrantState`, `GrantChoices`, `GrantGroup`, `GrantGroupId`, `GrantRow`, `GrantOp`, `AskQueue`, `AskQueues`, `AskQueuesByKind`, `GuardLog`, `TrafficLog`, `TrafficRow`, `TrafficMarks`, `Notice`, `NoticeStore`, `UnreadCount`, `SignInMethod`, `SignInEmphasis`, `SignInOption`, `SignInPlan` | types | |
 
 Generated module: [`_kernlize_ui-model`](../api/modules/_kernlize_ui-model.html){target="_self"}

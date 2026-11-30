@@ -26,7 +26,7 @@ export interface KernlMembers {
   /** Monitored servers (NIP-66) for completing and suggesting; idle until `start()`. */
   readonly directory: RelayDirectory;
   readonly intents: Intents;
-  /** The notification list, pop-ups, badges and the person's notification choices (D-080). */
+  /** The notification list, pop-ups, badges and the person's notification choices (D-081). */
   readonly notifications: NotificationsApi;
 }
 

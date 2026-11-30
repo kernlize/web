@@ -29,7 +29,7 @@ export interface AskKinds {
   /** An applet's settings form. It asks nothing back; without a renderer the `config` domain is not offered (D-036). */
   readonly 'settings.present': { readonly facts: SettingsPrompt; readonly text: { readonly title: string }; readonly answer: void };
   /**
-   * Whether an applet may notify the person beyond the quiet delivery its grant allows (D-080).
+   * Whether an applet may notify the person beyond the quiet delivery its grant allows (D-081).
    * `allow` is kept for this exact code, `never` mutes the applet, `later` and `undefined` keep it
    * quiet for the session. Withdrawn at the firewall's deadline.
    */

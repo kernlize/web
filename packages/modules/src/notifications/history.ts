@@ -14,7 +14,7 @@ export type StoredNotification = KernlNotification & {
   readonly kindLabel: string;
 };
 
-/** The list, newest first, in memory only (D-080). */
+/** The list, newest first, in memory only (D-081). */
 export interface NotificationHistory {
   readonly items$: Observable<readonly StoredNotification[]>;
   readonly unread$: Observable<number>;
@@ -31,7 +31,7 @@ export interface NotificationHistory {
 
 /**
  * The list of notifications, newest first, capped at `max`. Nothing here is written to storage:
- * a window's notifications leave the list when it closes, as NAP-NOTIFY requires (D-080).
+ * a window's notifications leave the list when it closes, as NAP-NOTIFY requires (D-081).
  *
  * @param max - How many it keeps.
  * @returns An empty list.

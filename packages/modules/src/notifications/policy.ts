@@ -70,7 +70,7 @@ export function isAllowed(notification: Pick<KernlNotification, 'source'>, sourc
 }
 
 /**
- * Where a kind shows when the person has not ticked anything for it (D-080). An applet's channel
+ * Where a kind shows when the person has not ticked anything for it (D-081). An applet's channel
  * cannot make itself loud: its kinds reach outside kernl only once the person allowed the applet.
  * Developer kinds start off.
  *
@@ -103,7 +103,7 @@ function standing(input: PolicyInput, source: SourcePreference | undefined): Kin
 }
 
 /**
- * Decide where one notification shows (D-080). Only the person's standing choice refuses: an
+ * Decide where one notification shows (D-081). Only the person's standing choice refuses: an
  * applet whose row is off or that they said Never to, or a kind they ticked nothing for. After
  * that, stages only narrow: do not disturb (which urgent breaks through for kernl's own notices and
  * for allowed applets), outside kernl only with the browser's permission and the person's switch

@@ -180,7 +180,7 @@ export interface PreferenceStore {
 }
 
 /**
- * The person's notification preferences (D-080). Choices about the list's look and outside kernl
+ * The person's notification preferences (D-081). Choices about the list's look and outside kernl
  * belong to this browser; the rest to the identity signed in, and while nobody is, the defaults
  * apply and nothing of theirs is written. An unreadable document falls back to the defaults with
  * every applet held to the list, and `onDamaged` is told.

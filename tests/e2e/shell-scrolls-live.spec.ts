@@ -38,7 +38,7 @@ async function proof(page: Page, name: string): Promise<void> {
 
 async function signInReadOnly(page: Page): Promise<void> {
   await page.goto(`${base}/app/`);
-  await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: /^Read-only/ }).click();
   await page.getByRole('textbox', { name: 'Identity' }).fill(READER);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-phase="desktop"]')).toBeVisible();

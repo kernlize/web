@@ -1,6 +1,6 @@
 # Notifications
 
-Applets tell the person things through the `notify` domain (NAP-NOTIFY). The shell tells them things too: an applet was stopped, a request could not be taken, the firewall could not keep its answers. kernl sends all of these down one path, and the person decides where each one shows ([D-080](../decisions.md#d-080)).
+Applets tell the person things through the `notify` domain (NAP-NOTIFY). The shell tells them things too: an applet was stopped, a request could not be taken, the firewall could not keep its answers. kernl sends all of these down one path, and the person decides where each one shows ([D-081](../decisions.md#d-081)).
 
 ## One path, two halves
 

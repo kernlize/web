@@ -4,7 +4,7 @@ import type { AppletSource } from './types.js';
 
 /**
  * The applet a window runs, as a notification's source: the kernel's word for it, never the
- * applet's (D-080). Its key follows the applet across versions; its hash is the exact code.
+ * applet's (D-081). Its key follows the applet across versions; its hash is the exact code.
  *
  * @param windowId - The window.
  * @param handle - What the window runs, or undefined when it runs nothing.

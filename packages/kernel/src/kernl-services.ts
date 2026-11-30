@@ -78,7 +78,7 @@ export interface KernlServiceDeps {
   readonly host: Pick<KernlHost, 'notify' | 'openLink' | 'storage' | 'outboxCache' | 'outboxCacheStorage'>;
   /** The bridges module's registry; without it the `resource` domain is not offered and the shell plays only what applets play themselves. */
   readonly bridges?: BridgeRegistry;
-  /** The hooks NAP-NOTIFY reaches, the kernel's notification router's (D-080); without them each notification is drawn by `host.notify`. */
+  /** The hooks NAP-NOTIFY reaches, the kernel's notification router's (D-081); without them each notification is drawn by `host.notify`. */
   readonly notify?: NotifyServiceOptions;
   /** Applet settings (NAP-CONFIG); without them the `config` domain is not offered. */
   readonly config?: ConfigServiceOptions;

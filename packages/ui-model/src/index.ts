@@ -54,3 +54,4 @@ export {
   type NotificationSettings,
   type SourceRow,
 } from './notifications.js';
+export { planSignIn, type SignInEmphasis, type SignInMethod, type SignInOption, type SignInPlan } from './sign-in.js';

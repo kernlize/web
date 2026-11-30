@@ -3,7 +3,7 @@ import { k } from './kernl.js';
 
 /**
  * What the person was told: the host's notices, and the notification list when a notifications
- * module draws them instead (D-080), each as the host would have been told it.
+ * module draws them instead (D-081), each as the host would have been told it.
  */
 export function told(world: CoreWorld): unknown[] {
   const { kernl, record } = k(world);

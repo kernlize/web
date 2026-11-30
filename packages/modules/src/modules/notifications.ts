@@ -9,7 +9,7 @@ const NOTICES: readonly NoticeKind[] = Object.freeze([
 ]);
 
 /**
- * Notifications (D-080): where every notification in the shell is decided and shown. It fills the
+ * Notifications (D-081): where every notification in the shell is decided and shown. It fills the
  * kernel's notification sink, so applets' NAP-NOTIFY messages and kernl's own notices pass the
  * person's choices: which applets and kinds reach the list, a pop-up or outside kernl, do not
  * disturb, and how the list is grouped. It asks the person when an applet requests permission.

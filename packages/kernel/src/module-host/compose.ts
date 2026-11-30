@@ -86,7 +86,7 @@ export interface KernelContextParts {
   /** Whether a window is the focused one, as the guard sees it. */
   readonly isFocused: (windowId: string) => boolean;
   readonly focusChanges$?: Observable<string>;
-  /** The kernel's notification router, which each module raises its declared notices through (D-080). */
+  /** The kernel's notification router, which each module raises its declared notices through (D-081). */
   readonly notifications: NotificationRouter;
 }
 
@@ -97,7 +97,7 @@ export interface ComposedModules {
   readonly apis: Readonly<Record<string, unknown>>;
   /** Native domains no module answers; see {@link MODULE_NATIVE_DOMAINS}. */
   readonly unanswered: readonly string[];
-  /** The one module's notification sink, or none (D-080). */
+  /** The one module's notification sink, or none (D-081). */
   readonly notifications: NotificationSink | undefined;
   dispose(): void;
 }
@@ -141,7 +141,7 @@ function contextFor(parts: KernelContextParts, apis: Readonly<Record<string, unk
   };
 }
 
-/** The context a module is handed: it may ask only the kinds it declared (D-067), and raise only the notices it declared (D-080). */
+/** The context a module is handed: it may ask only the kinds it declared (D-067), and raise only the notices it declared (D-081). */
 function withAsks(context: Omit<KernelContext, 'ask' | 'notify'>, module: AnyKernlModule, parts: Pick<KernelContextParts, 'asks' | 'notifications'>): KernelContext {
   const declared = module.asks ?? [];
   const { asks, notifications } = parts;

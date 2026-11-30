@@ -54,7 +54,7 @@ type Mount = (plan: MountPlan, frame: FrameLike) => AppletHandle;
 export class WindowStore {
   readonly manager: WindowManager;
   dragging = $state(false);
-  /** The count each applet's window asked to show beside its title (NAP-NOTIFY `badge`, D-080). */
+  /** The count each applet's window asked to show beside its title (NAP-NOTIFY `badge`, D-081). */
   badges = $state.raw<ReadonlyMap<string, number>>(new Map());
   #state: WindowManagerState;
   #applets = $state.raw<readonly Applet[]>([]);
