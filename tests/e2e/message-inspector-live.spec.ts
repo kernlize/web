@@ -181,3 +181,32 @@ test('a request and reply burst folds without hiding the error or guard warnings
   await log.getByRole('button', { name: 'Close Inspect Feed applet' }).click();
   await proof(page, '02-inspect-count');
 });
+
+// The log keeps 200 rows. Reads more than two seconds apart never fold, so enough of them push the
+// error out of the kept rows while the header and the button still count it.
+test('an error that has aged out of the kept rows is still counted, and Problems only says so', async ({ page }) => {
+  const startedAt = Date.now();
+  await page.clock.setFixedTime(startedAt);
+  await runChattyApplet(page);
+  await appletFrame(page).getByRole('button', { name: 'Fetch a missing file' }).click();
+  await expect(appletFrame(page).locator('#out')).toHaveText('fetch failed');
+
+  const reads = 110;
+  for (let index = 1; index <= reads; index += 1) {
+    await page.clock.setFixedTime(startedAt + 3000 * index);
+    await appletFrame(page).locator('#read').evaluate(async (button: HTMLButtonElement) => {
+      const out = document.getElementById('out')!;
+      out.textContent = 'reading';
+      button.click();
+      while (out.textContent !== 'read finished') await new Promise((done) => setTimeout(done, 5));
+    });
+  }
+
+  await page.getByRole('button', { name: /^Inspect Feed applet, 1 error$/ }).click();
+  const log = inspector(page);
+  await expect(log.getByTestId('traffic-summary')).toHaveText(/^\d+ messages · 1 error$/);
+  await expect(log.locator('li[data-mark="error"]')).toHaveCount(0);
+  await log.getByLabel('Problems only').check();
+  await expect(log.getByText('No problems among the messages kept.')).toBeVisible();
+  await proof(page, '06-aged-out');
+});
