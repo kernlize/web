@@ -33,6 +33,12 @@ function perform(id: string): void {
   switch (id) {
     case 'notify':
       return writeAnswer(shell.sendNotification(spec.title));
+    case 'remind':
+      return writeAnswer(shell.remindLater(spec.title, write));
+    case 'ask-notify':
+      return writeAnswer(shell.askToNotify());
+    case 'count':
+      return write(shell.countOne());
     case 'settings':
       return writeAnswer(shell.openSettings(write));
     case 'intent':

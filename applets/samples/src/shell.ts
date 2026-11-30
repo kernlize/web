@@ -34,6 +34,45 @@ export async function sendNotification(title: string): Promise<string> {
   }
 }
 
+const REMINDERS = { channelId: 'reminders', label: 'Reminders', description: 'Reminders you set', defaultPriority: 'normal' as const };
+let remindersHeard: Subscription | undefined;
+let badgeCount = 0;
+
+/** A reminder of its own kind with a Snooze button, sent a moment later so the person can switch away first. */
+export async function remindLater(title: string, onLine: (text: string) => void): Promise<string> {
+  try {
+    notify.registerChannel(REMINDERS);
+    remindersHeard ??= notify.onAction((_id, actionId) => {
+      if (actionId === 'snooze') onLine(words.SNOOZED);
+    });
+    setTimeout(() => {
+      notify
+        .send({ title: `${title} reminder`, body: 'Time to stretch.', channel: REMINDERS.channelId, actions: [{ id: 'snooze', label: 'Snooze' }] })
+        .then(() => onLine(words.NOTIFIED), (error: unknown) => onLine(words.notifyFailed(error)));
+    }, 3000);
+    return words.REMINDER_SET;
+  } catch (error) {
+    return words.notifyFailed(error);
+  }
+}
+
+/** Ask the shell whether this applet may notify; the shell asks the person once. */
+export async function askToNotify(): Promise<string> {
+  try {
+    const { granted } = await notify.requestPermission(REMINDERS.channelId);
+    return words.permissionWords(granted);
+  } catch (error) {
+    return words.notifyFailed(error);
+  }
+}
+
+/** One more on this window's badge. */
+export function countOne(): string {
+  badgeCount += 1;
+  notify.badge(badgeCount);
+  return words.countWords(badgeCount);
+}
+
 let settingsHeard: Subscription | undefined;
 
 /** Register the schema the first time, so changes are heard and echoed, then ask the shell for the form. */
