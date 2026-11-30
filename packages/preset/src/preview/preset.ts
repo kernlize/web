@@ -3,7 +3,7 @@ import { RelayPool } from 'applesauce-relay';
 import type { NostrEvent } from 'applesauce-core/helpers';
 import type { BridgeRegistry, TorrentBackend } from '@kernlize/bridges';
 import type { KernelBaseOptions, KernlHost, KernlModule, SettingsPrompt } from '@kernlize/kernel';
-import { type AccountFileServers, type KernlMultiplayer, cacheModule, catalogModule, directoryModule, downloadsModule, intentsModule, mailboxesModule, messagingModule, peopleModule, profilesModule, scrollsModule, settingsModule, socialModule, themeModule, type ScrollsModuleOptions } from '@kernlize/modules';
+import { type AccountFileServers, type KernlMultiplayer, cacheModule, catalogModule, directoryModule, downloadsModule, intentsModule, mailboxesModule, messagingModule, peopleModule, profilesModule, scrollsModule, settingsModule, socialModule, themeModule, notificationsModule, type NotificationsOptions, type ScrollsModuleOptions } from '@kernlize/modules';
 import { stacksModule } from '@kernlize/modules/stacks';
 import { createRatchetMessagesBackend, ratchet } from '@kernlize/modules/messaging/ratchet';
 import { groups } from '@kernlize/modules/messaging/groups';
@@ -47,6 +47,8 @@ export interface PreviewPresetOptions {
   readonly torrent?: TorrentBackend;
   /** Where scrolls run, such as a Worker engine; on-thread by default. */
   readonly scrolls?: ScrollsModuleOptions;
+  /** How notifications are composed, such as the browser's notifier. */
+  readonly notifications?: NotificationsOptions;
 }
 
 /** The modules the preview composes, in the order they set up. */
@@ -68,6 +70,7 @@ export type PreviewModules = readonly [
   ReturnType<typeof downloadsModule>,
   KernlModule<'multiplayer', KernlMultiplayer>,
   ReturnType<typeof cacheModule>,
+  ReturnType<typeof notificationsModule>,
 ];
 
 /** What `createKernl` takes to run the preview, over the host given. */
@@ -124,6 +127,7 @@ function previewModules(options: PreviewPresetOptions): PreviewModules {
     downloadsModule({ fetch: offlineDownloadsFetch }),
     offlineMultiplayerModule(),
     cacheModule(),
+    notificationsModule(options.notifications),
   ];
 }
 
