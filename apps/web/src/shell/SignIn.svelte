@@ -85,6 +85,9 @@
   }
 
   async function adopt(account: IAccount): Promise<void> {
+    // Signing in the same way again makes a new account object for the same identity; it replaces the remembered one.
+    const twin = kernl.accounts.accounts.find((other) => other.id !== account.id && other.type === account.type && other.pubkey === account.pubkey);
+    if (twin) kernl.accounts.removeAccount(twin);
     if (!kernl.accounts.getAccount(account.id)) kernl.accounts.addAccount(account);
     await kernl.login(account);
   }

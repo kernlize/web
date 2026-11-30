@@ -104,4 +104,30 @@ test('a newcomer starts with a passkey, which brings the same identity back afte
   await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
   const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
   expect(after.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+
+  // Using the passkey again from its row, not from the remembered identity, still leaves one identity.
+  await page.reload();
+  await page.getByRole('button', { name: /^Passkey/ }).click();
+  await page.getByRole('button', { name: 'Use my passkey' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  const again = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
+  expect(again.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+});
+
+test('a password identity restored on reload waits for its password instead of opening a desktop that cannot sign', async ({ page }) => {
+  await live(page);
+  await page.goto(`${base}/app/`);
+  await page.getByRole('button', { name: /^Create a local identity/ }).click();
+  await page.getByLabel(/^Password/).fill('correct horse battery');
+  await page.getByLabel('Repeat the password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Create and sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByLabel('Password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Unlock' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
 });
