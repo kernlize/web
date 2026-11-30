@@ -94,9 +94,15 @@ function identifierOf(event: NostrEvent): string | undefined {
  * and says so first, rather than reading as a first version that removes
  * nothing.
  */
-/** The `sign.replace` ask for a draft: the version it replaces, when found, and kernl's summary of the change. */
-async function signAsk(windowId: string, draft: NostrEvent, lookupBefore: LookupBefore, applet: AppletIdentity): Promise<Ask<'sign.replace'>> {
-  const ask = (before: NostrEvent | undefined, defaultText: ConsentSummary): Ask<'sign.replace'> => ({ kind: 'sign.replace', windowId, applet, facts: { draft, ...(before ? { before } : {}) }, defaultText });
+/** The `sign.replace` ask for a draft: the version it replaces, when found, and kernl's summary of the change. `leaseMs` is present only when a timed answer covers this write. */
+async function signAsk(windowId: string, draft: NostrEvent, lookupBefore: LookupBefore, applet: AppletIdentity, leaseMs?: number): Promise<Ask<'sign.replace'>> {
+  const ask = (before: NostrEvent | undefined, defaultText: ConsentSummary): Ask<'sign.replace'> => ({
+    kind: 'sign.replace',
+    windowId,
+    applet,
+    facts: { draft, ...(before ? { before } : {}), ...(leaseMs === undefined ? {} : { leaseMs }) },
+    defaultText,
+  });
   if (!isReplaceable(draft.kind)) return ask(undefined, describeChange(draft, undefined, applet));
   const before = await lookupBefore(draft.kind, draft.pubkey, identifierOf(draft));
   const summary = describeChange(draft, before, applet);
@@ -137,7 +143,8 @@ export function createConsentHandler(
       return;
     }
     const asks = toAskChannel(host);
-    void signAsk(request.windowId, event, lookupBefore, applet).then((ask) => asks.ask(ask)).then((allowed) => request.resolve(allowed));
+    // kehto's own request carries no window-scoped lease, so its answer is the one write it asked about.
+    void signAsk(request.windowId, event, lookupBefore, applet).then((ask) => asks.ask(ask)).then((answer) => request.resolve(answer !== 'deny'));
   };
 }
 
@@ -147,11 +154,38 @@ export type SigningTemplate = Readonly<Partial<EventTemplate>>;
 /**
  * Resolves when an applet's write may be signed and rejects with a stable
  * reason when it may not: `denied:consent` when the user refuses,
- * `denied:unknown-applet` for a destructive write from a window the shell did
- * not mount, `denied:signed-out` for a destructive write while nobody is
- * signed in, `invalid:event-kind` when the kind is not a number.
+ * `denied:unknown-applet` for a write from a window the shell did not mount,
+ * `denied:signed-out` for a write while nobody is signed in,
+ * `invalid:event-kind` when the kind is not a number.
  */
 export type SigningConsent = (windowId: string, template: SigningTemplate) => Promise<void>;
+
+/**
+ * How long a timed answer lets a window's routine writes through, in milliseconds (D-080).
+ *
+ * @example
+ * ```ts
+ * SIGNING_LEASE_MS; // 300000
+ * ```
+ */
+export const SIGNING_LEASE_MS = 5 * 60_000;
+
+/**
+ * The signing gate, with the leases it keeps beside it: what the shell calls when a window goes
+ * away, so a lease never outlives the applet that was given it.
+ *
+ * @example
+ * ```ts
+ * const consent: SigningConsentGate = createSigningConsent(options);
+ * consent.forget(windowId); // the window was revoked or closed
+ * ```
+ */
+export type SigningConsentGate = SigningConsent & {
+  /** Drop the lease of one window, as the shell does when it revokes or closes that window. */
+  forget(windowId: string): void;
+  /** Drop every lease, as the shell does when the account changes. */
+  forgetAll(): void;
+};
 
 /** What {@link createSigningConsent} needs from the shell. */
 export interface SigningConsentOptions {
@@ -161,6 +195,10 @@ export interface SigningConsentOptions {
   readonly resolveApplet: ResolveAppletIdentity;
   /** The account that will sign, for the before lookup; undefined while nobody is signed in. */
   readonly pubkey: () => string | undefined;
+  /** The clock a lease is measured against; `Date.now` when left out. */
+  readonly now?: () => number;
+  /** How long a timed answer lasts; {@link SIGNING_LEASE_MS} when left out. */
+  readonly leaseMs?: number;
 }
 
 function draftOf(template: SigningTemplate, kind: number, pubkey: string): NostrEvent {
@@ -175,36 +213,67 @@ function draftOf(template: SigningTemplate, kind: number, pubkey: string): Nostr
   };
 }
 
+/** One window's timed answer: the account it was given for, and when it stops counting. */
+interface Lease {
+  readonly pubkey: string;
+  readonly until: number;
+}
+
 /**
  * The consent gate kernl puts in front of every signature it makes for an
  * applet.
  *
- * Routine kinds pass without a prompt. A destructive kind (see
+ * Every write is put to the person: no kind is signed because it is harmless
+ * (D-080). A write is described as what it changes; a destructive kind (see
  * {@link isDestructiveKind}) is described against the account's current
  * version, from the event store or the network (see {@link lookupReplaceable}),
- * and put to the user through
- * the host's `sign.replace` renderer; the gate waits for the answer and nothing is signed
- * unless it is yes. The summary's `event` is the unsigned draft: its `id` and
- * `sig` are empty because signing has not happened yet.
+ * and a routine one carries a preview. Nothing is signed unless the answer
+ * allows it.
  *
- * @param options - Host, before lookup, window-to-applet lookup and the signing pubkey.
+ * A routine write may be allowed for a while: the person's timed answer lets
+ * that window's routine writes through for {@link SIGNING_LEASE_MS} without
+ * asking again. A lease is the asking window's, ends when the account changes,
+ * and never covers a destructive write, which is asked about every time. The
+ * summary's `event` is the unsigned draft: its `id` and `sig` are empty
+ * because signing has not happened yet.
+ *
+ * @param options - Host, before lookup, window-to-applet lookup, the signing pubkey and the clock.
  * @returns The gate for `createAuthHooks` and the outbox service.
  * @example
  * ```ts
  * const consent = createSigningConsent({ host, lookupBefore: lookupReplaceable(store), resolveApplet, pubkey: () => accounts.active?.pubkey });
- * await consent('applet-1', { kind: 0, content: '{"name":"bob"}', tags: [] }); // asks the user first
+ * await consent('applet-1', { kind: 1, content: 'hello', tags: [] }); // asks the user first
  * ```
  */
-export function createSigningConsent(options: SigningConsentOptions): SigningConsent {
-  return async (windowId, template) => {
+export function createSigningConsent(options: SigningConsentOptions): SigningConsentGate {
+  const now = options.now ?? Date.now;
+  const leaseMs = options.leaseMs ?? SIGNING_LEASE_MS;
+  const leases = new Map<string, Lease>();
+  const leased = (windowId: string, pubkey: string): boolean => {
+    const lease = leases.get(windowId);
+    if (!lease) return false;
+    if (lease.pubkey === pubkey && lease.until > now()) return true;
+    leases.delete(windowId);
+    return false;
+  };
+  const gate = async (windowId: string, template: SigningTemplate): Promise<void> => {
     const { kind } = template;
     if (typeof kind !== 'number') throw new Error('invalid:event-kind');
-    if (!isDestructiveKind(kind)) return;
     const applet = options.resolveApplet(windowId);
     if (!applet) throw new Error('denied:unknown-applet');
     const pubkey = options.pubkey();
     if (pubkey === undefined) throw new Error('denied:signed-out');
-    const allowed = await toAskChannel(options.host).ask(await signAsk(windowId, draftOf(template, kind, pubkey), options.lookupBefore, applet));
-    if (!allowed) throw new Error('denied:consent');
+    const destructive = isDestructiveKind(kind);
+    if (!destructive && leased(windowId, pubkey)) return;
+    const answer = await toAskChannel(options.host).ask(await signAsk(windowId, draftOf(template, kind, pubkey), options.lookupBefore, applet, destructive ? undefined : leaseMs));
+    // Only an allow allows: an answer that is not one of the two allows is a refusal (D-067).
+    if (answer !== 'once' && answer !== 'timed') throw new Error('denied:consent');
+    if (answer === 'timed' && !destructive) leases.set(windowId, { pubkey, until: now() + leaseMs });
   };
+  return Object.assign(gate, {
+    forget: (windowId: string): void => {
+      leases.delete(windowId);
+    },
+    forgetAll: (): void => leases.clear(),
+  });
 }

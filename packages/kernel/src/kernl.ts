@@ -273,7 +273,15 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const lookupBefore = lookupReplaceable(eventStore, { loader: replaceableLoader, relays: () => [...tiers.get().outbox, ...tiers.get().discovery] });
   // An answer is the asking window's only: it is discarded once that window closed or runs another applet (D-067).
   const asks = createAskChannel({ host, isAsking: (windowId, ask) => handles.get(windowId)?.summary.identity.hash === ask.applet?.hash });
-  const consent = createSigningConsent({ host: asks, lookupBefore, resolveApplet: identityOf, pubkey: () => accounts.active?.pubkey });
+  const consent = createSigningConsent({
+    host: asks,
+    lookupBefore,
+    resolveApplet: identityOf,
+    pubkey: () => accounts.active?.pubkey,
+    ...(host.now ? { now: host.now.bind(host) } : {}),
+  });
+  // A lease is the window's, and a window that goes away, or an account that changes, ends it (D-080).
+  subscriptions.add(accounts.active$.subscribe(() => consent.forgetAll()));
   const secrets = options.secrets ?? createStorageSecrets(host.storage);
   const notifications = notificationsFor(options, handles);
   const composed = composeOrClose(modules, { notifications, eventStore, pool, tiers, storage: host.storage, accounts, consent, replaceableLoader, appletOf, host, asks, isFocused, focusChanges$: pipeline.focusChanges$, applets: () => handles, secrets, holds(windowId, domain) {
@@ -306,7 +314,10 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
     services: services.registry,
     resolveEnvironment: (identity, available) => createEnvironmentResolver(grants)(identity, available),
     disabledDomains: composed.unanswered,
-    onNappletRevoked: ({ windowId, reason, detail }) => handles.get(windowId)?.revoked(reason, { detail }),
+    onNappletRevoked: ({ windowId, reason, detail }) => {
+      consent.forget(windowId);
+      handles.get(windowId)?.revoked(reason, { detail });
+    },
     onNappletMessage: (windowId, message) => traffic.fromApplet(windowId, 'port', message),
     filterNappletMessage: (windowId, message) => pipeline.observe(windowId, guardSubject(identityOf(windowId)), message),
     getFocusContext: (windowId) => ({ focused: pipeline.getVisibility(windowId).focused }),

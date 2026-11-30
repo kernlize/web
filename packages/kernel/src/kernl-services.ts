@@ -325,10 +325,11 @@ function createIdentitySigner(auth: KernlServiceDeps['auth']): () => Signer | nu
   };
 }
 
+/** The key a planned outbox publish would be signed with; a session that cannot sign is refused here, before the plan. */
 function publishingPubkey(auth: KernlServiceDeps['auth']): string {
-  const pubkey = auth.getUserPubkey?.() ?? null;
-  if (pubkey === null || !auth.getSigner()?.signEvent) throw new Error('denied:read-only');
-  return pubkey;
+  const signer = auth.getSigner();
+  if (!signer?.signEvent) throw new Error('denied:read-only');
+  return signer.getPublicKey();
 }
 
 function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
