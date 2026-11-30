@@ -2,25 +2,26 @@
   import { directionLabel, formatPayload, repeatWords, type TrafficEntry } from './traffic-words';
 
   const { row }: { row: TrafficEntry } = $props();
-  let payload = $state<string>();
-  // Take a snapshot on opening so a live stream doesn't change the text while it's being read.
+  /** The payload and its time as they were when the row was opened, so a live stream doesn't change what is being read. */
+  let opened = $state<{ readonly payload: string | undefined; readonly at: number }>();
   const toggle = (event: Event & { currentTarget: HTMLDetailsElement }): void => {
-    payload = event.currentTarget.open && row.payload !== undefined ? formatPayload(row.payload) : undefined;
+    opened = event.currentTarget.open ? { payload: row.payload === undefined ? undefined : formatPayload(row.payload), at: row.at } : undefined;
   };
+  const shownAt = $derived(opened?.at ?? row.at);
   const timeOf = (at: number): string => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 </script>
 
 <li class="row" data-mark={row.mark ?? 'none'}>
   <details ontoggle={toggle}>
     <summary>
-      <time datetime={new Date(row.at).toISOString()}>{timeOf(row.at)}</time>
+      <time datetime={new Date(shownAt).toISOString()}>{timeOf(shownAt)}</time>
       <span class="direction">{directionLabel(row)}</span>
       <code class="type">{row.type}</code>
       {#if row.repeat}<span class="shell-badge repeats" title={repeatWords(row.repeat, timeOf)}>×{row.repeat.repeats}</span>{/if}
       {#if row.mark}<span class="shell-badge mark {row.mark}">{row.mark}</span>{/if}
       {#if row.note}<span class="row-note">{row.note}</span>{/if}
     </summary>
-    {#if payload !== undefined}<pre>{payload}</pre>{/if}
+    {#if opened?.payload !== undefined}<pre>{opened.payload}</pre>{/if}
   </details>
 </li>
 

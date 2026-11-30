@@ -53,7 +53,6 @@ const DIFFERS: Readonly<Record<string, Partial<TrafficEntry>>> = {
   direction: { direction: 'from-applet' },
   type: { type: 'outbox.event' },
   channel: { via: 'window' },
-  note: { note: 'denied: relay:read' },
 };
 
 When('the inspector folds a message whose {string} differs from the row before it', (world: TrafficWorld, field: string) => {

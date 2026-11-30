@@ -122,6 +122,7 @@ const REPEAT_GAP_MS = 2_000;
 /**
  * Fold matching messages no more than two seconds apart. The guard and marked messages are never
  * folded: each failure keeps its own envelope even if its error code matches another's.
+ * Only a marked message has a note, so direction, type and channel are the whole key.
  * The row keeps its id, takes the newest time and payload, and remembers the first arrival.
  *
  * @param kept - A recent row in the same window.
@@ -134,7 +135,7 @@ const REPEAT_GAP_MS = 2_000;
  */
 export function foldRepeat(kept: TrafficEntry, arriving: TrafficEntry): TrafficEntry | undefined {
   if (kept.direction === 'guard' || kept.mark || arriving.mark || arriving.at - kept.at > REPEAT_GAP_MS) return undefined;
-  const same = kept.direction === arriving.direction && kept.type === arriving.type && kept.via === arriving.via && kept.note === arriving.note;
+  const same = kept.direction === arriving.direction && kept.type === arriving.type && kept.via === arriving.via;
   if (!same) return undefined;
   return { ...arriving, id: kept.id, repeat: { repeats: (kept.repeat?.repeats ?? 1) + 1, since: kept.repeat?.since ?? kept.at } };
 }
