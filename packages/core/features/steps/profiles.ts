@@ -165,6 +165,12 @@ Then('watching {string} gives the same card', async (world: CoreWorld, who: stri
   expect(p(world).profiles.card$(pubkey.toUpperCase())).toBe(p(world).profiles.card$(pubkey));
 });
 
+Then('watching the card for {string} again gives a card at once', async (world: CoreWorld, who: string) => {
+  const cards: unknown[] = [];
+  p(world).profiles.card$(await keyOf(who)).subscribe((card) => cards.push(card)).unsubscribe();
+  expect(cards).toHaveLength(1);
+});
+
 Then('the card lookups for {string} were closed after the keep-alive', async (world: CoreWorld) => {
   expect(p(world).closed).toBe(0);
   await new Promise((resolve) => setTimeout(resolve, KEEP_ALIVE_MS * 4));
