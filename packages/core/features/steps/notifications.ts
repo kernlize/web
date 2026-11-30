@@ -28,7 +28,7 @@ function n(world: CoreWorld): NotifyScratch {
 }
 
 function api(world: CoreWorld): NotificationsApi {
-  const value = (k(world).kernl as unknown as { notifications?: NotificationsApi }).notifications;
+  const value: NotificationsApi | undefined = k(world).kernl.notifications;
   if (!value) throw new Error('compose the notifications module first');
   return value;
 }
@@ -275,7 +275,7 @@ Then("the applet's notification was refused with {string}", (world: CoreWorld, e
 Then('the last was refused with {string}', (world: CoreWorld, error: string) => expectLastResult(world, { error }));
 
 Then('the person was told {string} by the applet {string}', (world: CoreWorld, title: string, applet: string) => {
-  const notifications = (k(world).kernl as unknown as { notifications?: NotificationsApi }).notifications;
+  const notifications: NotificationsApi | undefined = k(world).kernl.notifications;
   if (notifications) {
     expect(notifications.items()).toContainEqual(expect.objectContaining({ title, sourceLabel: applet }));
     return;

@@ -4,7 +4,8 @@ import { Given, Then, When } from 'quickpickle';
 import { decodeAddressPointer } from 'applesauce-core/helpers';
 import type { IntentResult } from '@napplet/core';
 import { createWindowManager, SHELL_SENDER, type AppletSummary, type CatalogEntry, type HandlerPrompt, type KernlHost, type WindowManager } from '@kernlize/core';
-import { boot, k, told } from './kernl.js';
+import { boot, k } from './kernl.js';
+import { told } from './told.js';
 import { attempt, createFakeFrame, scratch, signManifest, splitList, type CoreWorld, type ManifestVector } from './world.js';
 import { handlerAsks } from './prompt-asks.js';
 

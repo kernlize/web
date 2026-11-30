@@ -163,7 +163,7 @@ function sinkFor(state: State): NotificationSink {
         next.delete(windowId);
         state.badges.next(next);
       }
-      for (const [id, entry] of [...state.live]) if (entry.item.source.origin === 'applet' && entry.item.source.windowId === windowId) withdraw(state, id);
+      for (const [id, entry] of state.live) if (entry.item.source.origin === 'applet' && entry.item.source.windowId === windowId) withdraw(state, id);
     },
   };
 }
@@ -281,14 +281,14 @@ export function createNotifications(options: NotificationsOptions, context: Noti
     sink: sinkFor(state),
     api: apiFor(state),
     switchIdentity(pubkey) {
-      for (const id of [...state.live.keys()]) withdraw(state, id);
+      for (const id of state.live.keys()) withdraw(state, id);
       state.history.clear();
       state.popups.clear();
       preferences.switchIdentity(pubkey);
     },
     dispose() {
       unwatch?.();
-      for (const id of [...state.live.keys()]) withdraw(state, id);
+      for (const id of state.live.keys()) withdraw(state, id);
     },
   };
 }

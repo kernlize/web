@@ -19,7 +19,8 @@ import {
   type MountPlan,
 } from '@kernlize/core';
 import { createGuardConfig } from '@kernlize/guard';
-import { blobFetcher, boot, hello, k, mountFrame, settle, told, vector } from './kernl.js';
+import { blobFetcher, boot, hello, k, mountFrame, settle, vector } from './kernl.js';
+import { told } from './told.js';
 import { attempt, scratch, splitList, type CoreWorld } from './world.js';
 import { approvalAsks } from './prompt-asks.js';
 
