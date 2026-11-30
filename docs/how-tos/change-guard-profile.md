@@ -88,7 +88,7 @@ function guardFor(profile: GuardProfileDefinition, onEvent: (event: GuardEvent) 
 ## What a setting cannot change
 
 - The Content Security Policy. `createAppletCsp(profile)` returns the same policy for every profile and for `off`; see [why](../concepts/guard.md#why-csp-never-loosens) and `csp.feature`, scenario "the relaxed profile does not loosen the CSP".
-- The sandbox, the frame lock and consent. `planMount` passes the setting only to `createAppletCsp`; `sandbox="allow-scripts"`, the nested-frame lock and the destructive-signing gate never read it.
+- The sandbox, the frame lock and consent. `planMount` passes the setting only to `createAppletCsp`; `sandbox="allow-scripts"`, the nested-frame lock and the signing gate never read it.
 - The seven protections of scope `always`. `describeMitigations(config)` changes only the `limit` text of the five of scope `limit`, and `describeMitigations(null)` marks those five off.
 - Grants and the firewall's rules. A profile is about rate, not authority. [Grant and revoke](./grant-and-revoke.md) covers authority, and [Change the firewall rules](./change-firewall-rules.md) covers what goes ahead without asking.
 

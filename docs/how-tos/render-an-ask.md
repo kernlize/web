@@ -8,7 +8,7 @@ The kernel raises two kinds whatever you compose. Each module raises the kinds i
 
 | Kind | Raised by | Answer | Refusal, when nothing draws it |
 | --- | --- | --- | --- |
-| `sign.replace` | the kernel | `boolean` | `false`: the write fails with `denied:consent` |
+| `sign.replace` | the kernel | a `SignAnswer`: `'once'`, `'timed'` or `'deny'` | `'deny'`: the write fails with `denied:consent` |
 | `firewall.approve` | the kernel | a `FirewallChoice` | `undefined`: refused |
 | `upload.file` | files | `boolean` | `false` |
 | `download.add` | downloads | `boolean` | `false` |
@@ -22,21 +22,27 @@ A kind you register no renderer for gets its refusal, never an allow, and so doe
 
 ## 2. Draw kernl's wording in your UI
 
-Each ask carries `facts`, the structured data, and `defaultText`, kernl's wording of them. For the four yes-or-no kinds, `defaultText` is a `ConsentSummary`: a `title`, a `severity` and `lines`, each a `label` with what changes `before` and `after`. One renderer serves all four:
+Each ask carries `facts`, the structured data, and `defaultText`, kernl's wording of them. For the four consent kinds, `defaultText` is a `ConsentSummary`: a `title`, a `severity` and `lines`, each a `label` with what changes `before` and `after`. One renderer serves all four, but the answer is not the same for all four: signing takes a `SignAnswer`, the other three take a boolean.
 
 ```ts
-import type { Ask, ConsentSummary, KernlHost } from '@kernlize/kernel';
+import type { Ask, ConsentSummary, KernlHost, SignAnswer } from '@kernlize/kernel';
 
-/** Your own dialog: resolves true for yes, false for no or dismiss. */
-declare function confirmInMyDialog(title: string, lines: readonly string[], tone: 'calm' | 'warning'): Promise<boolean>;
+/** Your own dialog: resolves 'allow', 'timed' or 'deny'. */
+declare function chooseInMyDialog(title: string, lines: readonly string[], tone: 'calm' | 'warning', timed?: string): Promise<'allow' | 'timed' | 'deny'>;
 
-function drawConsent(summary: ConsentSummary): Promise<boolean> {
+function drawConsent(summary: ConsentSummary, leaseMs?: number): Promise<'allow' | 'timed' | 'deny'> {
   const lines = summary.lines.map((line) => [line.label, line.before && `was ${line.before}`, line.after && `becomes ${line.after}`].filter(Boolean).join(': '));
-  return confirmInMyDialog(summary.title, lines, summary.severity === 'routine' ? 'calm' : 'warning');
+  return chooseInMyDialog(summary.title, lines, summary.severity === 'routine' ? 'calm' : 'warning', leaseMs === undefined ? undefined : `Allow for ${Math.round(leaseMs / 60_000)} minutes`);
 }
 
-const consent = (ask: Ask<'sign.replace' | 'upload.file' | 'download.add' | 'connection.direct'>): Promise<boolean> => drawConsent(ask.defaultText);
+/** Signing answers `'once'`, `'timed'` or `'deny'`. */
+const signing = (ask: Ask<'sign.replace'>): Promise<SignAnswer> => drawConsent(ask.defaultText, ask.facts.leaseMs).then((answer) => (answer === 'allow' ? 'once' : answer));
+
+/** The other three consent kinds answer yes or no. */
+const consent = (ask: Ask<'upload.file' | 'download.add' | 'connection.direct'>): Promise<boolean> => drawConsent(ask.defaultText).then((answer) => answer !== 'deny');
 ```
+
+A `sign.replace` ask carries `facts.leaseMs` when the kernel offers a timed answer, which is only for a routine write: show **Allow for that long** beside **Allow**, and answer `'timed'`. Answering `'timed'` to a destructive ask is allowed once, like `'once'` ([D-092](../decisions.md#d-092)).
 
 `severity` is why the person is asked: `destructive` replaces or erases part of their record, `public` puts something where anyone can fetch it, and `direct` connects them to someone who learns their network address. Show the last three so they read differently from routine questions.
 
@@ -49,7 +55,7 @@ You may say it your own way, as long as the facts reach the person. Here the upl
 function uploadQuestion(ask: Ask<'upload.file'>): Promise<boolean> {
   const { filename, mimeType, size, servers } = ask.facts;
   const where = servers.map((server) => new URL(server).host).join(', ');
-  return confirmInMyDialog(`Put ${filename ?? 'a file'} online?`, [`${size} bytes of ${mimeType}`, `Anyone with its address can read it, on ${where}`], 'warning');
+  return chooseInMyDialog(`Put ${filename ?? 'a file'} online?`, [`${size} bytes of ${mimeType}`, `Anyone with its address can read it, on ${where}`], ['allow', 'deny']).then((answer) => answer === 'allow');
 }
 ```
 
@@ -68,7 +74,7 @@ function firewallQuestion(ask: Ask<'firewall.approve'>) {
 }
 
 export const asks: KernlHost['asks'] = {
-  'sign.replace': consent,
+  'sign.replace': signing,
   'upload.file': uploadQuestion,
   'download.add': consent,
   'connection.direct': consent,
@@ -85,7 +91,7 @@ Questions can arrive together: two applets each upload, or a firewall question l
 ## 6. Check it
 
 - Leave `upload.file` out of `asks`, and an applet's upload is refused without anyone being asked.
-- Answer `false` to `sign.replace` for an applet's profile change: its publish fails with `denied:consent`.
+- Answer `'deny'` to `sign.replace` for an applet's profile change: its publish fails with `denied:consent`.
 - Close an applet while its firewall question is open: your dialog closes, and the request is refused.
 
 ## Related

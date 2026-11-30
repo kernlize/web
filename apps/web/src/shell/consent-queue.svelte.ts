@@ -10,7 +10,7 @@ export type ConsentKind = 'sign.replace' | 'upload.file' | 'download.add' | 'con
 export interface ConsentQuestion {
   readonly kind: ConsentKind;
   readonly summary: ConsentSummary;
-  /** How long a timed answer lasts, when the kernel offers one; absent for a write it never covers (D-080). */
+  /** How long a timed answer lasts, when the kernel offers one; absent for a write it never covers (D-092). */
   readonly leaseMs?: number;
 }
 

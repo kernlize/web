@@ -70,7 +70,7 @@ test('the preview asks before every publish, offering a timed answer for a routi
   await page.setViewportSize({ width: 1440, height: 900 });
   const applet = await runPulse(page);
 
-  // A routine write is asked about too, and may be allowed for a while (D-080).
+  // A routine write is asked about too, and may be allowed for a while (D-092).
   await applet.getByRole('button', { name: 'Publish a note' }).click();
   const routine = page.getByRole('dialog', { name: 'Publish a post' });
   await expect(routine).toBeVisible();

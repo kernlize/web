@@ -280,7 +280,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
     pubkey: () => accounts.active?.pubkey,
     ...(host.now ? { now: host.now.bind(host) } : {}),
   });
-  // A lease is the window's, and a window that goes away, or an account that changes, ends it (D-080).
+  // A lease is the window's, and a window that goes away, or an account that changes, ends it (D-092).
   subscriptions.add(accounts.active$.subscribe(() => consent.forgetAll()));
   const secrets = options.secrets ?? createStorageSecrets(host.storage);
   const notifications = notificationsFor(options, handles);

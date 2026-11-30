@@ -8,7 +8,7 @@ import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, Fir
 
 /**
  * What the person answered when asked to sign for an applet: refuse, allow this one write, or let
- * this window's routine writes through for a while (D-080).
+ * this window's routine writes through for a while (D-092).
  *
  * @example
  * ```ts

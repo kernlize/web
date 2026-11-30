@@ -72,16 +72,23 @@ Most writes an applet asks the shell to sign are additive: a note, a reaction, a
 | `10002` | `destructive` | "Change your inbox and outbox": a line saying what the two are, then relays added to and removed from each. An unmarked relay is both and appears in each (NIP-65). |
 | 10000–10099, 30000–30099 | `destructive` | "Change the list …": entries added and removed, each named as a person, item, topic, type, server or key rather than as a raw tag. |
 | any other replaceable or addressable kind | `destructive` | "Replace one of your records (type N)": tags added and removed, and "Content: Replaced" when the content changes, without copying it. |
-| everything else | `routine` | No prompt; the event is signed without asking. |
+| everything else | `routine` | One "Content" line with a preview, and a timed answer on offer (D-092). |
 
 When no current version is found, in the store or on the network within the timeout, a replaceable or addressable summary starts with "Current version: could not be loaded; this replaces it entirely" (`UNKNOWN_CURRENT_VERSION`), so the user is not shown a first version that seems to remove nothing.
 
-The gate puts a `sign.replace` ask to the host, its facts the draft and the version it replaces and its `defaultText` the summary, and waits ([Asks](./asks.md)). *Allow* signs the event. Deny or dismiss rejects with `denied:consent`: nothing is signed and nothing is published. The core never times a prompt out. A destructive write from a window kernl did not mount is refused with `denied:unknown-applet`, one while nobody is signed in with `denied:signed-out`, and a write whose kind is not a number with `invalid:event-kind`.
+The gate puts a `sign.replace` ask to the host, its facts the draft and the version it replaces and its `defaultText` the summary, and waits ([Asks](./asks.md)). Every write is asked about, routine ones included: no kind is signed because it looks harmless (D-092). The answer is one of three: **Allow** signs this one write, **Deny** or a dismissal rejects with `denied:consent` so nothing is signed and nothing is published, and, for a routine write, **Allow for 5 minutes** signs this one and lets the same window's routine writes through until `SIGNING_LEASE_MS` has passed.
 
-Three limits are deliberate:
+A timed answer is a lease the gate keeps in memory, not a stored grant:
+
+- **It is the window's.** Another window of the same applet asks again, and the lease ends with the window: closing it, or any revocation, forgets the lease.
+- **It never covers a destructive write.** A replacing or erasing write is asked about every time, and its ask carries no timed answer.
+- **It ends when the account changes.** Signing in as someone else drops every lease, so an approval is never spent on a different key.
+
+The core never times a prompt out. A write from a window kernl did not mount is refused with `denied:unknown-applet`, one while nobody is signed in with `denied:signed-out`, and a write whose kind is not a number with `invalid:event-kind`.
+
+Two limits are deliberate:
 
 - **Only applet windows are gated.** The shell's own signing, which has no window id, goes through the account's signer directly.
-- **Answers are not remembered.** Each destructive write asks again; `ConsentPrompt` has no "always allow" switch.
 - **The user never approves raw JSON.** The unsigned draft (empty `id` and `sig`) is on `ConsentSummary.event` for an "advanced" disclosure.
 
 kehto's own `ConsentRequest` is a different thing: the runtime's former rate gate raised it, without an event, for a `prompt` policy. kernl no longer runs that gate ([D-056](../decisions.md#d-056)), so the request is not expected. `createConsentHandler` stays registered for it and refuses one without an event; a request that carries an event, from a window the shell can name, would be described and put to the user. A firewall question is separate again: it reaches the host as a `firewall.approve` ask, not through consent ([Guard](./guard.md#the-firewall)).

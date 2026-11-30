@@ -17,7 +17,7 @@ export interface RecordedPrompt {
 
 /**
  * The four kinds the person answers, each drawn as a consent prompt. Signing takes the three
- * answers D-080 gives it; the other three take yes or no.
+ * answers D-092 gives it; the other three take yes or no.
  */
 export function consentAsks(present: (prompt: RecordedPrompt) => void): AskRenderers {
   const yesOrNo = (ask: { readonly defaultText: ConsentSummary }): Promise<boolean> =>

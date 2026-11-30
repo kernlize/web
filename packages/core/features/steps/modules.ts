@@ -260,7 +260,7 @@ When('the probe starts signing a kind {int} event for the mounted window', async
 
 When('the probe starts signing a kind {int} note for the mounted window', async (world: CoreWorld, kind: number) => {
   const windowId = k(world).plan?.windowId ?? 'none';
-  // Held open: the next step is the person's answer, and the signing ends after it (D-080).
+  // Held open: the next step is the person's answer, and the signing ends after it (D-092).
   scratch(world).probeSigned = probe(world).sign(windowId, { kind, tags: [], content: 'hello', created_at: 1_700_000_000 });
   await settle();
 });

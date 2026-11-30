@@ -161,7 +161,7 @@ export type SigningTemplate = Readonly<Partial<EventTemplate>>;
 export type SigningConsent = (windowId: string, template: SigningTemplate) => Promise<void>;
 
 /**
- * How long a timed answer lets a window's routine writes through, in milliseconds (D-080).
+ * How long a timed answer lets a window's routine writes through, in milliseconds (D-092).
  *
  * @example
  * ```ts
@@ -224,7 +224,7 @@ interface Lease {
  * applet.
  *
  * Every write is put to the person: no kind is signed because it is harmless
- * (D-080). A write is described as what it changes; a destructive kind (see
+ * (D-092). A write is described as what it changes; a destructive kind (see
  * {@link isDestructiveKind}) is described against the account's current
  * version, from the event store or the network (see {@link lookupReplaceable}),
  * and a routine one carries a preview. Nothing is signed unless the answer

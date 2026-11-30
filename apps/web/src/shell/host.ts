@@ -78,7 +78,7 @@ export const PREVIEW_STORAGE_PREFIX = 'preview:';
  *
  * The four consent kinds share one queue and one dialog (#74), so the queue is typed over all four
  * while each renderer is handed the single kind it draws. The cast is the seam: the dialog answers
- * the question in front with that question's kind (D-080), which is the only one the queue hands out.
+ * the question in front with that question's kind (D-092), which is the only one the queue hands out.
  */
 function consentRenderer<K extends ConsentKind>(consent: AskQueue<ConsentKind>): AskRenderer<K> {
   return ((ask: Ask<K>) => consent.enqueue(ask as Ask<ConsentKind>) as Promise<AskAnswer<K>>) as AskRenderer<K>;

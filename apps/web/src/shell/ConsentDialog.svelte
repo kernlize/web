@@ -15,9 +15,9 @@
 
   const { prompt, appletTitle, accountKey, onanswer }: Props = $props();
   const summary = $derived(prompt.summary);
-  // A routine write may be allowed for a while; a replacing or erasing one is asked about every time (D-080).
+  // A routine write may be allowed for a while; a replacing or erasing one is asked about every time (D-092).
   const timed = $derived(prompt.leaseMs === undefined ? '' : `Allow for ${Math.round(prompt.leaseMs / 60_000)} minutes`);
-  // Signing takes three answers, the other three kinds take yes or no (D-080).
+  // Signing takes three answers, the other three kinds take yes or no (D-092).
   const refusal = $derived<'deny' | false>(prompt.kind === 'sign.replace' ? 'deny' : false);
   const allowance = $derived<'once' | true>(prompt.kind === 'sign.replace' ? 'once' : true);
   let denyButton = $state<HTMLButtonElement | null>(null);
