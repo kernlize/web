@@ -220,12 +220,11 @@ export class PasskeyIdentity extends BaseAccount<PasskeySigner, PasskeyIdentityD
   }
 }
 
-function identityFor(credentialId: string, key: Uint8Array, name?: string): PasskeyIdentity {
+// The passkey's label names the passkey in a password manager, not the identity: the identity's own profile names it.
+function identityFor(credentialId: string, key: Uint8Array): PasskeyIdentity {
   const signer = new PasskeySigner(credentialId, getPublicKey(key));
   signer.hold(key);
-  const identity = new PasskeyIdentity(signer.pubkey, signer);
-  if (name) identity.metadata = { name };
-  return identity;
+  return new PasskeyIdentity(signer.pubkey, signer);
 }
 
 /**
@@ -260,10 +259,10 @@ export async function createPasskeyIdentity(name: string, credentials: PasskeyCr
   const passkey = created as PublicKeyCredential;
   const credentialId = base64url(new Uint8Array(passkey.rawId));
   const secret = secretOf(passkey);
-  if (secret) return identityFor(credentialId, keyFromSecret(secret), name);
+  if (secret) return identityFor(credentialId, keyFromSecret(secret));
   // Some authenticators turn the secret on at creation and only return it on use.
   if (!secretEnabled(passkey)) throw new Error('unavailable:passkey-secret');
-  return identityFor(credentialId, (await assert(credentials, credentialId)).key, name);
+  return identityFor(credentialId, (await assert(credentials, credentialId)).key);
 }
 
 /**
