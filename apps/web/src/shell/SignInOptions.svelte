@@ -64,7 +64,7 @@
           </svg>
         </span>
       {/if}
-      <span class="words"><span class="label">{look.label}</span> <span class="note">{noteFor(option)}</span></span>
+      <span class="words"><span class="name">{look.label}</span> <span class="hint">{noteFor(option)}</span></span>
     </button>
     {#if option.link}
       <a class="side" href={option.link.href} target="_blank" rel="noopener noreferrer" aria-label={linkLabel(option)} title={linkLabel(option)}>
@@ -196,12 +196,12 @@
     gap: 0.125rem;
   }
 
-  .label {
+  .name {
     font-weight: 700;
     font-size: 1rem;
   }
 
-  .note {
+  .hint {
     font-size: 0.82rem;
     color: var(--ink-muted);
   }
