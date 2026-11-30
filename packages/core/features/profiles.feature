@@ -59,6 +59,10 @@ Feature: Profiles
     When the shell watches the card for "alice" and stops
     Then the card lookups for "alice" were closed after the keep-alive
 
+  Scenario: a card watched again while its lookup is kept alive arrives at once
+    When the shell watches the card for "alice" and stops
+    Then watching the card for "alice" again gives a card at once
+
   Scenario: settling waits for a name or for every lookup server, never for a clock
     When the shell settles the card for "alice"
     And the loader delivers a profile for "alice" named "Alice"

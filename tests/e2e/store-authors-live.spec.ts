@@ -122,7 +122,7 @@ async function start(page: Page): Promise<Published> {
   );
   await page.route(PICTURE, (route) => route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: picture() }));
   await page.goto(`${base}/app/`);
-  await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: /^Read-only/ }).click();
   await page.getByRole('textbox', { name: 'Identity' }).fill(READER);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-phase="desktop"]')).toBeVisible();

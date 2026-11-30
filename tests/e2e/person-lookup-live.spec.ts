@@ -36,7 +36,7 @@ test('looking around as someone by a shared identity that names a server finds t
   const grace = correspondent();
   await onlyTheHintedServerKnows(page, [grace.profile('Grace Hopper')]);
   await page.goto(`${base}/app/`);
-  await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: /^Read-only/ }).click();
   await page.getByRole('textbox', { name: 'Identity' }).fill(nip19.nprofileEncode({ pubkey: grace.pubkey, relays: [HINTED] }));
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-phase="desktop"]')).toBeVisible();
@@ -51,7 +51,7 @@ for (const [form, encode] of [
     const grace = correspondent();
     await onlyTheHintedServerKnows(page, []);
     await page.goto(`${base}/app/`);
-    await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
+    await page.getByRole('button', { name: /^Read-only/ }).click();
     await page.getByRole('textbox', { name: 'Identity' }).fill(encode(grace.pubkey));
     await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page.locator('[data-phase="desktop"]')).toBeVisible();
@@ -61,7 +61,7 @@ for (const [form, encode] of [
 test('text that is not an identity is refused in plain words', async ({ page }) => {
   await onlyTheHintedServerKnows(page, []);
   await page.goto(`${base}/app/`);
-  await page.getByRole('listitem').filter({ hasText: 'Read-only' }).getByRole('button', { name: 'Choose' }).click();
+  await page.getByRole('button', { name: /^Read-only/ }).click();
   await page.getByRole('textbox', { name: 'Identity' }).fill('grace');
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('alert')).toHaveText('That is not an identity. Paste one as it was shared with you, or as 64 letters and digits.');
@@ -72,7 +72,7 @@ test('a message to someone named by a shared identity with a server reaches them
   const grace = correspondent();
   const seen = await onlyTheHintedServerKnows(page, [grace.profile('Grace Hopper')]);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: /^Messages/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   const applet = page.frameLocator('iframe[data-window-id]');

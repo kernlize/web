@@ -1,7 +1,28 @@
-import { AccountManager, type IAccount, type SerializedAccount } from 'applesauce-accounts';
+import { AccountManager, type IAccount, type IAccountConstructor, type SerializedAccount } from 'applesauce-accounts';
+import type { ISigner } from 'applesauce-signers';
 import { registerCommonAccountTypes } from 'applesauce-accounts/accounts';
 import type { StorageLike } from '../types.js';
 import { createNamespacedStore } from '../persistence/store.js';
+import { PasskeyIdentity } from './passkey.js';
+import { SnapIdentity } from './snap-signer.js';
+import { OkxIdentity, OneKeyIdentity } from './wallet-signers.js';
+
+/** What restoring an identity type needs: its name and how to read it back. */
+interface IdentityType {
+  readonly type: string;
+  fromJSON(json: SerializedAccount<never, never>): unknown;
+}
+
+/** kernl's own identity types: wallets and passkeys (D-080). */
+const KERNL_IDENTITY_TYPES: readonly IdentityType[] = [OneKeyIdentity, OkxIdentity, SnapIdentity, PasskeyIdentity];
+
+/**
+ * Register a type the way `registerType` does. Its typing asks for an `IAccount`, which no
+ * `BaseAccount` subclass matches under `exactOptionalPropertyTypes`, though each is one at runtime.
+ */
+function registerIdentityType(manager: AccountManager, identity: IdentityType): void {
+  manager.types.set(identity.type, identity as IAccountConstructor<ISigner>);
+}
 
 const ACCOUNTS_KEY = 'accounts:v1';
 const ACTIVE_KEY = 'active-account:v1';
@@ -72,6 +93,7 @@ export function createKernlAccounts(storage: StorageLike): AccountManager {
   const store = createNamespacedStore(storage, 'kernl');
   const manager = new KernlAccountManager();
   registerCommonAccountTypes(manager);
+  for (const identity of KERNL_IDENTITY_TYPES) registerIdentityType(manager, identity);
   restore(manager, store.getJson<SerializedAccount[]>(ACCOUNTS_KEY, []), store.getJson<string | null>(ACTIVE_KEY, null));
 
   manager.accounts$.subscribe(() => {

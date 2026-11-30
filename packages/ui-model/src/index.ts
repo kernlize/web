@@ -38,3 +38,4 @@ export {
 
 export { createAskQueue, createAskQueues, createAskRenderers, type AskQueue, type AskQueues, type AskQueuesByKind } from './asks.js';
 export { NOTICE_LIFETIME_MS, createGuardLog, createNoticeStore, createTrafficLog, createUnreadCount, type GuardLog, type Notice, type NoticeStore, type TrafficLog, type TrafficMarks, type TrafficRow, type UnreadCount } from './logs.js';
+export { planSignIn, type SignInEmphasis, type SignInMethod, type SignInOption, type SignInPlan } from './sign-in.js';
