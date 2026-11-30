@@ -1,0 +1,92 @@
+import type { Locator, Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+import { fakeNetwork, signApplet } from './live-network';
+
+/**
+ * The live shell, the real core and kehto's bridge, against a network that exists only in this
+ * browser. Whatever an applet puts in a record, the consent dialog keeps its answers on screen: an
+ * identifier with no break opportunity wraps inside the dialog, and a long dialog scrolls its body
+ * while Deny and Allow stay put.
+ */
+
+const proofs = process.env.KERNL_PROOFS_DIR;
+const HEX = '3b0894383b91f4ebb68cc95fec6a283ca785507520cde83b6c238f61b4fb61c3';
+const IDENTIFIER = `soy.app-data/1:${HEX}:games:639f156b0d7${HEX.slice(11)}`;
+
+/** An applet that replaces a list whose current version the shell cannot load. */
+const LIST_APPLET = `<!doctype html><html><head><meta charset="utf-8"><title>Lister</title></head><body><h1>Lister</h1>
+<button id="save" type="button">Save the game</button>
+<script>
+document.getElementById('save').addEventListener('click', () => {
+  window.napplet.relay.publish({
+    kind: 30078,
+    content: JSON.stringify({ schema: 'doodleduo.game', version: 1, title: 'a game', data: { room: ${JSON.stringify(HEX)}, status: 'open' } }),
+    tags: [['d', ${JSON.stringify(IDENTIFIER)}], ['key', ${JSON.stringify(HEX)}], ['c', 'games'], ['L', 'soy.app-data/1'], ['l', 'name', 'soy.app-data/1']],
+    created_at: Math.floor(Date.now() / 1000),
+  }).catch(() => undefined);
+});
+</script></body></html>`;
+
+async function ask(page: Page): Promise<Locator> {
+  const applet = signApplet({ servers: ['https://blobs.test/'], requires: ['relay'], optional: [], html: LIST_APPLET });
+  await fakeNetwork(page, applet, { 'catalogue.test': 'holds' }, { 'blobs.test': 'has' });
+  await page.goto('/app/');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await page.getByLabel(/^Password/).fill('correct horse battery');
+  await page.getByLabel('Repeat the password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Create and sign in' }).click();
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await page.getByRole('searchbox', { name: 'Find an applet' }).fill(applet.address(['wss://catalogue.test']));
+  await page.getByRole('button', { name: 'Look up' }).click();
+  await page.getByRole('region', { name: 'Applets window' }).getByRole('button', { name: 'Run' }).click();
+  await page.frameLocator('iframe[data-window-id]').getByRole('button', { name: 'Save the game' }).click();
+  const dialog = page.getByRole('dialog', { name: /^Change the list/ });
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  return dialog;
+}
+
+async function proof(page: Page, name: string): Promise<void> {
+  if (!proofs) return;
+  await page.screenshot({ path: `${proofs}/${name}.png`, animations: 'disabled' });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.screenshot({ path: `${proofs}/${name}-light.png`, animations: 'disabled' });
+  await page.emulateMedia({ colorScheme: 'dark' });
+}
+
+/** Both answers sit wholly on screen and inside the dialog, and nothing in the dialog is wider than it. */
+async function expectAnswersReachable(dialog: Locator): Promise<void> {
+  const box = await dialog.boundingBox();
+  for (const name of ['Deny', 'Allow']) {
+    const button = dialog.getByRole('button', { name });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const own = await button.boundingBox();
+    expect(box && own, name).toBeTruthy();
+    expect(own!.x + own!.width, `${name} right edge`).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(own!.y + own!.height, `${name} bottom edge`).toBeLessThanOrEqual(box!.y + box!.height);
+  }
+  const overflow = await dialog.evaluate((node) => [...node.querySelectorAll('*')].filter((child) => child.getBoundingClientRect().right > node.getBoundingClientRect().right + 0.5).length);
+  expect(overflow, 'elements wider than the dialog').toBe(0);
+}
+
+// Every socket but the one catalogue relay is refused, which each engine reports in its own words.
+test.use({ colorScheme: 'dark', expectedConsoleError: /WebSocket|ERR_CONNECTION|NS_ERROR|can.t establish a connection/i });
+
+test('an identifier with no break wraps inside the dialog and the answers stay on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const dialog = await ask(page);
+  await expect(dialog.getByRole('heading')).toContainText(IDENTIFIER);
+  await expectAnswersReachable(dialog);
+  await dialog.getByText('Advanced: the exact record').click();
+  await proof(page, 'consent-long-identifier');
+  await expectAnswersReachable(dialog);
+});
+
+test('on a short screen the dialog scrolls its body and keeps the answers in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 520 });
+  const dialog = await ask(page);
+  await dialog.getByText('Advanced: the exact record').click();
+  await proof(page, 'consent-short-screen');
+  await expectAnswersReachable(dialog);
+  await dialog.getByRole('button', { name: 'Allow' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
