@@ -45,7 +45,7 @@ const METAMASK_RDNS: readonly string[] = ['io.metamask', 'io.metamask.flask'];
  * const metamask = await discoverMetaMask();
  * ```
  */
-export function discoverMetaMask(scope: Eip6963Scope = globalThis as unknown as Eip6963Scope, waitMs = 300): Promise<Eip1193Provider | undefined> {
+export function discoverMetaMask(scope: Eip6963Scope = globalThis, waitMs = 300): Promise<Eip1193Provider | undefined> {
   return new Promise((resolve) => {
     const finish = (provider: Eip1193Provider | undefined): void => {
       scope.removeEventListener('eip6963:announceProvider', onAnnounce);

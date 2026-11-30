@@ -31,7 +31,7 @@ export interface SignInDetection {
 }
 
 /** `PublicKeyCredential` as far as detection reads it. */
-interface PasskeySupport {
+export interface PasskeySupport {
   getClientCapabilities?(): Promise<Record<string, boolean>>;
 }
 

@@ -43,8 +43,9 @@ function wallets(world: CoreWorld): WalletScratch {
   return value;
 }
 
-function page(): Record<string, unknown> {
-  return globalThis as unknown as Record<string, unknown>;
+/** Put something on the page the way a wallet injects itself. */
+function inject(key: (typeof PAGE_KEYS)[number], value: unknown): void {
+  Reflect.set(globalThis, key, value);
 }
 
 function accounts(world: CoreWorld): AccountManager {
@@ -66,8 +67,8 @@ function restored(world: CoreWorld): IAccount {
 }
 
 After(() => {
-  for (const key of PAGE_KEYS) delete page()[key];
-  delete (globalThis.navigator as unknown as Record<string, unknown>).credentials;
+  for (const key of PAGE_KEYS) Reflect.deleteProperty(globalThis, key);
+  Reflect.deleteProperty(globalThis.navigator, 'credentials');
 });
 
 /** A wallet's provider over a key the scenario holds. */
@@ -112,16 +113,20 @@ function metamask(world: CoreWorld, options: { snaps: boolean; forge?: boolean }
   target.addEventListener('eip6963:requestProvider', () => {
     target.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info: { rdns: 'io.metamask' }, provider: { request } } }));
   });
-  page().addEventListener = target.addEventListener.bind(target);
-  page().removeEventListener = target.removeEventListener.bind(target);
-  page().dispatchEvent = target.dispatchEvent.bind(target);
+  inject('addEventListener', target.addEventListener.bind(target));
+  inject('removeEventListener', target.removeEventListener.bind(target));
+  inject('dispatchEvent', target.dispatchEvent.bind(target));
 }
 
 /** A passkey authenticator whose secret is an HMAC over the salt, so one passkey always gives one secret. */
 function authenticator(world: CoreWorld, mode: 'supports' | 'on-use' | 'without' | 'cancelled'): void {
   const rawId = new Uint8Array([1, 2, 3, 4]).buffer;
   const secret = (salt: BufferSource): ArrayBuffer => new Uint8Array(createHmac('sha256', wallets(world).authenticatorSeed).update(new Uint8Array(salt as ArrayBuffer)).digest()).buffer;
-  const saltOf = (options: CredentialCreationOptions | CredentialRequestOptions): BufferSource => (options.publicKey?.extensions as { prf: { eval: { first: BufferSource } } }).prf.eval.first;
+  const saltOf = (options: CredentialCreationOptions | CredentialRequestOptions): BufferSource => {
+    const extensions = options.publicKey?.extensions as { prf: { eval: { first: BufferSource } } } | undefined;
+    if (!extensions) throw new Error('the shell asked for no passkey secret');
+    return extensions.prf.eval.first;
+  };
   const credentials = {
     create: async (options: CredentialCreationOptions) => {
       const prf = mode === 'supports' ? { enabled: true, results: { first: secret(saltOf(options)) } } : { enabled: mode === 'on-use' };
@@ -138,34 +143,34 @@ function authenticator(world: CoreWorld, mode: 'supports' | 'on-use' | 'without'
 Given('a page with no wallets', () => {});
 
 Given('a page with a signing extension', (world: CoreWorld) => {
-  page().nostr = provider(world);
+  inject('nostr', provider(world));
 });
 
 Given('a page with a OneKey wallet', (world: CoreWorld) => {
   const onekey = provider(world);
-  page().$onekey = { nostr: onekey };
-  page().nostr = onekey;
+  inject('$onekey', { nostr: onekey });
+  inject('nostr', onekey);
 });
 
 Given('a page with a OneKey wallet and a signing extension', (world: CoreWorld) => {
-  page().$onekey = { nostr: provider(world) };
-  page().nostr = provider(world);
+  inject('$onekey', { nostr: provider(world) });
+  inject('nostr', provider(world));
 });
 
 Given('a page with a OneKey wallet that forges signatures', (world: CoreWorld) => {
-  page().$onekey = { nostr: provider(world, { forge: true }) };
+  inject('$onekey', { nostr: provider(world, { forge: true }) });
 });
 
 Given('a page with a OneKey wallet that returns a malformed key', (world: CoreWorld) => {
-  page().$onekey = { nostr: provider(world, { badKey: true }) };
+  inject('$onekey', { nostr: provider(world, { badKey: true }) });
 });
 
 Given('a page with an OKX wallet', (world: CoreWorld) => {
-  page().okxwallet = { nostr: provider(world, { nip44: true }) };
+  inject('okxwallet', { nostr: provider(world, { nip44: true }) });
 });
 
 Given('a page with an OKX wallet without event signing', (world: CoreWorld) => {
-  page().okxwallet = { nostr: { getPublicKey: provider(world).getPublicKey } };
+  inject('okxwallet', { nostr: { getPublicKey: provider(world).getPublicKey } });
 });
 
 Given('a page with MetaMask and the identity Snap {string}', (world: CoreWorld, _snapId: string) => {
@@ -185,15 +190,15 @@ Given('a page with MetaMask without Snaps', (world: CoreWorld) => {
 });
 
 Given('a page with passkey secrets', () => {
-  page().PublicKeyCredential = { getClientCapabilities: async () => ({ 'extension:prf': true }) };
+  inject('PublicKeyCredential', { getClientCapabilities: async () => ({ 'extension:prf': true }) });
 });
 
 Given('a page with passkeys of unknown ability', () => {
-  page().PublicKeyCredential = {};
+  inject('PublicKeyCredential', {});
 });
 
 Given('a page with passkeys without secrets', () => {
-  page().PublicKeyCredential = { getClientCapabilities: async () => ({ 'extension:prf': false }) };
+  inject('PublicKeyCredential', { getClientCapabilities: async () => ({ 'extension:prf': false }) });
 });
 
 When('the shell connects the OneKey identity', async (world: CoreWorld) => {
@@ -215,7 +220,7 @@ When('the shell connects the OneKey identity and adds it', async (world: CoreWor
 });
 
 When('the shell connects the OKX identity from an OKX wallet and adds it', async (world: CoreWorld) => {
-  page().okxwallet = { nostr: provider(world, { nip44: true }) };
+  inject('okxwallet', { nostr: provider(world, { nip44: true }) });
   accounts(world).addAccount(await OkxIdentity.connect());
 });
 
