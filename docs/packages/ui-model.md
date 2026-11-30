@@ -77,6 +77,18 @@ consent.current$.subscribe((ask) => draw(ask?.defaultText.title));
 consent.answer(true);
 ```
 
+## Notifications
+
+`createNotificationCenter(kernl.notifications)` gives a bell its count (`badge`, never past `99+`) and its list. The list carries:
+
+- the groups as the person chose them;
+- the banner about notifications outside kernl;
+- whether it is open, and on which face.
+
+Its actions (`activate`, `remove`, `markAllRead`, `clear`, `turnOnOutside`) go to the module.
+
+`createNotificationSettings` gives the rows the Settings window and the list's own settings both draw: each source with its kinds and where each shows. `listedRows` narrows them to the sources in the list, and `timeLabel` writes times as the list shows them.
+
 ## Logs, notices and the unread count
 
 These keep order, caps and counts; the words are the host's. All of them are kept in memory only.

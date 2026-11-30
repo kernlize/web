@@ -108,7 +108,26 @@ export {
 export { createFallbackSubtle, installCryptoFallback, randomUuidFallback, renderRandomUuidFallbackScript, type CryptoFallbackReport, type CryptoScope } from './crypto/index.js';
 export { createAppletConfig, type AppletConfigOptions, type SettingsPrompt } from './applets/applet-config.js';
 export type { AnyKernlModule, IntersectionOf, KernelContext, KernlModule, ModuleApiEntry, ModuleApis, ModuleIdentity, ModuleInstance, ReplaceablePointer } from './module-host/module.js';
-export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal } from './asks/kinds.js';
+export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal, type NotifyPermissionAnswer } from './asks/kinds.js';
+export {
+  NOTIFICATION_PRIORITIES,
+  NotificationRefused,
+  type AppletSource,
+  type KernlNotification,
+  type NoticeAudience,
+  type NoticeKind,
+  type NotificationAction,
+  type NotificationHandle,
+  type NotificationInteraction,
+  type NotificationPriority,
+  type NotificationSink,
+  type NotificationSource,
+  type NotifyingApplet,
+  type ShellNotice,
+} from './notifications/types.js';
+export { KERNEL_NOTICE_KINDS, createNotificationRouter, type NotificationRouter, type NotificationRouterOptions } from './notifications/router.js';
+export { createHostSink } from './notifications/host-sink.js';
+export { appletSourceOf } from './notifications/source.js';
 export { createAskChannel, toAskChannel, type AskChannel, type AskChannelOptions, type AskHost } from './asks/channel.js';
 export { KERNEL_DOMAINS, MODULE_NATIVE_DOMAINS, checkModules, mergeExtensions, setupModules, type ComposedModules, type KernelContextParts } from './module-host/compose.js';
 export { createKernlNetwork, type KernlNetwork, type KernlNetworkParts } from './kernl-network.js';

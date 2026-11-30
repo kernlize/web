@@ -44,6 +44,7 @@ export default defineConfig({
     'profiles/index': 'src/profiles/index.ts',
     'settings/index': 'src/settings/index.ts',
     'social/index': 'src/social/index.ts',
+    'notifications/index': 'src/notifications/index.ts',
     'theme/index': 'src/theme/index.ts',
     'sqlite-worker': 'src/cache/sqlite-worker.ts',
   },

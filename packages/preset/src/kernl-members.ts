@@ -1,6 +1,6 @@
 import type { MessagingRegistry } from '@kernlize/messaging';
 import type { BridgeRegistry, TorrentBackend } from '@kernlize/bridges';
-import type { DownloadClients, Profiles, People, AccountMailboxes, AccountFileServers, RelayDirectory, EventCacheOpener, ShortcutSettings, AppletCatalog, AppletStacks, ControllerSettings, KernlMultiplayer } from '@kernlize/modules';
+import type { DownloadClients, Profiles, People, AccountMailboxes, AccountFileServers, RelayDirectory, EventCacheOpener, ShortcutSettings, AppletCatalog, AppletStacks, ControllerSettings, KernlMultiplayer, NotificationsApi, NotificationsOptions } from '@kernlize/modules';
 import type { AnyKernlModule, DirectConnectionsSettings, DownloadsOptions, Intents, Kernel, KernelBaseOptions, RemoteToolsSettings } from '@kernlize/kernel';
 
 /** The members of the shell that kernl's own modules provide, by module id (D-062). Each is present when its module is loaded. */
@@ -26,6 +26,8 @@ export interface KernlMembers {
   /** Monitored servers (NIP-66) for completing and suggesting; idle until `start()`. */
   readonly directory: RelayDirectory;
   readonly intents: Intents;
+  /** The notification list, pop-ups, badges and the person's notification choices (D-081). */
+  readonly notifications: NotificationsApi;
 }
 
 /** The ids of the members modules provide. */
@@ -60,6 +62,8 @@ export interface KernlModuleOptions {
   readonly shortcuts?: ShortcutSettings;
   /** Controller input in the default preset (D-075); for an explicit list, pass these settings to `gamepadModule`. */
   readonly controllers?: ControllerSettings;
+  /** How the notifications module is composed, such as the browser's notifier; for an explicit list, pass these to `notificationsModule`. */
+  readonly notifications?: NotificationsOptions;
 }
 
 /** The options `createKernl` reads only to build kernl's own modules. */

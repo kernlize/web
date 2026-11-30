@@ -30,6 +30,8 @@ import { createAppletLifecycle, guardSubject, resolveWindow } from './kernl-life
 import { checkModules, setupModules, type ComposedModules, type KernelContextParts } from './module-host/compose.js';
 import type { AnyKernlModule, ModuleApis } from './module-host/module.js';
 import { supportsDomainBindings } from './applets/domain-bindings.js';
+import { KERNEL_NOTICE_KINDS, createNotificationRouter, type NotificationRouter } from './notifications/router.js';
+import { appletSourceOf } from './notifications/source.js';
 
 /** What the kernel reads of a profile to label the session: whether one was found, and its name. */
 export interface SessionCard {
@@ -165,6 +167,7 @@ interface ServiceParts {
   readonly handles: ReadonlyMap<string, MountedApplet>;
   /** Whether a window is the focused one, as the guard sees it. */
   readonly isFocused: (windowId: string) => boolean;
+  readonly notifications: NotificationRouter;
 }
 
 /** kehto's services over the kernel's parts; `theme` and `common` are left to modules (D-062). */
@@ -182,12 +185,22 @@ function servicesFor(options: KernelOptions, parts: ServiceParts): ReturnType<ty
     host,
     ...(parts.bridges ? { bridges: parts.bridges } : {}),
     theme: null,
+    notify: parts.notifications.service,
     shortcuts: { isFocused: parts.isFocused },
     resolveIdentity(windowId) {
       const identity = identityOf(windowId);
       return identity ? { dTag: identity.dTag, aggregateHash: identity.hash } : null;
     },
   });
+}
+
+/** The kernel's notification router, with the kernel's kinds and the host's declared (D-081). */
+function notificationsFor(options: KernelOptions, handles: ReadonlyMap<string, MountedApplet>): NotificationRouter {
+  const { host } = options;
+  const router = createNotificationRouter({ host, ...(host.now ? { now: host.now.bind(host) } : {}), sourceOf: (windowId) => appletSourceOf(windowId, handles.get(windowId)) });
+  router.declare('kernel', KERNEL_NOTICE_KINDS);
+  router.declare('shell', options.notices ?? []);
+  return router;
 }
 
 /** Set the modules up, or close what the shell had already opened and rethrow why they were refused. */
@@ -264,7 +277,8 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const asks = createAskChannel({ host, isAsking: (windowId, ask) => handles.get(windowId)?.summary.identity.hash === ask.applet?.hash });
   const consent = createSigningConsent({ host: asks, lookupBefore, resolveApplet: identityOf, pubkey: () => accounts.active?.pubkey });
   const secrets = options.secrets ?? createStorageSecrets(host.storage);
-  const composed = composeOrClose(modules, { eventStore, pool, tiers, storage: host.storage, accounts, consent, replaceableLoader, appletOf: (windowId) => handles.get(windowId)?.summary, host, asks, isFocused, focusChanges$: pipeline.focusChanges$, applets: () => handles, secrets, holds(windowId, domain) {
+  const notifications = notificationsFor(options, handles);
+  const composed = composeOrClose(modules, { notifications, eventStore, pool, tiers, storage: host.storage, accounts, consent, replaceableLoader, appletOf: (windowId) => handles.get(windowId)?.summary, host, asks, isFocused, focusChanges$: pipeline.focusChanges$, applets: () => handles, secrets, holds(windowId, domain) {
     const identity = handles.get(windowId)?.summary.identity;
     const record = identity && grants.get(identity);
     return !!record && !record.blocked && record.domains.includes(domain);
@@ -274,14 +288,18 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
     if (ownsPool) pool.close();
   });
   modulesSetUp.composed = composed;
+  notifications.attach(composed.notifications);
   const profiles = composed.apis.profiles as SessionNames | undefined;
   const bridges = composed.apis.bridges as BridgeRegistry | undefined;
   const cacheOutboxReads = (composed.apis.cache as CacheLookup | undefined)?.cacheOutboxReads === true;
-  const services = servicesFor(options, { pool, tiers, eventStore, adapter: () => adapter, consent, bridges, handles, isFocused, cacheOutboxReads });
+  const services = servicesFor(options, { pool, tiers, eventStore, adapter: () => adapter, consent, bridges, handles, isFocused, cacheOutboxReads, notifications });
 
   Object.assign(services.registry, composed.services);
   const { extensions } = composed;
-  const guarding = createShellFirewall({ host, asks, pipeline, handles, guardEvents$ });
+  const guarding = createShellFirewall({
+    host, asks, pipeline, handles, guardEvents$,
+    notify: ({ title, body }) => void notifications.notify('kernel', { kind: 'kernel.firewall-storage', title, body }),
+  });
   const adapter: ShellAdapter = createShellAdapter({
     pool,
     tiers,
@@ -341,6 +359,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
       return session$.value;
     },
     ...createSignIn(accounts),
+    notify: (notice) => notifications.notify('shell', notice),
     decodePointer,
     ...lifecycle,
     handleWindowMessage(event) {

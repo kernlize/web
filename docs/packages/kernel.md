@@ -48,6 +48,19 @@ With the cache module and an event cache opener, the kernel replays [shared publ
 | `OutboxCacheRecord` | A signed `event` and its observed `relays`. The kernel checks the signature, filters and relay plan before replay. |
 | `KernlHost.outboxCacheStorage` | Legacy tab-scoped `StorageLike` fallback when no asynchronous backing is supplied. Keeps the previous small size and count limits, with no age expiry. Without either hook, the cache lives only in page memory. |
 
+## Notifications
+
+The kernel keeps NAP-NOTIFY and hands each notification, attributed to its window's verified applet, to one `NotificationSink` ([D-081](../decisions.md#d-081)). A module provides it as `ModuleInstance.notifications`. Without one, `createHostSink` draws everything through `KernlHost.notify`.
+
+| Export | Contract |
+| --- | --- |
+| `NotificationSink` | `present` (or throw `NotificationRefused`), `withdraw`, `badge`, `registerKind`, `requestPermission`, `release`. |
+| `KernlModule.notices`, `KernelOptions.notices` | The kinds a module (`<id>.*`) or the host (`shell.*`) may raise. |
+| `KernelContext.notify`, `Kernel.notify` | Raise a declared notice; `invalid:notice-undeclared:<kind>` otherwise. Returns a `NotificationHandle`. |
+| `KERNEL_NOTICE_KINDS` | The kernel's own: `kernel.firewall-storage`. |
+| `createNotificationRouter`, `appletSourceOf` | The router the kernel composes, and how it names a window's applet. |
+| `notify.permission` | The ask an applet's permission request becomes; `'allow'`, `'later'` or `'never'`. |
+
 ## Reviewed grants and intent focus
 
 `withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it. A host receives the optional focus choice when opening an applet for an intent; `focus: false` keeps the current window in front.

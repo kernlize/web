@@ -10,6 +10,7 @@ import type { AppletMessage } from './applets/traffic.js';
 import type { NappletArtifactCache, NappletManifest } from '@kehto/nip/5d';
 import type { IntentBehavior, IntentResult, NostrEvent } from '@napplet/core';
 import type { GuardConfig, GuardEvent, GuardProfile, MitigationDescription, WindowVisibility } from '@kernlize/guard';
+import type { NoticeKind, NotificationHandle, ShellNotice } from './notifications/types.js';
 import type { ClientFetch, PageScheme } from '@kernlize/bridges';
 import type { SecretsDescription, SecretsProvider } from './secrets/secrets.js';
 import type { KernlMedia } from './media/kernl-media.js';
@@ -454,6 +455,8 @@ export interface KernelBaseOptions {
   readonly builtins?: readonly BuiltinApplet[];
   /** Where the shell keeps passwords and keys of services it signs in to; the host's storage, as typed, by default (D-052). */
   readonly secrets?: SecretsProvider;
+  /** The kinds of notice the host raises through `kernl.notify`, each id starting `shell.` (D-081). */
+  readonly notices?: readonly NoticeKind[];
 }
 
 /** What `createKernel` takes: the host, optional pre-built parts, and the modules, which are all the opinions it loads. */
@@ -569,5 +572,11 @@ export interface Kernel {
   applets(): readonly AppletHandle[];
   /** Forward a `message` event from the window. The host wires this once. */
   handleWindowMessage(event: MessageEvent): void;
+  /**
+   * Tell the person something, as a notice of a kind the host declared in `notices`. It goes
+   * wherever their notification settings send it (D-081). Throws `invalid:notice-undeclared:<kind>`
+   * for any other kind.
+   */
+  notify(notice: ShellNotice): NotificationHandle;
   destroy(): void;
 }

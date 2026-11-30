@@ -39,6 +39,7 @@ export default defineConfig({
       '@kernlize/modules/profiles': pkg('modules', 'profiles/index.ts'),
       '@kernlize/modules/settings': pkg('modules', 'settings/index.ts'),
       '@kernlize/modules/social': pkg('modules', 'social/index.ts'),
+      '@kernlize/modules/notifications': pkg('modules', 'notifications/index.ts'),
       '@kernlize/modules/theme': pkg('modules', 'theme/index.ts'),
       '@kernlize/modules': pkg('modules'),
       '@kernlize/core/wm': pkg('core', 'wm/index.ts'),

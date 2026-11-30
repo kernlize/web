@@ -18,6 +18,10 @@
   import { createHost, pickStorage, PREVIEW_STORAGE_PREFIX, scopedStorage, type AppletOpener } from './host';
   import Notices from './Notices.svelte';
   import { NoticeStore } from './notice-store.svelte';
+  import NotifyPermissionDialog from './NotifyPermissionDialog.svelte';
+  import { NotifyPermissionQueue } from './notify-queue.svelte';
+  import { ShellNotifications } from './notifications.svelte';
+  import { createShellNotifier } from './shell-notices';
   import ReplyChooser from './ReplyChooser.svelte';
   import { followShellTheme, shellTheme, type ThemeSignal } from './shell-theme';
   import { shellShortcut, type ShortcutRunner } from './shortcuts';
@@ -38,9 +42,13 @@
   const handlers = new HandlerQueue();
   const replies = new ReplyQueue();
   const settings = new SettingsQueue();
+  const permissions = new NotifyPermissionQueue();
+  const notifier = createShellNotifier(notices);
   const opener: AppletOpener = {};
   const shortcuts: ShortcutRunner = {};
-  const host = createHost({ storage, consent, firewall, settings, notices, windows, handlers, replies, opener, shortcuts });
+  const host = createHost({ storage, consent, firewall, settings, permissions, notifier, notices, windows, handlers, replies, opener, shortcuts });
+  /** The bell, its list and the pop-ups, once the shell is up with a notifications module (D-081). */
+  let notifications = $state.raw<ShellNotifications | undefined>(undefined);
 
   let booted = $state.raw<Booted | null>(null);
   /** Why the shell could not start; there is no stand-in shell to fall back on. */
@@ -60,7 +68,7 @@
     const account = result.kernl.accounts.active;
     if (!account) return;
     if (needsUnlock(account)) return result.kernl.accounts.clearActive();
-    void result.kernl.login(account).catch((reason: unknown) => notices.push({ title: 'Could not sign in', body: String(reason), tone: 'warning' }));
+    void result.kernl.login(account).catch((reason: unknown) => notifier.raise('shell.sign-in-failed', { title: 'Could not sign in', body: String(reason) }));
   }
 
   /** The page's colours as the tokens hold them now; a fresh computed style, so a change is read, not remembered. */
@@ -90,6 +98,14 @@
     void boot(host, new URLSearchParams(location.search), opened).then((result) => {
       booted = result;
       const { kernl } = result;
+      notifier.attach(kernl);
+      if (kernl.notifications) {
+        const bound = new ShellNotifications(kernl.notifications);
+        notifications = bound;
+        cleanups.push(() => bound.stop());
+        const badges = kernl.notifications.badges$.subscribe((next) => (windows.badges = next));
+        cleanups.push(() => badges.unsubscribe());
+      }
       // An applet is told the colours when it opens; this tells the ones already open when they change,
       // starting from the palette the shell was started with, so a switch made during boot is not lost (D-064).
       cleanups.push(followShellTheme(themeSignals, readToken, (theme) => kernl.theme.publish(theme), opened));
@@ -125,6 +141,8 @@
   /** Close the topmost thing the shell has open; false when nothing was. */
   function dismiss(): boolean {
     if (consent.current) consent.answer(false);
+    else if (permissions.current) permissions.answer(undefined);
+    else if (notifications?.open) notifications.center.close();
     else if (firewall.current) firewall.answer(undefined);
     else if (replies.current) replies.answer(undefined);
     else if (settings.current) settings.close();
@@ -145,7 +163,7 @@
   // A key an applet had no shortcut for comes back through the core, so these work while an applet has focus.
   // A dialog holds the keyboard while it is open, so a key an applet sends then was not typed by the person (D-054).
   shortcuts.run = (key) => {
-    if (!(consent.current || firewall.current || replies.current || settings.current || handlers.current)) runShortcut(key);
+    if (!(consent.current || permissions.current || firewall.current || replies.current || settings.current || handlers.current)) runShortcut(key);
   };
 
   function onKeydown(event: KeyboardEvent): void {
@@ -158,6 +176,8 @@
     while (handlers.current) handlers.answer(undefined);
     while (replies.current) replies.answer(undefined);
     while (settings.current) settings.close();
+    while (permissions.current) permissions.answer(undefined);
+    notifications?.center.close();
     await booted?.kernl.logout();
     // A throwaway identity is not offered again: its key goes with the session (D-044).
     for (const account of booted?.kernl.accounts.accounts ?? []) if (account.type === THROWAWAY_IDENTITY_TYPE) booted?.kernl.accounts.removeAccount(account);
@@ -172,7 +192,7 @@
   {:else if booted && phase === 'signin'}
     <SignIn kernl={booted.kernl} mode={booted.mode} />
   {:else if booted && session}
-    <Desktop bind:this={desktop} {booted} {session} {storage} {windows} {guardLog} {traffic} {opener} onproblem={(title, body) => notices.push({ title, body, tone: 'warning' })} onsignout={signOut} />
+    <Desktop bind:this={desktop} {booted} {session} {storage} {windows} {guardLog} {traffic} {opener} {notifications} onproblem={(title, body) => notifier.raise('shell.problem', { title, body })} onsignout={signOut} />
   {/if}
 
   {#if booted && session && handlers.current}
@@ -199,10 +219,16 @@
     {/key}
   {/if}
 
+  {#if booted && session && permissions.current && !consent.current}
+    {#key permissions.current}
+      <NotifyPermissionDialog ask={permissions.current} onanswer={(answer) => permissions.answer(answer)} />
+    {/key}
+  {/if}
+
   {#if consent.current}
     <ConsentDialog prompt={consent.current} appletTitle={consentTitle} accountKey={session?.pubkey} onanswer={(allowed) => consent.answer(allowed)} />
   {/if}
-  <Notices {notices} />
+  <Notices {notices} {notifications} />
 </div>
 
 <style>

@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { BootMode, Session } from './contract';
   import type { WindowStore } from './window-store.svelte';
+  import NotificationBell from './NotificationBell.svelte';
+  import type { ShellNotifications } from './notifications.svelte';
 
   interface Props {
     windows: WindowStore;
@@ -12,9 +14,12 @@
     onlauncher: () => void;
     onpanel: (kind: 'guard' | 'firewall' | 'messages' | 'settings' | 'downloads') => void;
     onsignout: () => void;
+    /** The bell and its list; none when no module draws notifications. */
+    notifications?: ShellNotifications | undefined;
+    onnotificationsettings?: () => void;
   }
 
-  const { windows, session, mode, profile, guardEvents, unread, onlauncher, onpanel, onsignout }: Props = $props();
+  const { windows, session, mode, profile, guardEvents, unread, onlauncher, onpanel, onsignout, notifications, onnotificationsettings = () => undefined }: Props = $props();
 
   /** Below this width the bar keeps the launcher and moves everything else into one menu. */
   const COMPACT_QUERY = '(max-width: 720px)';
@@ -55,11 +60,14 @@
 {#snippet downloadsButton()}
   <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('downloads'))}>Downloads</button>
 {/snippet}
+{#snippet bell()}
+  {#if notifications}<NotificationBell {notifications} {compact} onallsettings={onnotificationsettings} />{/if}
+{/snippet}
 {#snippet dock()}
   {#if minimised.length}
     <ul class="dock" aria-label="Minimised windows">
       {#each minimised as win (win.id)}
-        <li><button type="button" class="shell-button quiet" onclick={() => choose(() => windows.focus(win.id))}>{win.title}</button></li>
+        <li><button type="button" class="shell-button quiet" onclick={() => choose(() => windows.focus(win.id))}>{win.title}{#if windows.badgeOf(win.id)} <span class="count">{windows.badgeOf(win.id)}</span>{/if}</button></li>
       {/each}
     </ul>
   {/if}
@@ -71,6 +79,7 @@
   {#if compact}
     <span class="spacer"></span>
     {#if mode === 'preview'}<span class="shell-badge warn">preview</span>{/if}
+    {@render bell()}
     <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}>Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
     {#if menuOpen}
       <nav id="shell-menu" class="sheet" aria-label="Shell menu">
@@ -103,6 +112,7 @@
       {@render firewallButton()}
       {@render messagesButton()}
       {@render downloadsButton()}
+      {@render bell()}
       <details class="account" bind:open={accountOpen}>
         <summary class="shell-button quiet">{session.label}{#if session.readOnly} <span class="shell-badge">read-only</span>{/if}</summary>
         <div class="menu">

@@ -5,5 +5,5 @@
  *
  * @packageDocumentation
  */
-export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal } from './kinds.js';
+export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal, type NotifyPermissionAnswer } from './kinds.js';
 export { createAskChannel, toAskChannel, type AskChannel, type AskChannelOptions, type AskHost } from './channel.js';
