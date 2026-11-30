@@ -59,6 +59,7 @@ export const sidebar = [
       { text: 'Media', link: '/concepts/media' },
       { text: 'The store and intents', link: '/concepts/store-and-intents' },
       { text: 'Scrolls', link: '/concepts/scrolls' },
+      { text: 'Notifications', link: '/concepts/notifications' },
     ],
   },
   {
@@ -80,6 +81,7 @@ export const sidebar = [
       { text: 'Write a scroll', link: '/how-tos/write-a-scroll' },
       { text: 'Replace a module', link: '/how-tos/replace-a-module' },
       { text: 'Render an ask your own way', link: '/how-tos/render-an-ask' },
+      { text: 'Compose notifications', link: '/how-tos/compose-notifications' },
       { text: 'Add a messaging provider', link: '/how-tos/add-a-messaging-provider' },
       { text: 'Add a bridge backend', link: '/how-tos/add-a-bridge-backend' },
       { text: 'Add a cache backend', link: '/how-tos/add-a-cache-backend' },

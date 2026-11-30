@@ -1,13 +1,13 @@
 # @kernlize/modules
 
-kernl's modules over the kernel ([D-068](../decisions.md#d-068)). Each opinion is a module a host names: messaging and its providers, bridges, downloads, uploads, the applet catalog, scrolls, stacks, controller input, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, the theme, settings, social actions, keys and the window manager. A module imports the kernel and other modules, never `@kernlize/core` or kernl's preset; `pnpm check:deps` enforces that.
+kernl's modules over the kernel ([D-068](../decisions.md#d-068)). Each opinion is a module a host names: messaging and its providers, bridges, downloads, uploads, the applet catalog, scrolls, stacks, controller input, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, notifications, the theme, settings, social actions, keys and the window manager. A module imports the kernel and other modules, never `@kernlize/core` or kernl's preset; `pnpm check:deps` enforces that.
 
 | Field | Value |
 | --- | --- |
 | npm | `@kernlize/modules` |
 | JSR | `@kernl/modules` |
 | Version | `0.5.0` |
-| Entry | `./dist/index.js`, types `./dist/index.d.ts`; one entry per module (`./bridges`, `./cache`, `./catalog`, `./directory`, `./scrolls`, `./downloads`, `./gamepad`, `./intents`, `./keys`, `./mailboxes`, `./messaging`, `./messaging/groups`, `./messaging/ratchet`, `./multiplayer`, `./people`, `./profiles`, `./settings`, `./social`, `./stacks`, `./theme`, `./uploads`, `./wm`) |
+| Entry | `./dist/index.js`, types `./dist/index.d.ts`; one entry per module (`./bridges`, `./cache`, `./catalog`, `./directory`, `./scrolls`, `./downloads`, `./gamepad`, `./intents`, `./keys`, `./mailboxes`, `./messaging`, `./messaging/groups`, `./messaging/ratchet`, `./multiplayer`, `./notifications`, `./people`, `./profiles`, `./settings`, `./social`, `./stacks`, `./theme`, `./uploads`, `./wm`) |
 | Dependencies | `@kernlize/kernel` and the three leaf packages (`workspace:^`), `@kehto/*`, `applesauce-*`, `@internet-privacy/marmot-ts`, `nostr-double-ratchet`, `@sqlite.org/sqlite-wasm`, `blossom-client-sdk`, `rxjs` |
 | Peer dependencies | `@napplet/core`, `@napplet/nap`, `@napplet/shim`, `nostr-tools` |
 | Side effects | none |
@@ -45,3 +45,25 @@ The ratchet and group providers are their own entries, `@kernlize/modules/messag
 - `@kernlize/modules/gamepad` provides `gamepadModule(settings?)` and `createControllerService`. Only the granted, focused applet receives live controller readings; omit the module or set `offer: false` to disable it.
 
 [API reference](../api/modules/_kernlize_modules.html){target="_self"}
+
+## Notifications
+
+`notificationsModule(options)` fills the kernel's notification sink ([Notifications](../concepts/notifications.md)). Its api, `kernl.notifications`, holds:
+
+- the list (`items$`, `unread$`), the pop-ups (`popups$`) and window badges (`badges$`);
+- the person's preferences, with `configure`, `setSource`, `setKind` and `reset`;
+- the sources and kinds they can set (`sources$`);
+- the browser's answer (`system$`, `requestSystemPermission`).
+
+Every part it is made of is exported from `@kernlize/modules/notifications`:
+
+- `resolveDelivery`, the policy;
+- `createPreferenceStore`;
+- `createHistory`;
+- `groupNotifications` and `BUILTIN_GROUPERS`;
+- `createRateLimiter`;
+- `createPopupQueue`;
+- `createWebNotifier`.
+
+A host can therefore compose its own. [Compose notifications](../how-tos/compose-notifications.md) shows the options.
+
