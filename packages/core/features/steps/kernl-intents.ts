@@ -2,8 +2,10 @@ import { lastValueFrom } from 'rxjs';
 import { expect, vi } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
 import { decodeAddressPointer } from 'applesauce-core/helpers';
-import { createWindowManager, type AppletSummary, type CatalogEntry, type HandlerPrompt, type KernlHost, type WindowManager } from '@kernlize/core';
+import type { IntentResult } from '@napplet/core';
+import { createWindowManager, SHELL_SENDER, type AppletSummary, type CatalogEntry, type HandlerPrompt, type KernlHost, type WindowManager } from '@kernlize/core';
 import { boot, k } from './kernl.js';
+import { told } from './told.js';
 import { attempt, createFakeFrame, scratch, signManifest, splitList, type CoreWorld, type ManifestVector } from './world.js';
 import { handlerAsks } from './prompt-asks.js';
 
@@ -321,11 +323,11 @@ Then('the host was asked to open {string}', (world: CoreWorld, name: string) => 
 });
 
 async function expectNotice(world: CoreWorld, title: string, body: string): Promise<void> {
-  await vi.waitFor(() => expect(k(world).record.notices).toContainEqual({ title, body, tone: 'warning' }), WAIT);
+  await vi.waitFor(() => expect(told(world)).toContainEqual({ title, body, tone: 'warning' }), WAIT);
 }
 
 Then('the user was told {string}', async (world: CoreWorld, title: string) => {
-  await vi.waitFor(() => expect(k(world).record.notices).toContainEqual(expect.objectContaining({ title, tone: 'warning' })), WAIT);
+  await vi.waitFor(() => expect(told(world)).toContainEqual(expect.objectContaining({ title, tone: 'warning' })), WAIT);
 });
 
 Then('the user was told {string} and asked to show it before retrying', (world: CoreWorld, title: string) =>
@@ -400,4 +402,42 @@ Then('the account published its choice for {string}', (world: CoreWorld, archety
 
 Then('the account published {int} choice(s)', (world: CoreWorld, count: number) => {
   expect(publishedChoices(world)).toHaveLength(count);
+});
+
+// The shell's own requests, as the person clicking an author's name makes them.
+const shellResults = (world: CoreWorld): Promise<IntentResult[]> => scratch(world).shellResults as Promise<IntentResult[]>;
+
+When('the person opens the profiles of {string} from the shell at once', (world: CoreWorld, pubkeys: string) => {
+  const { intents } = k(world).kernl;
+  scratch(world).shellResults = Promise.all(splitList(pubkeys).map((pubkey) => intents.open('napplet:profile/open', { payload: { pubkey } })));
+});
+
+When('the shell asks for {string} itself', (world: CoreWorld, convention: string) => {
+  scratch(world).shellResults = k(world).kernl.intents.open(convention).then((result) => [result]);
+});
+
+Then('the shell was told both requests were accepted by {string}', async (world: CoreWorld, handler: string) => {
+  const accepted = { ok: true, archetype: 'profile', action: 'open', convention: 'napplet:profile/open', handler: catalogIdOf(world, handler) };
+  expect(await shellResults(world)).toEqual([accepted, accepted]);
+});
+
+Then('the shell was told the request was refused with {string}', async (world: CoreWorld, error: string) => {
+  expect(await shellResults(world)).toEqual([{ ok: false, error }]);
+});
+
+Then('{string} received {string} from the shell with pubkeys {string}', async (world: CoreWorld, name: string, request: string, pubkeys: string) => {
+  await shellResults(world);
+  const [archetype, action] = request.split('/');
+  const delivered = await vi.waitFor(() => {
+    const found = latest(applet(world, name))?.received.filter((entry) => entry.type === 'intent.deliver') ?? [];
+    if (found.length < splitList(pubkeys).length) throw new Error('not every request was delivered yet');
+    return found.map((entry) => entry.delivery);
+  }, WAIT);
+  expect(delivered).toEqual(splitList(pubkeys).map((pubkey) => ({ sender: SHELL_SENDER, archetype, action, convention: `napplet:${request}`, payload: { pubkey } })));
+});
+
+Then('the chooser was asked about {string} from the shell with no installed options', async (world: CoreWorld, request: string) => {
+  await shellResults(world);
+  const [archetype, action] = request.split('/');
+  expect(shell(world).prompts).toEqual([{ archetype, action, convention: `napplet:${request}`, options: [] }]);
 });

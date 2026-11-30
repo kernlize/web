@@ -17,6 +17,17 @@ const ADDRESS = /^kernl:([a-z][a-z0-9-]*)$/;
 const MANIFEST_KIND = 35129;
 
 /**
+ * The sender a handler hears when the shell itself hands it work, shaped as a built-in catalogue id
+ * so it can never be an applet's.
+ *
+ * @example
+ * ```ts
+ * delivery.sender === SHELL_SENDER; // the person asked from the shell
+ * ```
+ */
+export const SHELL_SENDER: string = `nip5d:${MANIFEST_KIND}:${BUILTIN_PUBLISHER}:shell`;
+
+/**
  * The address of an applet that comes with the shell.
  *
  * @param id - The built-in applet's name.

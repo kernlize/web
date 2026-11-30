@@ -1,0 +1,7 @@
+{
+  "name": "Writing",
+  "description": "Applets tagged writing.",
+  "params": [
+    ["limit", "how many applets to ask for", "number", ""]
+  ]
+}

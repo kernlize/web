@@ -23,6 +23,7 @@
 
   const { win, windows, title, status, revoked = false, scrolls = false, lead, actions, children }: Props = $props();
   const rect = $derived(win.rect);
+  const badge = $derived(windows.badgeOf(win.id));
   const floating = $derived(windows.freeform);
 
   type Mode = 'move' | 'resize';
@@ -88,6 +89,7 @@
   >
     {@render lead?.()}
     <span class="title">{title}</span>
+    {#if badge}<span class="badge" aria-label="{title} says {badge}">{badge > 99 ? '99+' : badge}</span>{/if}
     {#if status}<span class="status shell-muted">{status}</span>{/if}
     <div class="buttons" class:alone={!status}>
       {@render actions?.()}
@@ -130,6 +132,8 @@
   .window.compact .title-bar {
     border-radius: 0;
     cursor: default;
+    gap: 0.2rem;
+    padding: 0 0.2rem 0 0.4rem;
   }
 
   .window.compact :global(.shell-badge),
@@ -142,10 +146,10 @@
     gap: 0;
   }
 
-  /* A phone-width bar holds Inspect, with its count, Reload, Grants, Minimise and Close beside the title. */
+  /* A phone-width bar holds Info, Inspect with its count, Reload, Grants, Minimise and Close beside the title. */
   .window.compact .buttons :global(.shell-button) {
-    padding-inline: 0.25rem;
-    font-size: 0.68rem;
+    padding-inline: 0.15rem;
+    font-size: 0.65rem;
   }
 
   .window.hidden {
@@ -240,5 +244,16 @@
     height: 8px;
     border-right: 2px solid var(--line-strong);
     border-bottom: 2px solid var(--line-strong);
+  }
+
+  .badge {
+    flex-shrink: 0;
+    background: var(--accent);
+    color: var(--accent-ink);
+    border-radius: 999px;
+    padding: 0 0.4rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    line-height: 1.4;
   }
 </style>

@@ -3,6 +3,9 @@
   import type { CatalogEntry, ShellKernl } from './contract';
   import { abbreviate } from './contract';
   import { acceptsWords, looksLikeAddress, missingDomains, toggleTopic, topicBubbles } from './store';
+  import type { CatalogListing } from '@kernlize/modules/catalog';
+  import ScrollChip from './ScrollChip.svelte';
+  import Publisher from './Publisher.svelte';
 
   interface Props {
     kernl: ShellKernl;
@@ -13,9 +16,15 @@
     initialText?: string;
     onpick: (entry: CatalogEntry) => void;
     onaddress: (address: string) => void;
+    /** Open the Scrolls tab; given only where the store shows which scroll lists it. */
+    onchangescroll?: () => void;
+    /** Show who published an applet; without it their name is plain text. */
+    onperson?: (pubkey: string) => void;
+    /** Only this person's applets, asked of the catalogue relays for them rather than read from the store's scroll. */
+    publisher?: string;
   }
 
-  const { kernl, convention, busy = false, initialText = '', onpick, onaddress }: Props = $props();
+  const { kernl, convention, busy = false, initialText = '', onpick, onaddress, onchangescroll, onperson, publisher }: Props = $props();
 
   type CoreSearch = Pick<typeof import('@kernlize/core'), 'searchCatalog' | 'popularTopics'>;
 
@@ -39,24 +48,61 @@
   const bubbles = $derived(search && entries ? topicBubbles(search.popularTopics(search.searchCatalog(entries, base), 14), topics) : []);
 
   let finished = $state(false);
+  let current = $state.raw<CatalogListing | null>(null);
+  let attempt = $state(0);
+
+  // An empty list says "nothing yet" only after a moment, or once the scroll has finished.
+  const SETTLE_MS = 3000;
+
+  /** A listing that failed says so only when it found nothing first. */
+  function fail(): void {
+    failed = entries === null || entries.length === 0;
+    finished = true;
+    entries ??= [];
+  }
+
+  function follow(): () => void {
+    entries = null;
+    finished = false;
+    failed = false;
+    const settle = setTimeout(() => (entries ??= []), SETTLE_MS);
+    if (publisher !== undefined) {
+      const theirs = kernl.catalog.stream({ publishers: [publisher] }).subscribe({
+        next: (found) => (entries = found.filter((entry) => entry.publisher === publisher)),
+        error: fail,
+        complete: () => {
+          finished = true;
+          entries ??= [];
+        },
+      });
+      return () => {
+        clearTimeout(settle);
+        theirs.unsubscribe();
+      };
+    }
+    // Applets are listed as the store's scroll displays them; the list never waits for the slowest relay (D-077).
+    const listing = kernl.catalog.listing().subscribe({
+      next: (found) => {
+        current = found;
+        if (found.entries.length > 0 || found.state !== 'running') entries = found.entries;
+        finished = found.state !== 'running';
+      },
+      error: fail,
+    });
+    return () => {
+      clearTimeout(settle);
+      listing.unsubscribe();
+    };
+  }
 
   onMount(() => {
     // The search helpers come from the core on first use, so it stays out of the shell's first chunk.
     void import('@kernlize/core').then((core) => (search = core));
-    // Applets are listed as each server sends them; the list never waits for the slowest one.
-    const listing = kernl.catalog.stream().subscribe({
-      next: (found) => (entries = found),
-      error: () => {
-        failed = entries === null || entries.length === 0;
-        finished = true;
-        entries ??= [];
-      },
-      complete: () => {
-        finished = true;
-        entries ??= [];
-      },
-    });
-    return () => listing.unsubscribe();
+  });
+
+  $effect(() => {
+    void attempt;
+    return follow();
   });
 
   function submit(event: SubmitEvent): void {
@@ -73,10 +119,14 @@
 <div class="store">
   <form class="search" onsubmit={submit} role="search">
     <label class="shell-field">
-      <span>Find an applet</span>
+      <span>{publisher === undefined ? 'Find an applet' : 'Find one of their applets'}</span>
       <input class="shell-input" type="search" bind:value={text} oninput={() => (shown = PAGE)} placeholder="Search, or paste an applet address" autocomplete="off" spellcheck="false" />
     </label>
   </form>
+
+  {#if onchangescroll && current}
+    <ScrollChip listing={current} onchange={onchangescroll} onreset={() => kernl.scrolls.slots.reset('store')} onretry={() => attempt++} />
+  {/if}
 
   {#if pasted}
     <div class="shell-card row pasted">
@@ -112,6 +162,8 @@
 
   {#if entries === null || search === null}
     <p class="shell-muted" role="status">Looking for applets…</p>
+  {:else if current?.state === 'failed' && results.length === 0}
+    <p class="shell-muted" role="status">You can still paste an applet address above.</p>
   {:else if failed}
     <p class="shell-error" role="alert">The store could not be reached. You can still paste an applet address above.</p>
   {:else if results.length === 0}
@@ -126,6 +178,7 @@
           </div>
           <div class="text">
             <h4>{entry.title}</h4>
+            <p class="shell-muted small by"><Publisher {kernl} applet={entry} {onperson} avatar /></p>
             {#if entry.description}<p class="description">{entry.description}</p>{/if}
             {#if entry.conventions.length}<p class="shell-muted small">Takes requests to {acceptsWords(entry.conventions)}.</p>{/if}
             {#if missing.length}<p class="small needs">Needs {missing.join(', ')}, which this shell does not offer.</p>{/if}
@@ -156,6 +209,7 @@
 
   .store {
     display: grid;
+    width: 100%;
     gap: 0.9rem;
     min-width: 0;
   }
@@ -278,6 +332,11 @@
 
   .small {
     font-size: 0.82rem;
+  }
+
+  .text h4,
+  .by {
+    margin: 0;
   }
 
   .needs {

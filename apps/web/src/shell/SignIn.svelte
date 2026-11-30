@@ -2,21 +2,26 @@
   import PersonName from './PersonName.svelte';
   import type { IAccount } from 'applesauce-accounts';
   import { ExtensionAccount, NostrConnectAccount, PasswordAccount, ReadonlyAccount } from 'applesauce-accounts/accounts';
-  import { createThrowawayIdentity, THROWAWAY_IDENTITY_TYPE } from '@kernlize/core';
+  import { OkxIdentity, OneKeyIdentity, PasskeyIdentity, SnapIdentity, THROWAWAY_IDENTITY_TYPE, createPasskeyIdentity, createThrowawayIdentity, detectSignIn, needsUnlock, usePasskeyIdentity } from '@kernlize/core';
+  import { planSignIn, type SignInMethod, type SignInPlan } from '@kernlize/ui-model';
+  import { onMount } from 'svelte';
   import { NostrConnectSigner, PasswordSigner } from 'applesauce-signers';
   import { NEVER } from 'rxjs';
   import type { BootMode, ShellKernl } from './contract';
   import { abbreviate } from './contract';
   import { observe } from './observe.svelte';
   import PairingCode from './PairingCode.svelte';
+  import SignInOptions from './SignInOptions.svelte';
   import { namesProtocol } from './vocabulary';
 
   const { kernl, mode }: { kernl: ShellKernl; mode: BootMode } = $props();
 
-  type Method = 'remote' | 'readonly' | 'create' | 'unlock';
+  type Method = 'remote' | 'readonly' | 'create' | 'unlock' | 'passkey';
   const MIN_PASSWORD = 12;
   /** The scheme of a signer-issued pairing code; checked, never shown. */
   const REMOTE_SCHEME = 'bunker';
+  /** The MetaMask Snap that holds identities; MetaMask stays unavailable until a build names one (D-080). */
+  const SNAP_ID: string | undefined = import.meta.env.PUBLIC_KERNL_IDENTITY_SNAP || undefined;
 
   const accounts = observe(kernl.accounts.accounts$, kernl.accounts.accounts);
   $effect(() => accounts.stop);
@@ -30,15 +35,35 @@
   let pairingCode = $state('');
   let readonlyId = $state('');
   let unlocking = $state.raw<PasswordAccount | null>(null);
+  let passkeyName = $state('kernl');
+  let plan = $state.raw<SignInPlan | null>(null);
+
+  // Settled once before the list shows, so rows never move under the pointer.
+  onMount(() => {
+    void detectSignIn(SNAP_ID ? { snapId: SNAP_ID } : {}).then((found) => (plan = planSignIn(found)));
+  });
   let pairing: AbortController | null = null;
 
-  const hasExtension = typeof window !== 'undefined' && 'nostr' in window;
-  const kinds: Readonly<Record<string, string>> = { extension: 'browser extension', 'nostr-connect': 'remote signer', ncryptsec: 'local identity', readonly: 'read-only' };
+  const kinds: Readonly<Record<string, string>> = {
+    extension: 'browser extension',
+    'nostr-connect': 'remote signer',
+    ncryptsec: 'local identity',
+    readonly: 'read-only',
+    onekey: 'OneKey',
+    okx: 'OKX Wallet',
+    'metamask-snap': 'MetaMask',
+    passkey: 'passkey',
+  };
   const labelOf = (account: IAccount): string => (account.metadata as { name?: string } | undefined)?.name ?? abbreviate(account.pubkey);
 
   function explain(reason: unknown): string {
     const message = reason instanceof Error ? reason.message : String(reason);
     if (message === 'invalid:person') return 'That is not an identity. Paste one as it was shared with you, or as 64 letters and digits.';
+    if (message === 'denied:passkey-cancelled') return 'The passkey was not used.';
+    if (message === 'denied:passkey-mismatch') return 'That passkey belongs to a different identity.';
+    if (message === 'unavailable:passkey-secret') return 'This passkey cannot sign here. Try another one, or another way to sign in.';
+    if (message === 'unavailable:wallet-missing') return 'The wallet is not in this browser any more.';
+    if (message.startsWith('invalid:wallet')) return 'The wallet answered with something that does not check out.';
     const network = /pool|subscription|publish|relay|connect|timeout/i.test(message);
     if (network && mode === 'preview') return 'This needs the network, which the preview never reaches.';
     if (network) return 'The signer did not answer. Check that it is open, then try again.';
@@ -60,6 +85,9 @@
   }
 
   async function adopt(account: IAccount): Promise<void> {
+    // Signing in the same way again makes a new account object for the same identity; it replaces the remembered one.
+    const twin = kernl.accounts.accounts.find((other) => other.id !== account.id && other.type === account.type && other.pubkey === account.pubkey);
+    if (twin) kernl.accounts.removeAccount(twin);
     if (!kernl.accounts.getAccount(account.id)) kernl.accounts.addAccount(account);
     await kernl.login(account);
   }
@@ -69,6 +97,11 @@
       unlocking = account;
       method = 'unlock';
       password = '';
+      return;
+    }
+    // A passkey prompt needs the click that asked for it, so it is shown from here and not on reload.
+    if (account instanceof PasskeyIdentity && needsUnlock(account)) {
+      void attempt(async () => (await account.unlock(), adopt(account)));
       return;
     }
     void attempt(() => adopt(account));
@@ -82,6 +115,19 @@
     });
 
   const useExtension = (): Promise<void> => attempt(async () => adopt(await ExtensionAccount.fromExtension()));
+  const useSnap = (): Promise<void> => attempt(async () => adopt(await SnapIdentity.connect(SNAP_ID ?? '')));
+  const useNewPasskey = (): Promise<void> => attempt(async () => adopt(await createPasskeyIdentity(passkeyName.trim() || 'kernl')));
+  const useExistingPasskey = (): Promise<void> => attempt(async () => adopt(await usePasskeyIdentity()));
+
+  /** What each row of the list does. */
+  function start(choice: SignInMethod): void {
+    if (choice === 'extension') void useExtension();
+    else if (choice === 'metamask') void useSnap();
+    else if (choice === 'onekey') void attempt(async () => adopt(await OneKeyIdentity.connect()));
+    else if (choice === 'okx') void attempt(async () => adopt(await OkxIdentity.connect()));
+    else if (choice === 'look') void tryIt();
+    else pick(choice);
+  }
 
   const connectRemote = (): Promise<void> =>
     attempt(async () => {
@@ -150,16 +196,6 @@
     <h2 id="signin-title">Who is at the keyboard?</h2>
     <p class="shell-muted lede">Your identity stays with you. Applets only ever see what you grant, for as long as you grant it.</p>
 
-    <div class="preview">
-      {#if mode === 'preview'}
-        <button type="button" class="shell-button primary" onclick={tryIt} disabled={busy}>Try the preview</button>
-        <p class="shell-muted">A throwaway identity that lives only in this tab. Nothing leaves your browser.</p>
-      {:else}
-        <button type="button" class="shell-button primary" onclick={tryIt} disabled={busy}>Just look around</button>
-        <p class="shell-muted">A throwaway identity, gone when you close or reload this tab. The store and its applets are the real ones.</p>
-      {/if}
-    </div>
-
     {#if remembered.length}
       <section class="shell-section">
         <h3>Remembered identities</h3>
@@ -181,29 +217,11 @@
     {/if}
 
     {#if method === null}
-      <section class="shell-section">
-        <h3>{mode === 'preview' || remembered.length ? 'Sign in another way' : 'Sign in'}</h3>
-        <ul class="shell-list">
-          {#if hasExtension}
-            <li class="shell-card row">
-              <div><h4>Use a browser extension</h4><p>A signing extension in this browser holds your key. The shell asks it to sign; it never sees the key.</p></div>
-              <button type="button" class="shell-button" onclick={useExtension} disabled={busy}>Use</button>
-            </li>
-          {/if}
-          <li class="shell-card row">
-            <div><h4>Connect a remote signer</h4><p>Your key stays in a signer app on another device. The shell sends it requests.</p></div>
-            <button type="button" class="shell-button" onclick={() => pick('remote')} disabled={busy}>Connect</button>
-          </li>
-          <li class="shell-card row">
-            <div><h4>Read-only</h4><p>Look around as anyone. Applets see that identity; nothing can be signed.</p></div>
-            <button type="button" class="shell-button" onclick={() => pick('readonly')} disabled={busy}>Choose</button>
-          </li>
-          <li class="shell-card row">
-            <div><h4>Create a local identity</h4><p>A new key, encrypted with a password you choose and kept in this browser.</p></div>
-            <button type="button" class="shell-button" onclick={() => pick('create')} disabled={busy}>Create</button>
-          </li>
-        </ul>
-      </section>
+      {#if plan}
+        <SignInOptions {plan} {mode} {busy} onchoose={start} />
+      {:else}
+        <p class="shell-muted looking" role="status">Looking for ways to sign in…</p>
+      {/if}
     {:else}
       <section class="shell-section method">
         {#if method === 'unlock' && unlocking}
@@ -211,6 +229,13 @@
           <form onsubmit={(event) => (event.preventDefault(), unlock())}>
             <label class="shell-field"><span>Password</span><input class="shell-input" type="password" bind:value={password} autocomplete="current-password" /></label>
             <div class="shell-actions"><button type="submit" class="shell-button primary" disabled={busy || !password}>Unlock</button><button type="button" class="shell-button quiet" onclick={cancel}>Back</button></div>
+          </form>
+        {:else if method === 'passkey'}
+          <h3>Passkey</h3>
+          <div class="shell-actions"><button type="button" class="shell-button primary" onclick={useExistingPasskey} disabled={busy}>Use my passkey</button></div>
+          <form onsubmit={(event) => (event.preventDefault(), useNewPasskey())}>
+            <label class="shell-field"><span>Name for a new passkey</span><input class="shell-input" type="text" bind:value={passkeyName} autocomplete="off" /></label>
+            <div class="shell-actions"><button type="submit" class="shell-button" disabled={busy}>Make a new passkey</button><button type="button" class="shell-button quiet" onclick={cancel}>Back</button></div>
           </form>
         {:else if method === 'remote'}
           <h3>Connect a remote signer</h3>
@@ -279,22 +304,15 @@
     margin: 0;
   }
 
-  .preview {
-    display: grid;
-    gap: 0.5rem;
-    padding: 1rem;
-    border: 1px dashed var(--line-strong);
-    border-radius: 12px;
-  }
-
-  .preview p {
-    margin: 0;
-    font-size: 0.9rem;
-  }
 
   .row {
     grid-template-columns: 1fr auto;
     align-items: center;
+  }
+
+  .looking {
+    margin: 0;
+    min-height: 3.75rem;
   }
 
   .method form {

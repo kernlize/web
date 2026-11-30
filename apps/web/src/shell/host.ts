@@ -4,6 +4,8 @@ import type { ConsentQueue } from './consent-queue.svelte';
 import type { FirewallQueue } from './firewall-queue.svelte';
 import type { HandlerQueue } from './handler-queue.svelte';
 import type { NoticeStore } from './notice-store.svelte';
+import type { NotifyPermissionQueue } from './notify-queue.svelte';
+import type { ShellNotifier } from './shell-notices';
 import type { ReplyQueue } from './reply-queue.svelte';
 import type { SettingsQueue } from './settings-queue.svelte';
 import type { ShortcutRunner } from './shortcuts';
@@ -19,6 +21,9 @@ interface HostDeps {
   readonly windows: WindowStore;
   readonly handlers: Pick<HandlerQueue, 'model'>;
   readonly replies: Pick<ReplyQueue, 'model'>;
+  readonly permissions: Pick<NotifyPermissionQueue, 'model'>;
+  /** Where the shell's own notices go once the kernel is up (D-081). */
+  readonly notifier: ShellNotifier;
   readonly opener: AppletOpener;
   readonly shortcuts: ShortcutRunner;
 }
@@ -76,10 +81,11 @@ function asksFor(deps: HostDeps): AskRenderers {
     'intent.choose-handler': deps.handlers.model,
     'messaging.choose-reply': deps.replies.model,
     'settings.present': deps.settings.model,
+    'notify.permission': deps.permissions.model,
   });
 }
 
-/** The UI's side of the contract: dialogs, firewall questions, applet settings, the handler chooser, the reply question, toasts, link confirmation, opening and focusing windows. */
+/** The UI's side of the contract: dialogs, firewall questions, applet settings, the handler chooser, the reply question, the notify question, toasts when no module draws notifications, link confirmation, opening and focusing windows. */
 export function createHost(deps: HostDeps): KernlHost {
   return {
     storage: deps.storage,
@@ -99,8 +105,8 @@ export function createHost(deps: HostDeps): KernlHost {
       const report = describeStop(reason, details, Date.now());
       deps.windows.markRevoked(windowId, report);
       // A stopped applet's questions go with it, each answered with its refusal (#74).
-      for (const queue of [deps.consent, deps.firewall, deps.handlers, deps.replies, deps.settings]) queue.model.dismissWindow(windowId);
-      deps.notices.push({ title: `${title} was stopped`, body: report.words, tone: 'warning', windowId });
+      for (const queue of [deps.consent, deps.firewall, deps.handlers, deps.replies, deps.settings, deps.permissions]) queue.model.dismissWindow(windowId);
+      deps.notifier.raise('shell.applet-stopped', { title: `${title} was stopped`, body: report.words, windowId });
     },
   };
 }

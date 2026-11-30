@@ -41,9 +41,35 @@ Feature: The applet store's words and filters
       | Chat   | open      | event       | Chat wants to open an event.              | Always use it to open an event            | Events       |
       | Chat   | show_more | address     | Chat wants to show more an address.       | Always use it to show more an address     | Address      |
 
+  Scenario: the authors tab lists the people behind the listed applets, most applets first
+    Given listed applets by "ada:10,bob:30,ada:20,kernl:40,cy:25,bob:5"
+    Then the authors read "ada 2 latest 20,bob 2 latest 30,cy 1 latest 25" sorted as "bob,ada,cy"
+
+  Scenario Outline: a checked address says whether it is valid
+    Then an address that is "<status>" reads "<words>"
+
+    Examples:
+      | status      | words                |
+      | valid       | valid                |
+      | invalid     | not valid            |
+      | unreachable | could not be checked |
+      | checking    | checking…            |
+
+  Scenario: a request the person made from the shell itself asks which applet does it
+    Then the person asking the shell to "open" a "profile" reads "Open a profile with which applet?"
+
   Scenario: the conventions an applet accepts read as actions
     Then accepting "napplet:profile/open,napplet:text-editor/edit,bogus" reads "open a profile, edit a text editor"
     And accepting "" reads ""
+
+  Scenario Outline: a version reads as what it is
+    Then a <which> version from commit "<commit>" reads "<words>"
+
+    Examples:
+      | which  | commit                                   | words            |
+      | latest |                                          | Latest           |
+      | pinned |                                          | Pinned           |
+      | pinned | 0123456789abcdef0123456789abcdef01234567 | Pinned · 0123456 |
 
   Scenario: a failure the store knows is shown in its words, and nothing is logged
     Then opening fails with "unavailable:manifest" and the store says "No applet was found at that address. Check it and try again." without a warning

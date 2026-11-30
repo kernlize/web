@@ -1,4 +1,12 @@
 version: 1
+# Scroll sources are AssemblyScript, not TypeScript: @external decorators on
+# declarations and built-ins such as load, heap and unreachable are the
+# language, which the JS linter cannot parse. asc compiles them and
+# scrolls/tests checks the output. Planning notes are untracked scratch.
+exclude:
+  - "scrolls/lib/**"
+  - "scrolls/*/index.ts"
+  - ".planning/**"
 engines:
   format: true
   lint: true

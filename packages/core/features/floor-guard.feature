@@ -7,6 +7,19 @@ Feature: Floor: the guard sees every message first, whatever modules are loaded
     Given a kernl host over empty storage
     And a fake applesauce pool serving a signed manifest for "chat" requiring "relay"
 
+  Scenario Outline: an applet without a name, a pinned version or a root applet, is guarded and answered like any other
+    Given the fake pool also serves a <which> of "chat"
+    And a kernl shell over that host and pool
+    And that <which> is mounted
+    When the applet sends its hello through the shell
+    And the applet asks "shell.ready" over its port
+    Then the applet received a "shell.init"
+
+    Examples:
+      | which          |
+      | pinned version |
+      | root applet    |
+
   Scenario Outline: a fresh shell starts in the strict profile
     Given the shell loads <modules> modules
     And a kernl shell over that host and pool without a blob fetcher

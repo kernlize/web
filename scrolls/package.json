@@ -1,0 +1,19 @@
+{
+  "name": "@kernlize/scrolls",
+  "private": true,
+  "type": "module",
+  "description": "kernl's scrolls (NIP-5C wasm programs): sources, build, publish",
+  "exports": {
+    "./dist/index.json": "./dist/index.json",
+    "./shipped/scrolls.json": "./shipped/scrolls.json"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs && node scripts/ship.mjs",
+    "publish:scrolls": "node scripts/publish.mjs",
+    "verify": "node --test tests/scrolls.test.mjs"
+  },
+  "devDependencies": {
+    "assemblyscript": "0.28.21",
+    "nostr-tools": "^2.26.1"
+  }
+}

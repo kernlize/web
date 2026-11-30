@@ -47,8 +47,12 @@ export {
 export { MESSAGES_DOMAIN, MESSAGE_COMPANION_DOMAINS, capabilitiesInForce, domainsInForce, sealsApplet, withheldDomains } from './grants/message-isolation.js';
 export { KernlAccountManager, PLAINTEXT_KEY_ACCOUNT_TYPES, createKernlAccounts } from './applesauce/accounts.js';
 export { THROWAWAY_IDENTITY_TYPE, ThrowawayIdentity, createThrowawayIdentity } from './applesauce/throwaway.js';
+export { OkxIdentity, OneKeyIdentity, WalletProviderSigner, okxProvider, oneKeyProvider, type WalletNostrProvider, type WalletScope } from './applesauce/wallet-signers.js';
+export { SnapIdentity, SnapSigner, discoverMetaMask, type Eip1193Provider, type Eip6963Scope, type SnapIdentityData } from './applesauce/snap-signer.js';
+export { PasskeyIdentity, PasskeySigner, createPasskeyIdentity, needsUnlock, usePasskeyIdentity, type PasskeyCredentials, type PasskeyIdentityData } from './applesauce/passkey.js';
+export { detectSignIn, type DetectSignInOptions, type PasskeySupport, type SignInDetection, type SignInScope, type WalletState } from './applesauce/sign-in-detection.js';
 export { decodePointer } from './applets/pointer.js';
-export { BUILTIN_PUBLISHER, builtinAddress, resolveBuiltin } from './applets/builtin.js';
+export { BUILTIN_PUBLISHER, SHELL_SENDER, builtinAddress, resolveBuiltin } from './applets/builtin.js';
 export {
   BLOB_TIMEOUT_MS,
   MANIFEST_TIMING,
@@ -104,7 +108,26 @@ export {
 export { createFallbackSubtle, installCryptoFallback, randomUuidFallback, renderRandomUuidFallbackScript, type CryptoFallbackReport, type CryptoScope } from './crypto/index.js';
 export { createAppletConfig, type AppletConfigOptions, type SettingsPrompt } from './applets/applet-config.js';
 export type { AnyKernlModule, IntersectionOf, KernelContext, KernlModule, ModuleApiEntry, ModuleApis, ModuleIdentity, ModuleInstance, ReplaceablePointer } from './module-host/module.js';
-export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal } from './asks/kinds.js';
+export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal, type NotifyPermissionAnswer } from './asks/kinds.js';
+export {
+  NOTIFICATION_PRIORITIES,
+  NotificationRefused,
+  type AppletSource,
+  type KernlNotification,
+  type NoticeAudience,
+  type NoticeKind,
+  type NotificationAction,
+  type NotificationHandle,
+  type NotificationInteraction,
+  type NotificationPriority,
+  type NotificationSink,
+  type NotificationSource,
+  type NotifyingApplet,
+  type ShellNotice,
+} from './notifications/types.js';
+export { KERNEL_NOTICE_KINDS, createNotificationRouter, type NotificationRouter, type NotificationRouterOptions } from './notifications/router.js';
+export { createHostSink } from './notifications/host-sink.js';
+export { appletSourceOf } from './notifications/source.js';
 export { createAskChannel, toAskChannel, type AskChannel, type AskChannelOptions, type AskHost } from './asks/channel.js';
 export { KERNEL_DOMAINS, MODULE_NATIVE_DOMAINS, checkModules, mergeExtensions, setupModules, type ComposedModules, type KernelContextParts } from './module-host/compose.js';
 export { createKernlNetwork, type KernlNetwork, type KernlNetworkParts } from './kernl-network.js';

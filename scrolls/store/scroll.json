@@ -1,0 +1,8 @@
+{
+  "name": "kernl store",
+  "description": "Every listed applet. Ships with kernl.",
+  "params": [
+    ["limit", "how many applets to ask for", "number", ""],
+    ["publishers", "comma-separated hex keys", "string", ""]
+  ]
+}
