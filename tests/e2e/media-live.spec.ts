@@ -70,7 +70,7 @@ async function signIn(page: Page, requires: string[] = ['media', 'resource']): P
   await fakeNetwork(page, applet, { 'catalogue.test': 'holds', ...generalRelays('empty') }, { 'blobs.test': 'has' });
   await installSignerExtension(page);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   return applet;
 }
 

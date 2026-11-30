@@ -17,7 +17,7 @@ async function open(page: import('@playwright/test').Page, grant: boolean) {
   const server = await installToolServer(page, TOOLS, { name: 'Trust fixture', tool: 'trust_score', answer: '0.87' });
   const extension = await installSignerExtension(page);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('searchbox', { name: 'Find an applet' }).fill(applet.address(['wss://catalogue.test']));
   await page.getByRole('button', { name: 'Look up' }).click();

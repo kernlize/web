@@ -29,7 +29,7 @@ test('a live stack larger than the admission queue opens every selected applet',
   await page.route(`${BLOBS}/**`, (route) => route.fulfill({ body: applets[0]!.html, headers: { 'access-control-allow-origin': '*' } }));
   await installSignerExtension(page);
   await page.goto('/app/');
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
   await page.getByRole('button', { name: 'Open 17 of the 17 in Large stack, installing the rest' }).click();

@@ -115,7 +115,7 @@ test('an account held by a signing extension looks an applet up and runs it', as
   await fakeNetwork(page, applet, { 'catalogue.test': 'holds', ...generalRelays('empty') }, { 'blobs.test': 'has' });
   const extension = await installSignerExtension(page);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
   expect(extension.calls.getPublicKey).toBeGreaterThan(0);
 
