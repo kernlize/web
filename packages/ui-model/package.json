@@ -28,6 +28,7 @@
     "@kernlize/guard": "workspace:^",
     "@kernlize/kernel": "workspace:^",
     "@kernlize/messaging": "workspace:^",
+    "@kernlize/modules": "workspace:^",
     "rxjs": "^7.8.2"
   },
   "devDependencies": {
