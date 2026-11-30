@@ -54,6 +54,7 @@ function settle(state: State, id: string, reason?: 'user' | 'timeout'): void {
 
 function withdraw(state: State, id: string): void {
   const entry = state.live.get(id);
+  if (entry) for (const surface of state.options.surfaces ?? []) surface.withdraw(id);
   state.live.delete(id);
   state.history.remove(id);
   state.popups.remove(id);
@@ -135,6 +136,7 @@ function present(state: State, limiter: ReturnType<typeof createRateLimiter>, gi
   if (delivery.list) for (const pushed of state.history.add(item)) settle(state, pushed.id, 'timeout');
   if (delivery.popup) state.popups.show(item, urgent);
   if (delivery.outside) entry.system = showOutside(state, item, urgent);
+  for (const surface of state.options.surfaces ?? []) if (delivery[surface.follows]) surface.show(item, (actionId) => activate(state, item.id, actionId));
   settle(state, item.id);
 }
 
@@ -170,10 +172,8 @@ function sinkFor(state: State): NotificationSink {
 
 function deliveryOf(state: State, key: string, kindId: string): KindDelivery {
   const source = state.preferences.get().sources[key];
-  const chosen = source?.kinds[kindId];
-  if (chosen) return chosen;
   const origin = key === SHELL_SOURCE_KEY ? 'shell' : 'applet';
-  return defaultDelivery(origin, state.registry.kind(key, kindId), origin === 'applet' && source?.allowedHash !== undefined);
+  return { ...defaultDelivery(origin, state.registry.kind(key, kindId), origin === 'applet' && source?.allowedHash !== undefined), ...source?.kinds[kindId] };
 }
 
 /** A source's saved choices with its current labels, so settings can list it while it is not running. */
@@ -230,8 +230,7 @@ function apiFor(state: State): NotificationsApi {
       });
     },
     setKind(key, kindId, change) {
-      const next = { ...deliveryOf(state, key, kindId), ...change };
-      updateSource(state, key, (previous) => ({ ...labelled(state, key, previous, kindId), kinds: { ...previous.kinds, [kindId]: next } }));
+      updateSource(state, key, (previous) => ({ ...labelled(state, key, previous, kindId), kinds: { ...previous.kinds, [kindId]: { ...previous.kinds[kindId], ...change } } }));
     },
     deliveryOf: (key, kindId) => deliveryOf(state, key, kindId),
     reset: () => state.preferences.reset(),

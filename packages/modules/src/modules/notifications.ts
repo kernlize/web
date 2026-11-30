@@ -1,3 +1,4 @@
+import { distinctUntilChanged } from 'rxjs';
 import type { KernlModule, NoticeKind } from '@kernlize/kernel';
 import { createNotifications } from '../notifications/sink.js';
 import type { NotificationsApi, NotificationsOptions } from '../notifications/types.js';
@@ -36,7 +37,7 @@ export function notificationsModule(options: NotificationsOptions = {}): KernlMo
         canAsk: () => context.canAsk('notify.permission'),
         onDamaged: () => void context.notify({ kind: 'notifications.preferences-damaged', title: 'Notification settings could not be read', body: 'Applets stay in the list until you change a setting.' }),
       });
-      const identity = context.identity.pubkey$.subscribe((pubkey) => notifications.switchIdentity(pubkey));
+      const identity = context.identity.pubkey$.pipe(distinctUntilChanged()).subscribe((pubkey) => notifications.switchIdentity(pubkey));
       return {
         notifications: notifications.sink,
         api: notifications.api,

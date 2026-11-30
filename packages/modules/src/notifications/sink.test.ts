@@ -186,6 +186,48 @@ describe('createNotifications', () => {
   });
 });
 
+describe('the person\'s ticks and the host\'s surfaces', () => {
+  it('never carries an Allow for one version into another through a tick the person did not make', async () => {
+    const s = setup();
+    s.api.configure({ outside: true });
+    expect(await s.sink.requestPermission(APPLET(), undefined)).toBe(true);
+    s.api.setKind('p:notes', 'default', { popup: false });
+    expect(s.api.preferences().sources['p:notes']?.kinds.default).toEqual({ popup: false });
+    s.present(note('1', { source: { ...APPLET(), applet: { ...APPLET().applet, hash: 'h2' } } }));
+    expect(s.fake.shown).toEqual([]);
+    s.present(note('2'));
+    expect(s.fake.shown.map((entry) => entry.notice.title)).toEqual(['Notes: T2']);
+  });
+
+  it("shows on a host's own surface by the place it follows, opens from it, and withdraws it", () => {
+    const shown: string[] = [];
+    const withdrawn: string[] = [];
+    let open: (actionId?: string) => void = () => undefined;
+    const context: NotificationsContext = { storage: memory(), isFocused: () => false, focus: vi.fn(), ask: vi.fn(), canAsk: () => false, onDamaged: vi.fn() };
+    const s = createNotifications({ surfaces: [{ follows: 'popup', show: (item, opened) => { shown.push(item.id); open = opened; }, withdraw: (id) => void withdrawn.push(id) }] }, context);
+    const heard = vi.fn();
+    s.sink.present(note('1'), heard);
+    s.sink.present(note('2', { priority: 'low' }), heard);
+    open('go');
+    expect([shown, heard.mock.calls[0]?.[0]]).toEqual([['1'], { type: 'action', actionId: 'go' }]);
+    s.sink.withdraw('2');
+    s.sink.withdraw('zzz');
+    expect(withdrawn).toEqual(['2']);
+  });
+
+  it('keeps the list when the same identity is signed in again', () => {
+    const pubkey$ = new BehaviorSubject<string | undefined>('me');
+    const context = { storage: memory(), identity: { pubkey$ }, isFocused: () => false, host: {}, ask: vi.fn(), canAsk: () => false, notify: vi.fn() } as unknown as KernelContext;
+    const instance = notificationsModule().setup(context);
+    instance.notifications?.present(note('1'), () => undefined);
+    pubkey$.next('me');
+    expect(instance.api?.items()).toHaveLength(1);
+    pubkey$.next('other');
+    expect(instance.api?.items()).toHaveLength(0);
+    instance.dispose?.();
+  });
+});
+
 describe('createPermissionAsker', () => {
   const preferences = () => {
     const store = createPreferenceStore({ storage: memory() });

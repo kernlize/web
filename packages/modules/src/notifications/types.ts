@@ -9,6 +9,16 @@ import type { GeneralPreferences, KindDelivery, NotificationPreferences } from '
 import type { KnownSource } from './sources.js';
 import type { SystemNotifier } from './web-notifier.js';
 
+/** A place of the host's own that shows notifications, such as a sound or a push relay, following one delivery flag. */
+export interface NotificationSurface {
+  /** Which of the person's places turns it on. */
+  readonly follows: keyof KindDelivery;
+  /** Show it; `open` is the person opening it, or choosing one of its actions. */
+  show(item: StoredNotification, open: (actionId?: string) => void): void;
+  /** It was withdrawn, or the person dealt with it elsewhere. */
+  withdraw(id: string): void;
+}
+
 /** How an implementer composes the notifications module; every option has kernl's default. */
 export interface NotificationsOptions {
   /** Where preferences are kept; the host's storage by default. */
@@ -19,6 +29,8 @@ export interface NotificationsOptions {
   readonly stages?: readonly PolicyStage[];
   /** Groupers offered beside kernl's four. */
   readonly groupers?: readonly Grouper[];
+  /** Places of the host's own, beside the list, the pop-ups and outside kernl. */
+  readonly surfaces?: readonly NotificationSurface[];
   /** Notifications outside kernl; none means outside kernl is unsupported. */
   readonly system?: SystemNotifier;
   readonly limits?: NotificationLimits;

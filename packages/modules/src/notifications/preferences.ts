@@ -16,8 +16,11 @@ export interface SourcePreference {
   readonly denied?: true;
   /** "Allow": outside kernl for this exact code only. */
   readonly allowedHash?: string;
-  /** The ticks the person set, by kind. A kind without any uses its defaults. */
-  readonly kinds: Readonly<Record<string, KindDelivery>>;
+  /**
+   * The places the person ticked or unticked, by kind; a place they left alone follows the kind's
+   * defaults, so an Allow bound to one version never survives in a tick they did not make.
+   */
+  readonly kinds: Readonly<Record<string, Partial<KindDelivery>>>;
   /** The source's name when the person last changed it, so settings can list it while it is not running. */
   readonly label?: string;
   /** The names of its kinds, likewise. */
@@ -101,8 +104,8 @@ const DEVICE_FIELDS = ['layout', 'bannerDismissed', 'outside'] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-function isDelivery(value: unknown): value is KindDelivery {
-  return isRecord(value) && typeof value.list === 'boolean' && typeof value.popup === 'boolean' && typeof value.outside === 'boolean';
+function isDelivery(value: unknown): value is Partial<KindDelivery> {
+  return isRecord(value) && Object.entries(value).every(([place, on]) => ['list', 'popup', 'outside'].includes(place) && typeof on === 'boolean');
 }
 
 function isSource(value: unknown): value is SourcePreference {

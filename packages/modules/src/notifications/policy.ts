@@ -98,7 +98,7 @@ function standing(input: PolicyInput, source: SourcePreference | undefined): Kin
   const { notification, preferences, kind } = input;
   const applet = notification.source.origin === 'applet';
   if (applet && preferences.held) return LIST_ONLY;
-  const chosen = source?.kinds[notification.kind] ?? defaultDelivery(applet ? 'applet' : 'shell', kind, isAllowed(notification, source));
+  const chosen = { ...defaultDelivery(applet ? 'applet' : 'shell', kind, isAllowed(notification, source)), ...source?.kinds[notification.kind] };
   return notification.priority === 'low' ? narrow(chosen, LIST_ONLY) : chosen;
 }
 

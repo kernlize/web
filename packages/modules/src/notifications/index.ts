@@ -6,7 +6,7 @@
  */
 export { notificationsModule } from '../modules/notifications.js';
 export { createNotifications, type Notifications } from './sink.js';
-export type { NotificationsApi, NotificationsContext, NotificationsOptions, SourceChange } from './types.js';
+export type { NotificationSurface, NotificationsApi, NotificationsContext, NotificationsOptions, SourceChange } from './types.js';
 export {
   DEFAULT_NOTIFICATION_PREFERENCES,
   DEVICE_PREFERENCES_KEY,
