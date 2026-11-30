@@ -1,5 +1,15 @@
 # @kernlize/core
 
+## 0.30.8
+
+### Patch Changes
+
+- Updated dependencies [1227166]
+- Updated dependencies [f585c26]
+  - @kernlize/modules@0.5.1
+  - @kernlize/kernel@0.6.0
+  - @kernlize/preset@0.4.2
+
 ## 0.30.7
 
 ### Patch Changes
