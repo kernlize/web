@@ -1,5 +1,47 @@
 # @kernlize/ui-model
 
+## 0.5.0
+
+### Minor Changes
+
+- fd463ac: Notifications (D-081). The kernel keeps NAP-NOTIFY, attributes every notification to its window's verified applet, and hands it to one `NotificationSink`, falling back to `KernlHost.notify` when no module provides one. Kernel parts, modules (`KernlModule.notices`, `context.notify`) and hosts (`KernelOptions.notices`, `kernl.notify`) raise notices of declared kinds through the same path. A new ask kind, `notify.permission`, answers an applet's permission request.
+
+  `notificationsModule` in `@kernlize/modules/notifications` (and in kernl's preset) fills the sink. It keeps the list in memory, shows pop-ups, badges and system notifications, groups the list, and keeps the person's choices per identity and per browser. It is quiet by default. Its parts, and host-added surfaces, are exported for hosts that compose their own. `@kernlize/ui-model` adds `createNotificationCenter` and `createNotificationSettings`.
+
+  Breaking: `createKernlIntents` now requires `notify` for a request a handler could not take.
+
+### Patch Changes
+
+- Updated dependencies [fd463ac]
+  - @kernlize/kernel@0.7.0
+  - @kernlize/modules@0.6.0
+
+## 0.4.0
+
+### Minor Changes
+
+- f585c26: Wallet and passkey identities (D-080). `OneKeyIdentity` and `OkxIdentity` sign through the wallet's injected provider, `SnapIdentity` through a MetaMask Snap (`wallet_invokeSnap`), and `PasskeyIdentity` (`createPasskeyIdentity`, `usePasskeyIdentity`) through a key derived from a passkey's PRF secret. None persists a key; a passkey identity restores locked, and `needsUnlock(account)` says when a password or passkey identity must be unlocked before it signs. `createKernlAccounts` registers all four types. `detectSignIn` reads a page for a signing extension, MetaMask, OneKey, OKX and passkeys without prompting, and `planSignIn` from `@kernlize/ui-model` orders the sign-in options by what it found.
+
+### Patch Changes
+
+- Updated dependencies [f585c26]
+  - @kernlize/kernel@0.6.0
+
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [5d29815]
+- Updated dependencies [7b6e772]
+  - @kernlize/kernel@0.5.0
+
+## 0.3.2
+
+### Patch Changes
+
+- Updated dependencies [8519df0]
+  - @kernlize/kernel@0.4.0
+
 ## 0.3.1
 
 ### Patch Changes

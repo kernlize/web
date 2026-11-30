@@ -13,7 +13,7 @@ const REPEAT_LOOKBACK = 12;
 
 /**
  * What each applet sent and received this page, newest first, with the guard's say on it. Looking
- * back a few rows lets requests and replies fold separately even when they interleave (D-077).
+ * back a few rows lets requests and replies fold separately even when they interleave (D-082).
  * Payloads can hold private messages and signed events, so nothing here is ever written to storage.
  */
 export class TrafficLog {

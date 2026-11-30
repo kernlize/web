@@ -1,7 +1,8 @@
-import { catchError, distinctUntilChanged, EMPTY, endWith, filter, firstValueFrom, ignoreElements, map, merge, Observable, share, switchMap, take, timer, type Subscription } from 'rxjs';
+import { catchError, distinctUntilChanged, EMPTY, endWith, filter, firstValueFrom, ignoreElements, map, merge, Observable, ReplaySubject, share, switchMap, take, timer, type Subscription } from 'rxjs';
 import type { EventStore } from 'applesauce-core';
 import { getDisplayName, getOutboxes, getProfileContent, getProfilePicture } from 'applesauce-core/helpers';
 import type { NostrEvent } from '@napplet/core';
+import { createNip05Verifier, type Nip05Options, type Nip05Status } from './nip05.js';
 import { abbreviate } from '@kernlize/kernel';
 
 /** How a person is shown: their chosen name and picture, or a short key while none is known. */
@@ -35,6 +36,8 @@ export interface Profiles {
   card(pubkey: string): ProfileCard;
   /** The card once the profile is found, or once the lookup servers have all answered without it; never on a timer. */
   settled(pubkey: string): Promise<ProfileCard>;
+  /** Whether a NIP-05 address names this key, asked of its domain once per address and key. */
+  verifyNip05(address: string, pubkey: string): Promise<Nip05Status>;
 }
 
 /** Options for {@link createProfiles}. */
@@ -45,6 +48,8 @@ export interface ProfilesOptions {
   readonly lookupRelays: () => readonly string[];
   /** How long an unwatched card keeps its subscription open, in milliseconds. */
   readonly keepAliveMs?: number;
+  /** How NIP-05 addresses are checked: the `fetch` and the outer bound. */
+  readonly nip05?: Nip05Options;
 }
 
 const PROFILE_KIND = 0;
@@ -123,6 +128,7 @@ export function createProfiles(options: ProfilesOptions): Profiles {
     return subscription;
   };
 
+  // Replayed: a watcher that arrives while the lookup is kept alive gets the current card, not silence until the next change.
   const watch = (pubkey: string): Observable<ProfileCard> =>
     new Observable<ProfileCard>((subscriber) => {
       const loading = HEX_KEY.test(pubkey) ? lookup(pubkey) : undefined;
@@ -137,7 +143,7 @@ export function createProfiles(options: ProfilesOptions): Profiles {
         updates.unsubscribe();
         loading?.unsubscribe();
       };
-    }).pipe(share({ resetOnRefCountZero: () => timer(keepAlive) }));
+    }).pipe(share({ connector: () => new ReplaySubject<ProfileCard>(1), resetOnRefCountZero: () => timer(keepAlive) }));
 
   const card = (pubkey: string): ProfileCard => toProfileCard(pubkey, store.getReplaceable(PROFILE_KIND, pubkey.toLowerCase()));
 
@@ -164,6 +170,7 @@ export function createProfiles(options: ProfilesOptions): Profiles {
       );
       return firstValueFrom(merge(found, answered));
     },
+    verifyNip05: createNip05Verifier(options.nip05),
   };
   return profiles;
 }

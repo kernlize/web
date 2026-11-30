@@ -135,8 +135,13 @@ const outcome = await mailboxes.save({ inboxes: ['wss://in.example'], outboxes: 
 describeOutcome(outcome); // 'Saved to 3 of 4 relays', say
 ```
 
+## Scroll relays
+
+Settings → Servers also lists the scroll relays: where the Scrolls tab looks for kind 1227 scrolls. A switch next to them adds a scroll publisher's outbox relays when one is looked up by address. The scrolls module keeps both (`kernl:scrolls:lookup:v1`); they are not a kernel tier. See [Scrolls](./scrolls.md#where-scrolls-are-looked-for).
+
 ## Related
 
 - [Relay tiers](./relay-tiers.md)
+- [Scrolls](./scrolls.md)
 - [Identity and grants](./identity-and-grants.md)
 - [Error reasons](../reference/errors.md)

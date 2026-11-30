@@ -40,7 +40,7 @@ async function open(page: Page, reference: string, served: string) {
   });
   await installSignerExtension(page);
   await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: 'Use', exact: true }).click();
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('searchbox', { name: 'Find an applet' }).fill(applet.address(['wss://catalogue.test']));
   await page.getByRole('button', { name: 'Look up' }).click();

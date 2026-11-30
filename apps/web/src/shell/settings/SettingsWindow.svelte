@@ -5,6 +5,7 @@
   import DownloadsSection from './DownloadsSection.svelte';
   import GeneralSection from './GeneralSection.svelte';
   import MediaSection from './MediaSection.svelte';
+  import NotificationsSection from './NotificationsSection.svelte';
   import MeetingSettings from './MeetingSettings.svelte';
   import MessagingSettings from './MessagingSettings.svelte';
   import { SETTINGS_SECTIONS, settingsPanelId, settingsSectionForKey, settingsTabId, type SettingsSectionId, type TabOrientation } from './sections';
@@ -89,6 +90,8 @@
           {#if item.id === section || drawn.includes(item.id)}
             {#if item.id === 'general'}
               <GeneralSection {mode} />
+            {:else if item.id === 'notifications'}
+              <NotificationsSection {kernl} />
             {:else if item.id === 'servers'}
               <ServersSection {kernl} {mode} />
             {:else if item.id === 'messages'}

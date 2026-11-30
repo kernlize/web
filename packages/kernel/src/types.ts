@@ -8,8 +8,9 @@ import type { PermissionRuleAction, PermissionRules } from '@kehto/firewall';
 import type { CvmRegistryFamily } from '@kehto/services';
 import type { AppletMessage } from './applets/traffic.js';
 import type { NappletArtifactCache, NappletManifest } from '@kehto/nip/5d';
-import type { NostrEvent } from '@napplet/core';
+import type { IntentBehavior, IntentResult, NostrEvent } from '@napplet/core';
 import type { GuardConfig, GuardEvent, GuardProfile, MitigationDescription, WindowVisibility } from '@kernlize/guard';
+import type { NoticeKind, NotificationHandle, ShellNotice } from './notifications/types.js';
 import type { ClientFetch, PageScheme } from '@kernlize/bridges';
 import type { SecretsDescription, SecretsProvider } from './secrets/secrets.js';
 import type { KernlMedia } from './media/kernl-media.js';
@@ -357,8 +358,8 @@ export interface HandlerPrompt {
   readonly action: string;
   /** The stable convention identity, such as `napplet:profile/open`. */
   readonly convention: string;
-  /** The asking applet's title. */
-  readonly source: string;
+  /** The asking applet's title; absent when the person asked from the shell itself. */
+  readonly source?: string;
   /** Installed applets that accept the convention, preferred first. Empty when none is installed. */
   readonly options: readonly HandlerOption[];
   /** A coordinate the asking applet recommended; untrusted, a suggestion only. */
@@ -372,10 +373,36 @@ export interface HandlerChoice {
   readonly remember: boolean;
 }
 
+/** One signed Outbox event and the relays on which this host observed it. */
+export interface OutboxCacheRecord {
+  readonly event: NostrEvent;
+  readonly relays: readonly string[];
+}
+
+/**
+ * Optional backing for public Outbox observations in this session. Replay always rechecks filters,
+ * approved relays and signatures. Never share a tab's observation namespace with another tab.
+ *
+ * @example
+ * ```ts
+ * const host: KernlHost = { ...hostHooks, outboxCache: sessionCache };
+ * ```
+ */
+export interface OutboxCacheBacking {
+  /** Visit records by descending creation time, then ascending event id. Stop when the visitor returns false. */
+  visit(visitor: (record: OutboxCacheRecord) => boolean): Promise<void>;
+  /** Upsert an observation from one approved relay. */
+  observe(event: NostrEvent, relay: string): Promise<void>;
+  /** Release this page's access without deleting its storage. */
+  close(): void;
+}
+
 /** Host hooks the core calls. Applets never reach these. */
 export interface KernlHost {
   readonly storage: StorageLike;
-  /** Optional Outbox cache backing for this browsing session only. Never share it across tabs. */
+  /** Optional observation backing for this browsing session. */
+  readonly outboxCache?: OutboxCacheBacking;
+  /** Legacy small synchronous backing; used only when `outboxCache` is absent. Never share it across tabs. */
   readonly outboxCacheStorage?: StorageLike;
   /**
    * How the host draws each question the kernel puts to the person, one renderer per kind (D-067).
@@ -428,6 +455,8 @@ export interface KernelBaseOptions {
   readonly builtins?: readonly BuiltinApplet[];
   /** Where the shell keeps passwords and keys of services it signs in to; the host's storage, as typed, by default (D-052). */
   readonly secrets?: SecretsProvider;
+  /** The kinds of notice the host raises through `kernl.notify`, each id starting `shell.` (D-081). */
+  readonly notices?: readonly NoticeKind[];
 }
 
 /** What `createKernel` takes: the host, optional pre-built parts, and the modules, which are all the opinions it loads. */
@@ -482,6 +511,12 @@ export interface Intents {
   /** Record an applet as installed, so others can hand it work; the shell does it for every applet it plans. */
   record(summary: AppletSummary): InstalledApplet;
   readonly defaults: HandlerDefaults;
+  /**
+   * Hand work to an applet on the shell's own behalf, as an applet's `intent.invoke` would: the
+   * person's default takes it, or they choose one, or pick one from the store. The handler hears
+   * {@link SHELL_SENDER} as the sender.
+   */
+  open(convention: string, options?: { readonly payload?: unknown; readonly behavior?: IntentBehavior }): Promise<IntentResult>;
 }
 
 /** The guard as the UI sees it. */
@@ -537,5 +572,11 @@ export interface Kernel {
   applets(): readonly AppletHandle[];
   /** Forward a `message` event from the window. The host wires this once. */
   handleWindowMessage(event: MessageEvent): void;
+  /**
+   * Tell the person something, as a notice of a kind the host declared in `notices`. It goes
+   * wherever their notification settings send it (D-081). Throws `invalid:notice-undeclared:<kind>`
+   * for any other kind.
+   */
+  notify(notice: ShellNotice): NotificationHandle;
   destroy(): void;
 }

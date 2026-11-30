@@ -1,12 +1,23 @@
 import { NostrConnectSigner } from 'applesauce-signers';
-import type { Booted, KernlHost, StorageLike } from './contract';
+import type { Booted, KernlHost } from './contract';
 import { openShellEventCache } from './event-cache';
 import { canReachPeers, createShellDownloads } from './downloads';
 import { MESSAGES_APPLET } from './messages-applet';
+import { browserOutboxCache } from './outbox-cache';
 import { createPreviewTorrentClient } from './offline-torrent';
 import type { ShellTheme } from './shell-theme';
 import { SHELL_CHORDS } from './shortcuts';
 import { loadWebTorrent } from './webtorrent-client';
+import { createShellScrollEngine } from './scroll-engine';
+import type { NotificationsOptions } from '@kernlize/modules/notifications';
+import { SHELL_NOTICE_KINDS } from './shell-notices';
+
+/** Notifications outside kernl through the browser, sent only while the page is out of view (D-081). Loaded with the kernel, never with the page. */
+async function browserNotifications(): Promise<NotificationsOptions> {
+  const { createWebNotifier } = await import('@kernlize/modules/notifications');
+  const page = globalThis.document as Document | undefined;
+  return { system: createWebNotifier(globalThis.Notification, page), isPageVisible: () => page?.visibilityState !== 'hidden' };
+}
 
 /**
  * The real kernel and kernl's modules over parts that live in the page (D-068). The kernel, the
@@ -14,32 +25,24 @@ import { loadWebTorrent } from './webtorrent-client';
  * nobody, so they work in every browser.
  */
 async function preview(host: KernlHost, theme: ShellTheme | undefined): Promise<Booted> {
-  const [preset, samples] = await Promise.all([import('@kernlize/preset'), import('./sample-applets').then((module) => module.loadSampleApplets())]);
+  const [preset, samples, notifications] = await Promise.all([import('@kernlize/preset'), import('./sample-applets').then((module) => module.loadSampleApplets()), browserNotifications()]);
   const downloads = createShellDownloads({ storage: host.storage, client: createPreviewTorrentClient(), open: (uri) => host.openLink(uri), inKernl: true });
-  const parts = preset.previewPreset({ ...samples, torrent: downloads.torrent, ...(theme ? { theme } : {}) });
-  const kernl = preset.createKernl({ ...parts.options(host), builtins: [MESSAGES_APPLET] });
+  const parts = preset.previewPreset({ ...samples, torrent: downloads.torrent, scrolls: { engine: () => createShellScrollEngine() }, notifications, ...(theme ? { theme } : {}) });
+  const kernl = preset.createKernl({ ...parts.options(host), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS });
   return { kernl, mode: 'preview', downloads };
 }
 
-function outboxCacheStorage(): StorageLike | undefined {
-  try {
-    return globalThis.sessionStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 async function live(host: KernlHost, theme: ShellTheme | undefined): Promise<Booted> {
-  const [core, preset] = await Promise.all([import('@kernlize/core'), import('@kernlize/preset')]);
+  const [core, preset, notifications] = await Promise.all([import('@kernlize/core'), import('@kernlize/preset'), browserNotifications()]);
   if (!('createKernl' in core) || typeof core.createKernl !== 'function') throw new Error('This build has no live shell.');
   // The library loads on the first download, never with the page (D-017).
   const downloads = createShellDownloads({ storage: host.storage, client: loadWebTorrent, open: (uri) => host.openLink(uri), inKernl: canReachPeers() });
   // kernl.run runs the kernel with kernl's preset (D-068). Naming the modules is what types `kernl.theme`, the only thing that may publish a colour change (D-064).
   // A shell that names them hands the theme, the event cache, its reserved shortcuts and its torrent engine to the modules; `createKernl` reads none of them (D-062).
   // The settings form is the host's `settings.present` renderer, which the settings module draws through (D-067).
-  const modules = preset.kernlPreset({ eventCache: openShellEventCache, shortcuts: { reserved: SHELL_CHORDS }, torrent: downloads.torrent, ...(theme ? { theme } : {}) });
-  const sessionCache = outboxCacheStorage();
-  const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCacheStorage: sessionCache } : host, builtins: [MESSAGES_APPLET], modules });
+  const modules = preset.kernlPreset({ scrolls: { engine: () => createShellScrollEngine() }, eventCache: openShellEventCache, shortcuts: { reserved: SHELL_CHORDS }, torrent: downloads.torrent, notifications, ...(theme ? { theme } : {}) });
+  const sessionCache = browserOutboxCache();
+  const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCache: sessionCache } : host, builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS, modules });
   NostrConnectSigner.pool = kernl.pool;
   return { kernl, mode: 'live', downloads };
 }

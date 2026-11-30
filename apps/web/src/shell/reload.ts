@@ -25,7 +25,7 @@ export interface ReloadDeps {
  * @returns Reload one window by id.
  * @example
  * ```ts
- * const reload = createReloader({ kernl, windows, onproblem: (title, body) => notices.push({ title, body, tone: 'warning' }) });
+ * const reload = createReloader({ kernl, windows, onproblem: (title, body) => notifier.raise('shell.problem', { title, body }) });
  * await reload('applet-3');
  * ```
  */

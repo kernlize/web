@@ -47,6 +47,14 @@ export function publishFailed(name: string, error: unknown): string {
 
 export const NOTIFIED = 'Notification shown.';
 
+export const REMINDER_SET = 'Reminder in 3 seconds.';
+
+export const SNOOZED = 'Snoozed.';
+
+export const permissionWords = (granted: boolean): string => (granted ? 'Allowed to notify.' : 'Not allowed to notify; it stays quiet.');
+
+export const countWords = (count: number): string => `Badge: ${count}.`;
+
 export const notifyFailed = (error: unknown): string => `No notification (${reasonOf(error)}).`;
 
 /** What the applet now holds, in words; a secret is only said to be set. */

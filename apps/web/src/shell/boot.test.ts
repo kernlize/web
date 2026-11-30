@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KernlHost } from './contract';
 import { MESSAGES_APPLET } from './messages-applet';
+import { SHELL_NOTICE_KINDS } from './shell-notices';
 
 const host: KernlHost = {
   storage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined },
@@ -25,8 +26,7 @@ async function bootWith(core: Record<string, unknown> | (() => never)): Promise<
   return import('./boot');
 }
 
-// Node 25 and later define a global sessionStorage, which the live shell hands to Outbox replay; the tests
-// that do not name it start without one, so they hold on every Node the project runs.
+// Node versions with a global sessionStorage also start these tests without one.
 beforeEach(() => {
   vi.stubGlobal('sessionStorage', undefined);
 });
@@ -38,6 +38,9 @@ afterEach(() => {
   vi.doUnmock('@kernlize/preset');
   signers.NostrConnectSigner.pool = undefined;
 });
+
+/** The browser's notifier and the page's visibility, which the live shell hands the notifications module (D-081). */
+const NOTIFIES = { system: expect.objectContaining({ permission: expect.any(Function) }), isPageVisible: expect.any(Function) };
 
 describe('boot', () => {
   it.each([{}, { createKernl: 'not a function' }])('says why, and starts nothing in its place, when the build has no live shell (%o)', async (core) => {
@@ -51,7 +54,7 @@ describe('boot', () => {
     const { boot } = await bootWith({ createKernl });
     const booted = await boot(host, new URLSearchParams('preview=0'));
     const named = modules.mock.results[0]?.value;
-    expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, modules: named });
+    expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, notices: SHELL_NOTICE_KINDS, modules: named });
     expect(booted).toEqual({ kernl: live, mode: 'live', downloads: booted.downloads });
     expect(signers.NostrConnectSigner.pool).toBe(live.pool);
   });
@@ -60,15 +63,31 @@ describe('boot', () => {
     const createKernl = vi.fn(() => ({ pool: {} }));
     const { boot } = await bootWith({ createKernl });
     const live = await boot(host, new URLSearchParams(), theme);
-    expect(modules).toHaveBeenCalledWith({ theme, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: live.downloads.torrent });
-    expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, modules: modules.mock.results[0]?.value });
+    expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, theme, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: live.downloads.torrent, notifications: NOTIFIES });
+    expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, notices: SHELL_NOTICE_KINDS, modules: modules.mock.results[0]?.value });
   });
 
   it('names no theme to the modules when the page has none, and still hands them the event cache', async () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
     await boot(host, new URLSearchParams());
     // Named modules are the only readers of the opener: left on `createKernl` it is ignored and the cache is memory only.
-    expect(modules).toHaveBeenCalledWith({ eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: expect.anything() });
+    expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: expect.anything(), notifications: NOTIFIES });
+  });
+
+  it('notifies outside kernl through the browser, and counts a page it cannot see as on screen', async () => {
+    const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
+    await boot(host, new URLSearchParams());
+    const { notifications } = modules.mock.calls.at(-1)?.[0] as { notifications: { system: { permission(): string }; isPageVisible(): boolean } };
+    expect(notifications.system.permission()).toBe('unsupported');
+    expect(notifications.isPageVisible()).toBe(true);
+  });
+
+  it('runs scrolls on the shell’s engine, on this thread where the page has no Worker', async () => {
+    const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
+    await boot(host, new URLSearchParams());
+    const options = modules.mock.calls.at(-1)?.[0] as { scrolls: { engine: () => { canInterrupt: boolean } } };
+    vi.stubGlobal('Worker', undefined);
+    expect(options.scrolls.engine().canInterrupt).toBe(false);
   });
 
   it('leaves the settings form to the host\'s settings renderer, which the settings module draws through', async () => {
@@ -107,13 +126,15 @@ describe('boot', () => {
   });
 });
 
-it('uses browser session storage only for live Outbox replay', async () => {
+it('uses IndexedDB with a tab session namespace for live Outbox replay', async () => {
   const createKernl = vi.fn(() => ({ pool: {} }));
   const { boot } = await bootWith({ createKernl });
   const session = { getItem: () => null, setItem() {}, removeItem() {} };
   vi.stubGlobal('sessionStorage', session);
+  vi.stubGlobal('indexedDB', {});
+  vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('lock unavailable')) } });
   await boot(host, new URLSearchParams());
-  expect(createKernl).toHaveBeenCalledWith(expect.objectContaining({ host: { ...host, outboxCacheStorage: session } }));
+  expect(createKernl).toHaveBeenCalledWith(expect.objectContaining({ host: { ...host, outboxCache: expect.objectContaining({ visit: expect.any(Function), observe: expect.any(Function) }) } }));
 });
 
 it('boots live when browser session storage is forbidden', async () => {

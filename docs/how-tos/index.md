@@ -13,6 +13,7 @@ One task per page, with the exact calls. Each assumes you have the kernl source 
 | [Write a module](./write-a-module.md) | Give the shell an opinion of your own: an id, an api, the kernel's context, and what it may and may not do. |
 | [Replace a module](./replace-a-module.md) | Leave one of kernl's modules out, or put one of yours in its place under the same id. |
 | [Render an ask your own way](./render-an-ask.md) | Draw every question the kernel and your modules raise in your own UI, reworded or not, and close the ones that are withdrawn. |
+| [Compose notifications](./compose-notifications.md) | Raise notices from a module or the host, shape the notifications module with stages and groupers, and draw an applet's request to notify. |
 | [Add a messaging provider](./add-a-messaging-provider.md) | Define a provider and its backend, and hand it to the messaging module. |
 | [Add a bridge backend](./add-a-bridge-backend.md) | Supply a backend that turns an `unavailable` bridge, such as downloads, into a working one, through the bridges module. |
 | [Add a cache backend](./add-a-cache-backend.md) | Keep events in a store of your own, from an applesauce event database or your own rows, and hand it to the cache module. |

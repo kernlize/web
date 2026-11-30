@@ -107,7 +107,22 @@ function keyOf(identity: AppletIdentity): string {
 export function resolveWindow(handles: ReadonlyMap<string, MountedApplet>, event: MessageEvent): WindowResolution | null {
   const windowId = event.source ? originRegistry.getWindowId(event.source as Window) : undefined;
   const handle = windowId === undefined ? undefined : handles.get(windowId);
-  return windowId !== undefined && handle ? { windowId, napplet: handle.summary.identity.dTag } : null;
+  return windowId !== undefined && handle ? { windowId, napplet: guardSubject(handle.summary.identity) } : null;
+}
+
+/**
+ * The name the guard keeps an applet's budgets under: its `d` tag. A pinned version or root
+ * applet has none, and the rate limiter refuses an empty subject, so its hash stands in.
+ *
+ * @param identity - The mounted applet's identity, when the window is still known.
+ * @returns A non-empty subject.
+ * @example
+ * ```ts
+ * guardSubject({ dTag: '', hash: 'ab…' }); // 'ab…'
+ * ```
+ */
+export function guardSubject(identity: AppletIdentity | undefined): string {
+  return identity?.dTag || identity?.hash || 'unknown';
 }
 
 /**

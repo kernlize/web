@@ -6,6 +6,7 @@ export const SETTINGS_SECTION_KEY = 'kernl:settings:section:v1';
 /** The sections of the Settings window, in the order the tabs list them (D-049). */
 export const SETTINGS_SECTIONS = [
   { id: 'general', label: 'General' },
+  { id: 'notifications', label: 'Notifications' },
   { id: 'servers', label: 'Servers' },
   { id: 'messages', label: 'Messages' },
   { id: 'connections', label: 'Connections' },

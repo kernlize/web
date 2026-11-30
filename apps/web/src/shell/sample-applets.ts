@@ -30,7 +30,7 @@ export async function samplePage(file: string): Promise<string> {
 
 /**
  * The preview's sample applets as `@kernlize/applet-samples` built and signed them, with their
- * publisher's profile. The listing and each page load on demand, never with the shell's own code.
+ * publisher's profile, and the sample scrolls. The listing and each page load on demand, never with the shell's own code.
  *
  * @returns The `samples` and `seed` options for `previewPreset`.
  * @example
@@ -39,6 +39,8 @@ export async function samplePage(file: string): Promise<string> {
  * ```
  */
 export async function loadSampleApplets(): Promise<Required<Pick<PreviewPresetOptions, 'samples' | 'seed'>>> {
-  const listing = (await import('@kernlize/applet-samples/samples.json')).default as ShippedSamples;
-  return shippedSamples(listing, samplePage);
+  const [listing, scrolls] = await Promise.all([import('@kernlize/applet-samples/samples.json'), import('@kernlize/scrolls/shipped/scrolls.json')]);
+  const samples = shippedSamples(listing.default as ShippedSamples, samplePage);
+  // The sample scrolls go on the preview's relays, so the Scrolls tab has something to list.
+  return { ...samples, seed: [...samples.seed, ...(scrolls.default.scrolls as typeof samples.seed)] };
 }

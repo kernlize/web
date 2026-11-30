@@ -10,6 +10,7 @@ import type { SecretsProvider } from '../secrets/secrets.js';
 import type { ISigner } from 'applesauce-signers';
 import type { AppletSummary, KernlHost, RelayTiers, StorageLike } from '../types.js';
 import type { Ask, AskAnswer, AskKind } from '../asks/kinds.js';
+import type { NoticeKind, NotificationHandle, NotificationSink, ShellNotice } from '../notifications/types.js';
 
 /** The signed-in identity as a module sees it: who, and whether they can sign, never their signer. */
 export interface ModuleIdentity {
@@ -66,7 +67,7 @@ export interface KernelContext {
   applets(): ReadonlyMap<string, Pick<MountedApplet, 'windowId' | 'summary' | 'domains'>>;
   /** Where passwords and keys of services the shell signs in to for the person are kept (D-052). */
   readonly secrets: SecretsProvider;
-  /** The host's effects a module may use. Questions go through {@link KernelContext.ask}. */
+  /** The host's effects a module may use. Questions go through {@link KernelContext.ask}, notices through {@link KernelContext.notify}; `host.notify` stays for one minor. */
   readonly host: Pick<KernlHost, 'storage' | 'openApplet' | 'focusApplet' | 'notify' | 'now' | 'openLink'>;
   /**
    * Put a question to the person through the host's renderer for its kind, and resolve with their
@@ -77,6 +78,12 @@ export interface KernelContext {
   ask<K extends AskKind>(ask: Ask<K>): Promise<AskAnswer<K>>;
   /** Whether the host draws a kind, for a module that offers something only when it can be asked about. */
   canAsk(kind: AskKind): boolean;
+  /**
+   * Tell the person something, as a notice of a kind this module declared in
+   * {@link KernlModule.notices}; it goes wherever their notification settings send it (D-081).
+   * Throws `invalid:notice-undeclared:<kind>` for any other kind.
+   */
+  notify(notice: ShellNotice): NotificationHandle;
   /** Load a replaceable event into the store from the cache and the lookup relays. Never rejects. */
   loadReplaceable(pointer: ReplaceablePointer): Promise<void>;
   /** The shell's replaceable loader, which asks the cache module first when it is loaded. */
@@ -104,6 +111,8 @@ export interface ModuleInstance<Api = void> {
   readonly rendersBindings?: boolean;
   /** What appears on the shell as `kernl[id]`. */
   readonly api?: Api;
+  /** Where every notification in the shell is drawn and decided (D-081). One module at most provides it. */
+  readonly notifications?: NotificationSink;
   /** Called when the shell is destroyed, in the reverse of the order modules were loaded. */
   dispose?(): void | Promise<void>;
 }
@@ -127,6 +136,8 @@ export interface KernlModule<Id extends string = string, Api = void> {
   readonly requires?: readonly string[];
   /** The kinds of question this module may put to the person through {@link KernelContext.ask} (D-067). */
   readonly asks?: readonly AskKind[];
+  /** The kinds of notice this module may raise through {@link KernelContext.notify}, each id starting `<id>.` (D-081). */
+  readonly notices?: readonly NoticeKind[];
   setup(context: KernelContext): ModuleInstance<Api>;
 }
 

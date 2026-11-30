@@ -29,6 +29,7 @@ export default defineConfig({
     // One entry per module, so a host bundles only the modules it lists (#75).
     'bridges/index': 'src/bridges/index.ts',
     'catalog/index': 'src/catalog/index.ts',
+    'scrolls/index': 'src/scrolls/index.ts',
     'directory/index': 'src/directory/index.ts',
     'downloads/index': 'src/downloads/index.ts',
     'uploads/index': 'src/uploads/index.ts',
@@ -43,6 +44,7 @@ export default defineConfig({
     'profiles/index': 'src/profiles/index.ts',
     'settings/index': 'src/settings/index.ts',
     'social/index': 'src/social/index.ts',
+    'notifications/index': 'src/notifications/index.ts',
     'theme/index': 'src/theme/index.ts',
     'sqlite-worker': 'src/cache/sqlite-worker.ts',
   },
