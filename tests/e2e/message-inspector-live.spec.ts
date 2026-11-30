@@ -167,14 +167,19 @@ test('a request and reply burst folds without hiding the error or guard warnings
 
   await requests.locator('summary').click();
   await expect(requests.locator('pre')).toContainText('"greeting"');
+  const openedAt = await requests.locator('time').getAttribute('datetime');
   await page.clock.setFixedTime(burstAt + 1000);
   // The applet can still send messages while the inspector covers its buttons.
   await appletFrame(page).locator('#read').evaluate((button: HTMLButtonElement) => button.click());
   await expect(appletFrame(page).locator('#out')).toHaveText('read finished');
   await expect(requests.locator('.repeats')).toHaveText(`×${BURST_SIZE + 1}`);
   await expect(requests.locator('pre')).toContainText('"greeting"');
+  // The time stays the payload's while the row is open, and moves on once it is closed.
+  await expect(requests.locator('time')).toHaveAttribute('datetime', openedAt!);
+  await proof(page, '07-open-row');
   await requests.locator('summary').click();
   await expect(requests.locator('pre')).toHaveCount(0);
+  await expect(requests.locator('time')).toHaveAttribute('datetime', new Date(burstAt + 1000).toISOString());
   await requests.locator('summary').click();
   await expect(requests.locator('pre')).toContainText('"other-key"');
 

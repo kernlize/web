@@ -45,7 +45,6 @@ Feature: An applet's messages, as the inspector shows them
       | direction |
       | type      |
       | channel   |
-      | note      |
 
   Scenario Outline: failures and guard events each keep their own row even when they look alike
     When the inspector tries to fold two rows for "<kind>"
