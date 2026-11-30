@@ -46,9 +46,9 @@ function dayLabel(at: number, now: number): GroupKey {
  * ```
  */
 export const BUILTIN_GROUPERS: readonly Grouper[] = Object.freeze([
-  { id: 'applet', label: 'Applet', key: (item) => ({ key: item.sourceKey, label: item.sourceLabel, order: 0 }) },
-  { id: 'kind', label: 'Kind', key: (item) => ({ key: `${item.sourceKey}/${item.kind}`, label: item.kindLabel, order: 0 }) },
-  { id: 'time', label: 'Time', key: (item, now) => dayLabel(item.at, now) },
+  { id: 'applet', label: 'Applet', key: (item: StoredNotification) => ({ key: item.sourceKey, label: item.sourceLabel, order: 0 }) },
+  { id: 'kind', label: 'Kind', key: (item: StoredNotification) => ({ key: `${item.sourceKey}/${item.kind}`, label: item.kindLabel, order: 0 }) },
+  { id: 'time', label: 'Time', key: (item: StoredNotification, now: number) => dayLabel(item.at, now) },
   { id: 'none', label: 'None', key: () => ({ key: 'all', label: '', order: 0 }) },
 ]);
 
