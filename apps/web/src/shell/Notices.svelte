@@ -14,7 +14,7 @@
 <div class="notices" aria-live="polite" aria-relevant="additions">
   {#each notifications?.popups ?? [] as popup (popup.id)}
     <article class="notice popup" class:warning={popup.priority === 'high' || popup.priority === 'urgent'} data-notification-id={popup.id}>
-      <button type="button" class="text open" onclick={() => notifications?.center.activate(popup.id)}>
+      <button type="button" class="text open" onclick={() => notifications?.center.activate(popup.id)} aria-label="Open notification: {popup.title}">
         <span class="who">{popup.sourceLabel} · {popup.kindLabel}</span>
         <strong>{popup.title}</strong>
         {#if popup.body}<span class="body">{popup.body}</span>{/if}
