@@ -40,11 +40,13 @@ test('the live sign-in names no protocol', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Who is at the keyboard?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try the preview' })).toHaveCount(0);
   await expectClean(page, 'live sign-in');
-  for (const [item, button] of [['Connect a remote signer', 'Connect'], ['Read-only', 'Choose'], ['Create a local identity', 'Create']] as const) {
-    await page.getByRole('listitem').filter({ hasText: item }).getByRole('button', { name: button }).click();
+  for (const item of ['Remote signer', 'Read-only', 'Create a local identity', 'Passkey']) {
+    await page.getByRole('button', { name: new RegExp(`^${item}`) }).click();
     await expectClean(page, `live sign-in: ${item}`);
     await page.getByRole('button', { name: 'Back' }).click();
   }
+  await page.getByRole('button', { name: /^Other sign-in options/ }).click();
+  await expectClean(page, 'live sign-in: other options');
 });
 
 test('the live settings show every default relay and file server by its own host, in words that name no protocol', async ({ page }) => {
@@ -102,9 +104,10 @@ test('every reason the core gives for an unavailable provider has plain words', 
   expect(messagingError(new Error('something raw:with-a-code'))).toBe('That did not work. Try again.');
 });
 
-test('with no preview and no remembered account the sign-in choices are headed "Sign in"', async ({ page }) => {
+test('the sign-in choices are one list, with no headings that split it (D-080)', async ({ page }) => {
   await offline(page);
   await page.goto('/app/');
-  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Ways to sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Sign in another way' })).toHaveCount(0);
 });
