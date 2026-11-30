@@ -1,10 +1,34 @@
 <script lang="ts">
   import type { NoticeStore } from './notice-store.svelte';
+  import type { ShellNotifications } from './notifications.svelte';
 
-  const { notices }: { notices: NoticeStore } = $props();
+  interface Props {
+    notices: NoticeStore;
+    /** The notifications module's pop-ups, once the shell is up. */
+    notifications?: ShellNotifications | undefined;
+  }
+
+  const { notices, notifications }: Props = $props();
 </script>
 
 <div class="notices" aria-live="polite" aria-relevant="additions">
+  {#each notifications?.popups ?? [] as popup (popup.id)}
+    <article class="notice popup" class:warning={popup.priority === 'high' || popup.priority === 'urgent'} data-notification-id={popup.id}>
+      <button type="button" class="text open" onclick={() => notifications?.center.activate(popup.id)}>
+        <span class="who">{popup.sourceLabel} · {popup.kindLabel}</span>
+        <strong>{popup.title}</strong>
+        {#if popup.body}<span class="body">{popup.body}</span>{/if}
+      </button>
+      <button type="button" class="shell-button quiet" onclick={() => notifications?.center.dismissPopup(popup.id)} aria-label="Dismiss notification: {popup.title}">×</button>
+      {#if popup.actions.length}
+        <div class="actions">
+          {#each popup.actions as action (action.id)}
+            <button type="button" class="shell-button small" onclick={() => notifications?.center.activate(popup.id, action.id)}>{action.label}</button>
+          {/each}
+        </div>
+      {/if}
+    </article>
+  {/each}
   {#each notices.items as notice (notice.id)}
     <article class="notice" class:warning={notice.tone === 'warning'}>
       <div class="text">
@@ -53,10 +77,45 @@
     font-size: 0.92rem;
   }
 
+  .open {
+    all: unset;
+    display: grid;
+    gap: 0.15rem;
+    font-size: 0.92rem;
+    cursor: pointer;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .open:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  .who {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--ink-muted);
+  }
+
+  .body,
   p {
     margin: 0;
     color: var(--ink-muted);
     font-size: 0.85rem;
+  }
+
+  .actions {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .shell-button.small {
+    font-size: 0.72rem;
+    padding: 0.35rem 0.6rem;
   }
 
   @keyframes slide {

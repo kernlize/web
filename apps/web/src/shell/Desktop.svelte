@@ -11,6 +11,7 @@
   import type { TrafficLog } from './traffic-log.svelte';
   import type { GuardLog } from './guard-log.svelte';
   import type { AppletOpener } from './host';
+  import type { ShellNotifications } from './notifications.svelte';
   import GuardPanel from './GuardPanel.svelte';
   import IframeLayer from './IframeLayer.svelte';
   import DownloadsPanel from './DownloadsPanel.svelte';
@@ -40,9 +41,11 @@
     /** Tell the user something went wrong, in the shell's notices. */
     onproblem: (title: string, body: string) => void;
     onsignout: () => void;
+    /** The bell and its list, when a module draws notifications (D-080). */
+    notifications?: ShellNotifications | undefined;
   }
 
-  const { booted, session, storage, windows, guardLog, traffic, opener, onproblem, onsignout }: Props = $props();
+  const { booted, session, storage, windows, guardLog, traffic, opener, onproblem, onsignout, notifications }: Props = $props();
   const kernl = $derived(booted.kernl);
 
   type Overlay = { kind: 'grants'; windowId: string } | { kind: 'inspect'; windowId: string } | { kind: 'info'; windowId: string } | { kind: 'guard' } | { kind: 'firewall' } | { kind: 'downloads' };
@@ -255,7 +258,7 @@
 </script>
 
 <div class="desktop">
-  <StatusBar {windows} {session} mode={booted.mode} profile={profile.value} guardEvents={guardLog.total} unread={unread.count} onlauncher={() => openLauncher()} onpanel={panel} {onsignout} />
+  <StatusBar {windows} {session} mode={booted.mode} profile={profile.value} guardEvents={guardLog.total} unread={unread.count} onlauncher={() => openLauncher()} onpanel={panel} {onsignout} {notifications} onnotificationsettings={() => openSettings('notifications')} />
 
   <div class="desk" bind:this={desk} role="presentation">
     <div class="wallpaper" onpointerdown={() => windows.blur()}></div>
