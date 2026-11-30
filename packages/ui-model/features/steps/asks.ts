@@ -103,7 +103,8 @@ Then('the ask for window {string} was answered yes', async (world: QueuesWorld, 
 
 Then('the ask for window {string} was answered no', async (world: QueuesWorld, windowId: string) => {
   await settle();
-  expect(world.answers.get(windowId)).toBe(false);
+  // A refusal is the kind's own: `false` for the yes-or-no kinds, `deny` for signing (D-080).
+  expect([false, 'deny']).toContain(world.answers.get(windowId));
 });
 
 Then('the ask for window {string} was answered with nothing', async (world: QueuesWorld, windowId: string) => {

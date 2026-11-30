@@ -528,13 +528,15 @@ Feature: The composed shell
     When the host answers the consent prompt with no
     Then the applet's publish failed with "denied:consent"
 
-  Scenario: a routine note is signed and published without a prompt
+  Scenario: a routine note is put to the person before it is signed
     Given a kernl shell over that host and pool
     And the shell is signed in
     And a mounted applet granted "relay" that has said hello
     When the applet publishes a kind 1 event with content 'hello' over its port
-    Then the host was not asked for consent
-    And the applet's publish succeeded
+    Then the host was asked "Publish a post" marked "routine" for applet "chat"
+    And the signing prompt offers a timed answer of 300000 ms
+    When the host answers the signing prompt "once"
+    Then the applet's publish succeeded
     And the fake pool published a kind 1 event
 
   Scenario: a publish whose kind is not a number is refused before signing
@@ -579,20 +581,21 @@ Feature: The composed shell
     Then the applet received "outbox.publish.result" failing with "denied:signed-out"
     And the host was not asked for consent
 
-  Scenario: an outbox publish without an event is refused, and a routine one is not asked about
+  Scenario: an outbox publish without an event is refused, and a routine one is put to the person
     Given a kernl shell over that host and pool
     And the shell is signed in
     And a mounted applet granted "outbox" that has said hello
     When the applet sends "outbox.publish" without an id or an event over its port
     Then the applet received "outbox.publish.result" failing with "invalid:event-kind"
     When the applet sends "outbox.publish" for a kind 1 event over its port
-    Then the host was not asked for consent
+    Then the host was asked "Publish a post" marked "routine" for applet "chat"
 
   Scenario: an outbox publish from someone without a relay list goes to the shell's relays
     Given a kernl shell over that host and pool
     And the shell is signed in
     And a mounted applet granted "outbox" that has said hello
     When the applet sends "outbox.publish" for a kind 1 event over its port
+    And the host answers the signing prompt "once"
     Then the applet's outbox publish succeeded on "wss://relay.damus.io"
     And the fake pool published a kind 1 event to "wss://relay.damus.io"
 
@@ -601,6 +604,7 @@ Feature: The composed shell
     And the shell is signed in and writes to "wss://write.example"
     And a mounted applet granted "outbox" that has said hello
     When the applet sends "outbox.publish" for a kind 1 event over its port
+    And the host answers the signing prompt "once"
     Then the applet's outbox publish succeeded on "wss://write.example"
     And the fake pool published a kind 1 event to "wss://write.example"
 
@@ -608,6 +612,17 @@ Feature: The composed shell
     Given a kernl shell over that host and pool
     And a mounted applet granted "outbox" that has said hello
     When the applet sends "outbox.publish" for a kind 1 event over its port
+    Then the applet received "outbox.publish.result" failing with "denied:signed-out"
+    And the host was not asked for consent
+    And the fake pool published nothing
+
+  Scenario: a routine outbox publish from a read-only account is refused after the person allows it
+    Given a kernl shell over that host and pool
+    And the shell is signed in with a read-only account
+    And a mounted applet granted "outbox" that has said hello
+    When the applet sends "outbox.publish" for a kind 1 event over its port
+    Then the host was asked "Publish a post" marked "routine" for applet "chat"
+    When the host answers the signing prompt "once"
     Then the applet received "outbox.publish.result" failing with "denied:read-only"
     And the fake pool published nothing
 

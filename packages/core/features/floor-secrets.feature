@@ -34,6 +34,7 @@ Feature: Floor: secrets stay out of what the shell reports, whatever modules are
     And the shell is signed in
     And a mounted applet granted "relay" that has said hello
     When the applet publishes a kind 1 event with content 'hello' over its port
+    And the host answers the signing prompt "once"
     Then the applet's publish succeeded
     And nothing the shell reported holds the signed-in key
 

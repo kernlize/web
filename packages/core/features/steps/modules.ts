@@ -142,8 +142,9 @@ When('the probe signs a kind {int} note for the mounted window', async (world: C
   });
 });
 
-Then('the probe holds a signed kind {int} note by the signed-in identity', (world: CoreWorld, kind: number) => {
-  expect(scratch(world).probeSigned).toMatchObject({ kind, pubkey: k(world).kernl.session?.pubkey });
+Then('the probe holds a signed kind {int} note by the signed-in identity', async (world: CoreWorld, kind: number) => {
+  const signed = await (scratch(world).probeSigned as Promise<unknown>);
+  expect(signed).toMatchObject({ kind, pubkey: k(world).kernl.session?.pubkey });
 });
 
 Then('the probe sees {string} in the mounted window', (world: CoreWorld, dTag: string) => {
@@ -254,6 +255,13 @@ When('the probe starts signing a kind {int} event for the mounted window', async
     () => 'signed',
     (error: Error) => error.message,
   );
+  await settle();
+});
+
+When('the probe starts signing a kind {int} note for the mounted window', async (world: CoreWorld, kind: number) => {
+  const windowId = k(world).plan?.windowId ?? 'none';
+  // Held open: the next step is the person's answer, and the signing ends after it (D-080).
+  scratch(world).probeSigned = probe(world).sign(windowId, { kind, tags: [], content: 'hello', created_at: 1_700_000_000 });
   await settle();
 });
 
