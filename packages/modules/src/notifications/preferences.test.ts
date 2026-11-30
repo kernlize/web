@@ -33,14 +33,14 @@ describe('createPreferenceStore', () => {
 
   it('holds every applet to the list when an identity document is damaged, until a setting changes', () => {
     const onDamaged = vi.fn();
-    for (const text of ['{not json', JSON.stringify({ ...IDENTITY, groupBy: 3 }), JSON.stringify([1]), JSON.stringify({ ...IDENTITY, sources: { x: { enabled: 'yes', kinds: {} } } }), JSON.stringify({ ...IDENTITY, doNotDisturb: 'x' })]) {
+    for (const text of ['{not json', JSON.stringify({ ...IDENTITY, groupBy: 3 }), JSON.stringify([1]), JSON.stringify({ ...IDENTITY, sources: { x: { enabled: 'yes', kinds: {} } } }), JSON.stringify({ ...IDENTITY, doNotDisturb: 'x' }), JSON.stringify({ ...IDENTITY, popups: 'x' })]) {
       const store = createPreferenceStore({ storage: memory({ [identityPreferencesKey('a')]: text }), onDamaged });
       store.switchIdentity('a');
       expect(store.get().held).toBe(true);
       store.update((current) => current);
       expect(store.get().held).toBeUndefined();
     }
-    expect(onDamaged).toHaveBeenCalledTimes(5);
+    expect(onDamaged).toHaveBeenCalledTimes(6);
   });
 
   it('rejects each malformed source', () => {

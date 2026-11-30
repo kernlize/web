@@ -14,6 +14,14 @@
   const open = $derived(notifications.open);
   const drawer = $derived(compact || view.layout === 'drawer');
   let root = $state<HTMLElement | null>(null);
+  let button = $state<HTMLButtonElement | null>(null);
+  let wasOpen = false;
+
+  // Closing the list from inside it, by Escape or a choice, gives the keyboard back to the bell.
+  $effect(() => {
+    if (wasOpen && !open && (document.activeElement === document.body || root?.contains(document.activeElement))) button?.focus();
+    wasOpen = open;
+  });
 
   // A press anywhere outside the bell and its list closes it, as a menu does.
   $effect(() => {
@@ -35,6 +43,7 @@
   <button
     type="button"
     class="shell-button quiet bell"
+    bind:this={button}
     class:open
     aria-expanded={open}
     aria-controls="notification-panel"

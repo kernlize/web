@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { trapFocus } from './focus-trap';
   import NotificationItem from './NotificationItem.svelte';
   import NotificationQuickSettings from './NotificationQuickSettings.svelte';
   import type { ShellNotifications } from './notifications.svelte';
@@ -21,7 +22,7 @@
   }
 </script>
 
-<section class="panel" class:drawer id="notification-panel" aria-label="Notifications">
+{#snippet body()}
   {#if notifications.panel === 'settings'}
     <header class="head">
       <button type="button" class="shell-button quiet small" onclick={() => center.showPanel('list')} aria-label="Back to notifications">← Back</button>
@@ -57,7 +58,10 @@
         {#each view.groups as group (group.key)}
           <div class="group">
             {#if grouped}
-              <h3 class="group-head"><span class="name">{group.label}</span><span>{group.items.length + group.items.reduce((sum, item) => sum + item.folded, 0)}</span></h3>
+              <h3 class="group-head">
+                <span class="name">{group.label}</span><span>{group.items.length + group.items.reduce((sum, item) => sum + item.folded, 0)}</span>
+                {#if bySource && group.items[0]?.source.origin === 'applet'}<button type="button" class="shell-button quiet small mute" onclick={() => notifications.settings.setSource(group.key, false)} aria-label="Mute {group.label}">Mute</button>{/if}
+              </h3>
             {/if}
             <ul role="list">
               {#each group.items as item (item.id)}
@@ -73,7 +77,14 @@
       <button type="button" class="shell-button quiet small" onclick={onallsettings}>All settings</button>
     </footer>
   {/if}
-</section>
+{/snippet}
+
+<!-- A drawer holds the keyboard as a dialog does; a dropdown is left to Tab like a menu. -->
+{#if drawer}
+  <section class="panel drawer" id="notification-panel" aria-label="Notifications" {@attach trapFocus()}>{@render body()}</section>
+{:else}
+  <section class="panel" id="notification-panel" aria-label="Notifications">{@render body()}</section>
+{/if}
 
 <style>
   .panel {
@@ -177,6 +188,15 @@
     font-size: 0.72rem;
     font-weight: 400;
     color: var(--ink-muted);
+  }
+
+  .group-head {
+    align-items: center;
+  }
+
+  .mute {
+    margin-left: auto;
+    padding: 0.25rem 0.5rem;
   }
 
   .group-head .name {

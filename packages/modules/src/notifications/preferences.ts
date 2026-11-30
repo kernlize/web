@@ -30,6 +30,8 @@ export interface SourcePreference {
 /** The choices that belong to an identity. */
 export interface IdentityPreferences {
   readonly doNotDisturb: boolean;
+  /** Pop-ups inside kernl at all; off leaves the list and outside kernl as they are. */
+  readonly popups: boolean;
   readonly urgentBreaksThrough: boolean;
   /** Show a sealed applet's text outside kernl. */
   readonly showSealedText: boolean;
@@ -67,6 +69,7 @@ export type GeneralPreferences = Omit<NotificationPreferences, 'sources' | 'held
  */
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = Object.freeze({
   doNotDisturb: false,
+  popups: true,
   urgentBreaksThrough: true,
   showSealedText: false,
   groupBy: 'applet',
@@ -99,7 +102,7 @@ export const DEVICE_PREFERENCES_KEY = 'kernl:notifications:device:v1';
  */
 export const identityPreferencesKey = (pubkey: string): string => `kernl:notifications:${pubkey}:preferences:v1`;
 
-const IDENTITY_FIELDS = ['doNotDisturb', 'urgentBreaksThrough', 'showSealedText', 'groupBy', 'foldRepeats', 'sources'] as const;
+const IDENTITY_FIELDS = ['doNotDisturb', 'popups', 'urgentBreaksThrough', 'showSealedText', 'groupBy', 'foldRepeats', 'sources'] as const;
 const DEVICE_FIELDS = ['layout', 'bannerDismissed', 'outside'] as const;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -119,10 +122,10 @@ function isSource(value: unknown): value is SourcePreference {
 
 function readIdentity(raw: unknown): Omit<IdentityPreferences, 'held'> | undefined {
   if (!isRecord(raw)) return undefined;
-  const { doNotDisturb, urgentBreaksThrough, showSealedText, groupBy, foldRepeats, sources } = raw;
-  if (typeof doNotDisturb !== 'boolean' || typeof urgentBreaksThrough !== 'boolean' || typeof showSealedText !== 'boolean') return undefined;
+  const { doNotDisturb, urgentBreaksThrough, showSealedText, groupBy, foldRepeats, sources, popups = true } = raw;
+  if (typeof popups !== 'boolean' || typeof doNotDisturb !== 'boolean' || typeof urgentBreaksThrough !== 'boolean' || typeof showSealedText !== 'boolean') return undefined;
   if (typeof groupBy !== 'string' || typeof foldRepeats !== 'boolean' || !isRecord(sources) || !Object.values(sources).every(isSource)) return undefined;
-  return { doNotDisturb, urgentBreaksThrough, showSealedText, groupBy, foldRepeats, sources: sources as Record<string, SourcePreference> };
+  return { doNotDisturb, popups, urgentBreaksThrough, showSealedText, groupBy, foldRepeats, sources: sources as Record<string, SourcePreference> };
 }
 
 function readDevice(raw: unknown): DevicePreferences | undefined {

@@ -56,6 +56,7 @@ describe('policy', () => {
     expect(delivered(resolveDelivery(input({}, { held: true })))).toEqual({ list: true, popup: false, outside: false });
     expect(delivered(resolveDelivery(input({ notification: notification({ priority: 'low' }) })))).toEqual({ list: true, popup: false, outside: false });
     expect(delivered(resolveDelivery(input({ focused: true })))).toEqual({ list: true, popup: false, outside: false });
+    expect(delivered(resolveDelivery(input({}, { popups: false })))).toEqual({ list: true, popup: false, outside: false });
     expect(delivered(resolveDelivery(input({}, { doNotDisturb: true, sources: { 'p:notes': { enabled: true, kinds: { default: { list: false, popup: true, outside: false } } } } })))).toEqual({ list: false, popup: false, outside: false });
   });
 

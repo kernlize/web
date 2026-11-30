@@ -34,6 +34,10 @@
     <input type="checkbox" checked={preferences.value.doNotDisturb} onchange={(event) => settings.configure({ doNotDisturb: event.currentTarget.checked })} />
   </label>
   <label class="shell-toggle">
+    <span class="text">Pop-ups in kernl</span>
+    <input type="checkbox" checked={preferences.value.popups} onchange={(event) => settings.configure({ popups: event.currentTarget.checked })} />
+  </label>
+  <label class="shell-toggle">
     <span class="text">Urgent ones still pop up</span>
     <input type="checkbox" checked={preferences.value.urgentBreaksThrough} onchange={(event) => settings.configure({ urgentBreaksThrough: event.currentTarget.checked })} />
   </label>

@@ -128,7 +128,7 @@ export function resolveDelivery(input: PolicyInput, stages: readonly PolicyStage
   const urgent = notification.priority === 'urgent' && (notification.source.origin === 'shell' || isAllowed(notification, source));
   if (preferences.doNotDisturb && !(urgent && preferences.urgentBreaksThrough)) delivery = { ...delivery, popup: false, outside: false };
   if (!preferences.outside || input.system !== 'granted' || input.pageVisible) delivery = { ...delivery, outside: false };
-  if (input.focused) delivery = { ...delivery, popup: false };
+  if (input.focused || !preferences.popups) delivery = { ...delivery, popup: false };
   for (const stage of stages) delivery = narrow(delivery, stage(delivery, input));
   return { refused: false, delivery, urgent };
 }

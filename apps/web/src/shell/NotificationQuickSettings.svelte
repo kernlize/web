@@ -20,6 +20,10 @@
     <input type="checkbox" checked={preferences.doNotDisturb} onchange={(event) => settings.configure({ doNotDisturb: event.currentTarget.checked })} />
   </label>
   <label class="shell-toggle">
+    <span class="text">Pop-ups in kernl</span>
+    <input type="checkbox" checked={preferences.popups} onchange={(event) => settings.configure({ popups: event.currentTarget.checked })} />
+  </label>
+  <label class="shell-toggle">
     <span class="text">Outside kernl<small>{outsideNote}</small></span>
     <input type="checkbox" checked={preferences.outside && notifications.system === 'granted'} disabled={notifications.system === 'denied' || notifications.system === 'unsupported'} onchange={(event) => (event.currentTarget.checked && notifications.system !== 'granted' ? void settings.requestSystem() : settings.configure({ outside: event.currentTarget.checked }))} />
   </label>

@@ -163,3 +163,39 @@ test('Never mutes the applet, and a badge shows on its window', async ({ page })
   await applet(page).getByRole('button', { name: 'Send' }).click();
   await expect(applet(page).locator('#out')).toHaveText('refused: permission denied');
 });
+
+test("muting from the group's header refuses the next one, and switching pop-ups off keeps them in the list", async ({ page }) => {
+  await recordNotifications(page, 'denied');
+  await runApplet(page);
+  await page.locator('.wallpaper').click({ position: { x: 5, y: 5 }, force: true });
+  await bell(page).click();
+  await panel(page).getByRole('button', { name: 'Notification settings' }).click();
+  await panel(page).getByRole('checkbox', { name: 'Pop-ups in kernl' }).uncheck();
+  await bell(page).click();
+  await remindWhileAway(page);
+  await expect(applet(page).locator('#out')).toHaveText('sent');
+  await expect(popups(page)).toHaveCount(0);
+  await expect(bell(page)).toHaveAccessibleName('Notifications, 1 new');
+  await bell(page).click();
+  await panel(page).getByRole('button', { name: 'Mute Feed applet' }).click();
+  await applet(page).getByRole('button', { name: 'Send' }).click();
+  await expect(applet(page).locator('#out')).toHaveText('refused: permission denied');
+});
+
+test('on a narrow screen the list is a drawer that keeps the keyboard and gives it back to the bell on Escape', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await recordNotifications(page, 'denied');
+  await runApplet(page);
+  await applet(page).getByRole('button', { name: 'Send' }).click();
+  await page.getByRole('button', { name: 'Minimise Feed applet' }).click();
+  await bell(page).click();
+  const drawer = panel(page);
+  await expect(drawer).toHaveClass(/drawer/);
+  const box = (await drawer.boundingBox())!;
+  expect(Math.round(box.width)).toBe(390);
+  for (let i = 0; i < 8; i += 1) await page.keyboard.press('Tab');
+  expect(await drawer.evaluate((node) => node.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(bell(page)).toBeFocused();
+});
