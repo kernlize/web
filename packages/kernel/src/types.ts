@@ -256,7 +256,7 @@ export interface FirewallPrompt {
   resolve(choice: FirewallChoice | undefined): void;
 }
 
-/** An answer in force: one the person gave, or one a rule gave for a running applet. */
+/** An answer the person gave that is in force. A rule writes none: kehto consults the rules on each request. */
 export interface FirewallDecision {
   readonly id: string;
   /** The applet's catalogue id and the exact code the answer is tied to. */
@@ -266,8 +266,6 @@ export interface FirewallDecision {
   readonly effect: 'allow' | 'deny';
   /** `session` ends when the applet's window does; `always` is kept across visits. */
   readonly lifetime: 'session' | 'always';
-  /** True when a rule gave the answer, not the person. */
-  readonly byRule: boolean;
 }
 
 /** Which firewall rule to change: everything, one domain or one request, for every applet or for one. */

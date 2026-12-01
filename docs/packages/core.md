@@ -340,7 +340,7 @@ Unknown domains need no capability (`capabilitiesForDomain('made-up')` is `[]`).
 | `rules()`, `rules$` | The rules in force, kehto's `PermissionRules`. A shell starts with `defaultFirewallRules()`: everything allowed, `link.open` asking. |
 | `setRule(target, action)` | Set `allow`, `ask` or `deny` for a `FirewallRuleTarget` `{ applet?, domain?, operation? }`, or remove the rule with `undefined` so the next wider one applies. `{}` is the rule for everything; `applet` is a catalogue id, as in `summary.manifest.catalogId`. Throws `invalid:rule` for a target kehto refuses. An applet running under an answer the new rules no longer give is stopped. |
 | `restoreDefaults()` | Back to the shipped rules, with the same effect on running applets. |
-| `decisions()`, `decisions$` | The answers in force, as `FirewallDecision`s `{ id, catalogId, hash, request, effect, lifetime: 'session' \| 'always', byRule }`. `byRule` is true for an answer a rule gave for a running applet, false for one the user gave. An answer for one opening is used up at once and never listed. |
+| `decisions()`, `decisions$` | The answers the user gave that are in force, as `FirewallDecision`s `{ id, catalogId, hash, request, effect, lifetime: 'session' \| 'always' }`. A rule writes no answer; kehto consults the rules on each request. An answer for one opening is used up at once and never listed. |
 | `forget(id)` | Take one answer back; an applet running under it is stopped. `false` when the stored copy could not be removed. |
 | `available` | `false` when the stored answers could not be read; every applet is refused until `forgetAll()`. |
 | `forgetAll()` | Take every answer back and stop every applet. `false` when the stored copy could not be removed. |
@@ -354,8 +354,7 @@ kernl.firewall.setRule({ operation: 'link.open' }, 'allow'); // links open witho
 kernl.firewall.setRule({ domain: 'relay' }, 'ask'); // ask before an applet starts with relay
 kernl.firewall.setRule({ operation: 'link.open' }, undefined); // remove the rule; the wider one applies
 
-const mine = kernl.firewall.decisions().filter((decision) => !decision.byRule);
-for (const decision of mine) kernl.firewall.forget(decision.id);
+for (const decision of kernl.firewall.decisions()) kernl.firewall.forget(decision.id);
 ```
 
 A stopped window is removed with reason `firewall` and reported through `host.onRevoked`. Rules are kept at `kernl:firewall-rules:v1` and follow an applet across versions; answers the user asked to keep are at `kernl:firewall-decisions:v1` and are tied to the exact code.
@@ -728,7 +727,7 @@ Removed ([D-056](../decisions.md#d-056)): `runtimeFirewallRules`, `applyRuntimeF
 | `answerFor` | `(summary: Pick<FirewallSummary, 'choices'>, choice: FirewallChoice \| undefined) => ApprovalAnswer` | kehto's answer for the user's choice; a dismissal, or a choice the summary did not offer, cancels and stores nothing. |
 | `createAppletAdmissions` | `(runtime: AdmissionRuntime, now: () => number) => AppletAdmissions` | Admits applets through the firewall before they run: `admit(windowId, summary, environment)` resolves the domains the applet starts with, or throws `denied:firewall` or `unavailable:firewall`; `isCurrent`, `mounted`, `discard`, `onInvalidated`, `close`. |
 | `MAX_UNMOUNTED_PLANS` | `16` | How many planned windows may wait to be mounted; past it the oldest plan is dropped. |
-| `createFirewall` | `(options: FirewallOptions) => KernlFirewall` | The `Firewall` surface over the rules and kehto's grant store (`bridge.runtime.permissions`), plus `touch()` and `close()`. Changing a rule takes back every answer the rules gave that they no longer give. |
+| `createFirewall` | `(options: FirewallOptions) => KernlFirewall` | The `Firewall` surface over the rules and kehto's grant store (`bridge.runtime.permissions`), plus `touch()` and `close()`. Changing a rule tells kehto (`rulesChanged`), which ends the work admitted under the old rules. |
 | `Firewall`, `FirewallRuleTarget`, `FirewallDecision`, `FirewallPrompt`, `FirewallSummary`, `FirewallRequest`, `FirewallApplet`, `FirewallChoice`, `FirewallRules`, `FirewallPermissionsOptions`, `AdmissionRuntime`, `AppletAdmissions`, `FirewallOptions`, `KernlFirewall` | types | |
 
 ### Grants and consent
@@ -886,7 +885,7 @@ Not yet composed by `createKernl`; [Inbox, outbox and finding servers](../concep
 | `DownloadsOptions` | interface | `KernlOptions.downloads`: `{ pageScheme?: () => PageScheme; fetch?: ClientFetch; offer?: boolean }`. `offer` overrides `supportsDomainBindings()`. |
 | `DOWNLOAD_DOMAINS` | `readonly string[]` | `['torrent', 'nzb', 'soulseek']`. |
 | `DOWNLOAD_BINDINGS` | `Readonly<Record<string, DomainBinding>>` | The applet-side binding table for the three domains, one row per operation of each draft's wire table, handed to kehto's namespace prelude. |
-| `supportsDomainBindings` | `(render?) => boolean` | Whether the installed `@kehto/shell` prelude renders a binding it is given ([kehto/web#413](https://github.com/kehto/web/pull/413)). False on `@kehto/shell` 0.35. |
+| `supportsDomainBindings` | `(render?) => boolean` | Whether the installed `@kehto/shell` prelude renders a binding it is given ([kehto/web#413](https://github.com/kehto/web/pull/413)). False on `@kehto/shell` 0.36. |
 | `DomainBinding`, `DomainBindingMethod`, `BoundPreludeOptions` | types | `{ methods; events?; handlers? }`, `{ type; params; reply; result? }`, and kehto's prelude options with `bindings`. Declared here until a released `@kehto/shell` exports the shape. |
 | `PlannedExtensions` | interface | `{ domains: readonly string[]; bindings: Readonly<Record<string, DomainBinding>> }`: domains kernl serves beyond kehto's list, as `PlanMountOptions.extensions` and `LifecycleContext.extensions` take them. |
 | `createStorageSecrets` | `(storage: StorageLike) => SecretsProvider` | The default provider: each secret is one key under `kernl:secrets:v1:`, as typed. `description` is `{ label: 'this device', keeps: 'plain' }`. |

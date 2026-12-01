@@ -68,7 +68,6 @@ interface Fixture {
   event: Event;
   relays: string[];
   filter: NostrFilter;
-  firstQueryTick?: boolean;
   pushed?: Subject<ReqMessage>;
 }
 
@@ -176,12 +175,10 @@ When('its applet queries the tree on {string}', async (world: CoreWorld, relays:
   const s = fixture(world);
   s.current.send({ type: 'outbox.query', id: 'query', filters: s.filter, options: { relays: relayList(relays), timeoutMs: 80 } } as NappletMessage);
   await settle();
-  s.firstQueryTick = s.current.sent.length === 0;
 });
 
-Then('the one-shot query waits for the relay deadline and returns the cached event with its observed hint', async (world: CoreWorld) => {
+Then('the one-shot query answers only after the approved relays, with the cached event and its observed hint', async (world: CoreWorld) => {
   const s = fixture(world);
-  expect(s.firstQueryTick).toBe(true);
   await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)), sidecar: { relayHints: [FIRST] } }] }]);
   expect(s.current.timeline).toEqual([FIRST, SECOND, 'outbox.query.result']);
 });

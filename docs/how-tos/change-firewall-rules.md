@@ -46,12 +46,12 @@ kernl.firewall.setRule({ domain: 'relay' }, undefined);
 kernl.firewall.restoreDefaults();
 
 const subscription = kernl.firewall.decisions$.subscribe((decisions) => {
-  for (const decision of decisions) console.log(decision.catalogId, decision.request.operation, decision.effect, decision.lifetime, decision.byRule);
+  for (const decision of decisions) console.log(decision.catalogId, decision.request.operation, decision.effect, decision.lifetime);
 });
 subscription.unsubscribe();
 
 for (const decision of kernl.firewall.decisions()) {
-  if (!decision.byRule) kernl.firewall.forget(decision.id); // false when the stored copy could not be removed
+  kernl.firewall.forget(decision.id); // false when the stored copy could not be removed
 }
 kernl.firewall.forgetAll();
 ```

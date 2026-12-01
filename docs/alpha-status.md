@@ -62,7 +62,7 @@ kernl's own layers stay in front of kehto where kehto cannot see what they see: 
 
 The intent gap is closed. `@kehto/acl` 0.20.6 maps `intent.deliver` to `intent:read`, so kernl delivers through the runtime's `sendToEligibleNapplet` ([D-037](./decisions.md#d-037)).
 
-One gap is open for the download domains ([D-050](./decisions.md#d-050)). kehto's runtime dispatches a domain it does not build in to a service that lists its message types, but the prelude it injects into an applet builds such a domain as an empty object, and the port the applet talks through is private to that prelude. [kehto/web#413](https://github.com/kehto/web/pull/413) lets a host pass the prelude a binding table per domain; it is not in a release as of `@kehto/shell` 0.35. kernl declares the table's shape locally (`DomainBinding`), asks the installed prelude whether it renders one (`supportsDomainBindings`), and offers the three domains only when it does. No second channel into the applet is built in the meantime.
+One gap is open for the download domains ([D-050](./decisions.md#d-050)). kehto's runtime dispatches a domain it does not build in to a service that lists its message types, but the prelude it injects into an applet builds such a domain as an empty object, and the port the applet talks through is private to that prelude. [kehto/web#413](https://github.com/kehto/web/pull/413) lets a host pass the prelude a binding table per domain; it is not in a release as of `@kehto/shell` 0.36. kernl declares the table's shape locally (`DomainBinding`), asks the installed prelude whether it renders one (`supportsDomainBindings`), and offers the three domains only when it does. No second channel into the applet is built in the meantime.
 
 A fifth observation, not a gap kernl needs closed: the transport internals `createNip5dTransport` and `createShellReadyState` are not exported, so kernl uses `createShellBridge` unchanged.
 
@@ -80,16 +80,16 @@ One mitigation goes beyond kehto: `@kehto/shell` 0.30.0 ships `experimental.nest
 
 | Dependency | Range |
 | --- | --- |
-| `@kehto/acl` | `^0.20.6` |
-| `@kehto/firewall` | `^0.10.0` |
+| `@kehto/acl` | `^0.20.7` (through `@kehto/shell`) |
+| `@kehto/firewall` | `^0.11.0` |
 | `@kehto/rate-limit` | `^0.2.0` |
-| `@kehto/runtime` | `^0.30.1` |
-| `@kehto/shell` | `^0.35.0` |
-| `@kehto/services` | `^0.34.0` |
-| `@kehto/nip` | `^0.8.0` |
+| `@kehto/runtime` | `^0.31.1` |
+| `@kehto/shell` | `^0.36.0` |
+| `@kehto/services` | `^0.36.0` |
+| `@kehto/nip` | `^0.8.1` |
 | `@kehto/wm` | `^0.0.2` |
 | `applesauce-*` | `^7.1.x` (`applesauce-loaders` `^7.2.0`) |
-| `@napplet/core` | `>=0.41.0 <0.42.0` (`@kernlize/core`); `>=0.37.0 <0.42.0` (`@kernlize/guard`, `@kernlize/messaging`) |
-| `@napplet/nap` | `>=0.37.0 <0.41.0` |
+| `@napplet/core` | `>=0.45.0 <0.46.0` (`@kernlize/core`, `@kernlize/kernel`, `@kernlize/modules`); `>=0.37.0 <0.46.0` (`@kernlize/guard`, `@kernlize/messaging`) |
+| `@napplet/nap` | `>=0.37.0 <0.46.0` |
 
 The protocol itself is a draft. NIP-5D is [nostr-protocol/nips PR #2303](https://github.com/nostr-protocol/nips/pull/2303) and the NAP documents live at [napplet/naps](https://github.com/napplet/naps). kernl keeps no local copy of either; see [Spec conformance](./policies/spec-conformance.md).
