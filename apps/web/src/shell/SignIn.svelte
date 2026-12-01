@@ -273,8 +273,9 @@
 </section>
 
 <style>
+  /* The shell root hides overflow, so the screen is exactly its height and scrolls itself (D-084). */
   .signin {
-    min-height: 100%;
+    height: 100%;
     display: grid;
     place-items: center;
     padding: 2rem 1rem;

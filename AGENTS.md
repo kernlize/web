@@ -52,6 +52,7 @@ Code, features, step definitions and docs change in the same PR.
 - `pnpm check:vocabulary` fails if `apps/web` output names a protocol or says "account". Public copy says applet, identity, network, provider, guard; there are no accounts, only identities (D-047).
 - `pnpm check:agent-ready` fails if the built site is missing any agent-discovery artifact.
 - `pnpm check:links` fails if any link in the built site, fragment included, does not resolve under the production host's rules in `scripts/pages-host.mjs`. The preview server uses the same rules; never make it more forgiving than production.
+- Everything the shell shows is reachable with a wheel, a trackpad or a keyboard, at every window size (D-084). Every e2e test fails if the screen it ends on hides content in a box nothing can scroll; a new surface is added to `tests/e2e/reachable-live.spec.ts` in the PR that adds it. Never fix one surface's clip without that check covering it.
 - `pnpm slop` must score 100. `.aislop/config.yml` is pinned; disabling a rule needs a written reason in the config.
 
 ### Code conventions
