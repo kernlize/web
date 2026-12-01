@@ -2,6 +2,7 @@
 "@kernlize/guard": minor
 "@kernlize/kernel": minor
 "@kernlize/core": minor
+"@kernlize/preset": minor
 ---
 
 The guard is the person's setting (D-086). A fresh shell starts in `balanced`; the person can pick any profile the host offers, or `off`, and the choice is remembered under `kernl:guard:v1`. While off, nothing is counted, held or quarantined; the sandbox, frame locks, verified code, firewall and consent stay on.
