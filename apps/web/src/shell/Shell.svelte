@@ -70,6 +70,7 @@
     if (intentReviews.current && !intentReviews.busy && document.activeElement instanceof HTMLIFrameElement) root?.focus();
   });
 
+  const reviewPaused = $derived(!!(consent.current || permissions.current || notifications?.open || firewall.current || replies.current || settings.current || appletLinks.current));
   const phase = $derived(failure !== null ? 'failed' : booted === null ? 'boot' : session === null ? 'signin' : 'desktop');
   const consentTitle = $derived(consent.current ? windows.windows.find((win) => win.plan.summary.identity.hash === consent.current?.summary.applet.hash)?.plan.summary.title ?? 'An applet' : '');
 
@@ -221,9 +222,7 @@
 
   {#if booted && session && intentReviews.current}
     {@const source = intentReviews.current.sourceWindowId}
-    <div inert={!!(consent.current || firewall.current || appletLinks.current || settings.current || replies.current)}>
-      <IntentHandlerReview kernl={booted.kernl} queue={intentReviews} {storage} source={(source && windows.get(source)?.plan.summary.title) || 'An applet'} />
-    </div>
+    <IntentHandlerReview kernl={booted.kernl} queue={intentReviews} {storage} active={!reviewPaused} source={(source && windows.get(source)?.plan.summary.title) || 'An applet'} />
   {/if}
 
   {#if booted && session && replies.current}
