@@ -1,5 +1,6 @@
 <script lang="ts">
   import { GUARD_OFF } from '@kernlize/guard';
+  import type { MitigationDescription } from '@kernlize/guard';
   import type { GuardFacade } from '@kernlize/kernel';
   import { describeGuardEvent, type GuardLog } from './guard-log.svelte';
   import { observe } from './observe.svelte';
@@ -25,10 +26,20 @@
   const choices = $derived([...guard.profiles.map(({ id, summary }) => ({ id, summary })), { id: GUARD_OFF, summary: 'No limits.' }]);
 
   const PROVIDERS = { kehto: 'built into the toolkit', kernl: 'added by kernl', both: 'toolkit and kernl' } as const;
+  // Wide enough for both lists side by side: the protections that are always on start open there, and folded on a phone.
+  const sideBySide = typeof matchMedia === 'function' && matchMedia('(min-width: 900px)').matches;
 
   const titleOf = (windowId: string): string => windows.get(windowId)?.plan.summary.title ?? windowId;
   const timeOf = (at: number): string => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 </script>
+
+{#snippet row(mitigation: MitigationDescription, badge: string)}
+  <details class="shell-card mitigation">
+    <summary><span class="title">{mitigation.title}</span><span class="shell-badge" class:on={badge !== 'off'}>{badge}</span></summary>
+    <p>{mitigation.summary}</p>
+    <span class="shell-badge provider">{PROVIDERS[mitigation.provider]}</span>
+  </details>
+{/snippet}
 
 <Overlay title="Guard" {onclose} wide>
   <section class="shell-section">
@@ -48,30 +59,22 @@
   <div class="protections">
     <section class="shell-section">
       <h3>Limits <span class="shell-muted aside">· set by the profile</span></h3>
-      <ul class="shell-list" data-testid="guard-limits">
+      <ul class="shell-list rows" data-testid="guard-limits">
         {#each limits as mitigation (mitigation.id)}
-          <li class="shell-card mitigation" class:off={!mitigation.enabled}>
-            <h4>{mitigation.title}</h4>
-            <p>{mitigation.summary}</p>
-            <div class="meta">
-              {#if mitigation.limit}<span class="shell-badge">{mitigation.limit}</span>{/if}
-              {#if mitigation.enabled}<span class="shell-badge on">{PROVIDERS[mitigation.provider]}</span>{:else}<span class="shell-badge">off</span>{/if}
-            </div>
-          </li>
+          <li class:off={!mitigation.enabled}>{@render row(mitigation, mitigation.enabled ? (mitigation.limit ?? 'on') : 'off')}</li>
         {/each}
       </ul>
     </section>
     <section class="shell-section">
       <h3>Always on <span class="shell-muted aside">· whatever the setting</span></h3>
-      <ul class="shell-list" data-testid="mitigations">
-        {#each always as mitigation (mitigation.id)}
-          <li class="shell-card mitigation">
-            <h4>{mitigation.title}</h4>
-            <p>{mitigation.summary}</p>
-            <div class="meta"><span class="shell-badge on">{PROVIDERS[mitigation.provider]}</span></div>
-          </li>
-        {/each}
-      </ul>
+      <details class="always" open={sideBySide}>
+        <summary class="shell-muted">{always.length} protections</summary>
+        <ul class="shell-list rows" data-testid="mitigations">
+          {#each always as mitigation (mitigation.id)}
+            <li>{@render row(mitigation, 'on')}</li>
+          {/each}
+        </ul>
+      </details>
     </section>
   </div>
   <section class="shell-section">
@@ -130,13 +133,59 @@
     font-weight: 400;
   }
 
-  .mitigation.off {
+  .rows {
+    gap: 0.4rem;
+  }
+
+  .mitigation {
+    display: block;
+    padding: 0.55rem 0.8rem;
+  }
+
+  .mitigation summary {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.3rem 0.6rem;
+    min-height: 2rem;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .mitigation summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .mitigation .title {
+    flex: 1 1 12rem;
+    font-size: 0.88rem;
+  }
+
+  .mitigation summary .shell-badge {
+    max-width: 100%;
+    white-space: normal;
+    border-radius: 8px;
+  }
+
+  .mitigation p {
+    margin: 0.5rem 0;
+    font-size: 0.85rem;
+    color: var(--ink-muted);
+  }
+
+  .off .mitigation {
     border-style: dashed;
   }
 
-  .mitigation.off h4,
-  .mitigation.off p {
+  .off .mitigation .title {
     color: var(--ink-muted);
+  }
+
+  .always summary {
+    cursor: pointer;
+    font-size: 0.85rem;
+    margin-bottom: 0.5rem;
   }
 
   .profile {
@@ -172,16 +221,6 @@
     font-size: 0.8rem;
   }
 
-  .mitigation .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.4rem;
-  }
-
-  .mitigation .meta .shell-badge {
-    white-space: normal;
-    max-width: 100%;
-  }
 
   .count {
     font-size: 0.8rem;
