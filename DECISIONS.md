@@ -647,7 +647,7 @@ NZB, Soulseek and mail stay hand-off. Running them inside kernl needs something 
 - **Offered only where it can work.** The domain is offered when the page has `RTCPeerConnection` (or the host passes `directConnections.createPeer`). An applet's frame has none of its own (security posture rule 16); the connection is the shell's.
 - **Relays and helpers are the host's, unless the person chooses (D-043).** `directConnections.relays`, else the `super` tier. `directConnections.iceServers` is empty by default, so only people who can reach each other's devices connect; a host that runs or trusts STUN or TURN servers names them, and the prompt lists them. An applet names neither.
 - **Bounds, as Paja's:** four sessions a window, eight peers a session, reliable ordered JSON of at most 16 KiB a message. A session hears at most 32 signals a second, a peer at most 240 messages or 512 KiB a second, and a peer that never connects is let go after 45 seconds.
-- **Differences from Paja.** No account-signed profile. A pinned version's rooms are its own: kernl keys rooms by the catalogue id, and a snapshot's does not name the applet it pins. The session result carries no `ordered` or `maxPayloadBytes`, which `@napplet/core` 0.41 does not define.
+- **Differences from Paja.** No account-signed profile. A pinned version's rooms are its own: kernl keys rooms by the catalogue id, and a snapshot's does not name the applet it pins. The session result carries no `ordered` or `maxPayloadBytes`, which `@napplet/core` 0.41 did not define; 0.45 defines both as optional, and carrying them is a separate change.
 
 **Consequences.** Room applets run. They meet the same rooms in Paja only when both shells introduce people through the same servers: kernl defaults to its general servers and Paja to what its operator configured, so by default they do not. The person decides each session knowing what the other side learns. Without ICE servers, people on different networks usually do not connect; that is the host's choice to change. What applets send each other is beyond the guard, which the prompt says; the grant and the per-session question are what bound it.
 
@@ -1387,6 +1387,6 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 - **INC is by endpoint id.** kernl never addressed a peer by `d` tag. `inc-endpoints.feature` mounts two windows of one applet and checks that the `sender` one learns is what reaches the other, and that the `d` tag does not.
 - **Service advertisement.** The kernel merges module services into the registry before `createShellBridge`, so every one is advertised without `registerService`.
 
-**Consequences.** A host that read `byRule` to hide rule answers reads every decision as the person's. kernl's published packages accept `@napplet/core` up to 0.45; core, kernel and modules need 0.45.
+**Consequences.** A host that read `byRule` to hide rule answers reads every decision as the person's. Any rule change, even one that loosens, closes every open applet's live operations and pending questions, which kehto re-decides under the new rules: a subscription an applet holds is closed and must be opened again. kernl's published packages accept `@napplet/core` up to 0.45; core, kernel and modules need 0.45.
 
 **Reversal cost.** Low: the firewall change is two calls, and the rest is kehto's.

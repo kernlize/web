@@ -1,5 +1,5 @@
 import { EventStore } from 'applesauce-core';
-import { merge, Subject } from 'rxjs';
+import { merge, Observable, Subject } from 'rxjs';
 import type { ApprovalSignal, RelayEventResult, ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import type { NappletMessage, NostrFilter } from '@napplet/core';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
@@ -69,6 +69,7 @@ interface Fixture {
   relays: string[];
   filter: NostrFilter;
   pushed?: Subject<ReqMessage>;
+  held?: Subject<void>;
 }
 
 const worlds = new WeakMap<CoreWorld, Fixture>();
@@ -169,6 +170,29 @@ When(/^an Outbox read changes its (.+)$/u, async (world: CoreWorld, boundary: st
 
 Then('no cached Outbox event is sent', (world: CoreWorld) => {
   expect(results(fixture(world))).toEqual([]);
+});
+
+Given('{string} holds back the end of its stored events', (world: CoreWorld, relay: string) => {
+  const s = fixture(world);
+  const req = s.current.pool.req.bind(s.current.pool);
+  s.held = new Subject<void>();
+  const release = s.held;
+  s.current.pool.req = (...args) => new Observable<ReqMessage>((observer) => {
+    const upstream = (req(...args) as Observable<ReqMessage>).subscribe((message) => {
+      if (message.type === 'EOSE' && message.from === relay) release.subscribe(() => observer.next(message));
+      else observer.next(message);
+    });
+    return () => upstream.unsubscribe();
+  }) as ReturnType<typeof req>;
+});
+
+When('the held relay ends its stored events', async (world: CoreWorld) => {
+  fixture(world).held?.next();
+  await settle();
+});
+
+Then('the applet has had no answer to its query', (world: CoreWorld) => {
+  expect(fixture(world).current.sent).toEqual([]);
 });
 
 When('its applet queries the tree on {string}', async (world: CoreWorld, relays: string) => {

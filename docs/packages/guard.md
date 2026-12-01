@@ -9,7 +9,7 @@ Ingress flood control, visibility gating, focus-aware rate limiter, CSP profile 
 | Version | `0.4.0` |
 | Entry | `./dist/index.js`, types `./dist/index.d.ts` |
 | Dependencies | `@kehto/rate-limit ^0.2.0` |
-| Peer dependencies | `@napplet/core >=0.37.0 <0.42.0` |
+| Peer dependencies | `@napplet/core >=0.37.0 <0.46.0` |
 | Side effects | none |
 
 ## Install
