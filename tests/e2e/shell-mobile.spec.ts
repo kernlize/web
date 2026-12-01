@@ -34,12 +34,14 @@ async function everySettingsSectionFits(page: Page, settings: Locator): Promise<
 test('at 390px the shell fits the screen and every panel is reachable', async ({ page }) => {
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
-  await expect(page.getByText('No applets open.')).toBeInViewport({ ratio: 1 });
-  // A phone has no Alt key: the empty desktop points at the button only.
-  expect(await page.locator('.empty').innerText()).not.toContain('Alt');
+  const launch = page.locator('.empty').getByRole('button', { name: 'Open an applet' });
+  await expect(launch).toHaveText('Open an applet');
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.empty p')).toBeHidden();
+  await expect(page.locator('.status-bar').getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
   await noHorizontalOverflow(page, 'empty desktop');
 
-  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await launch.click();
   await page.getByRole('listitem').filter({ hasText: 'Pulse' }).getByRole('button', { name: 'Open' }).click();
   await page.getByRole('checkbox', { name: /network/ }).check();
   await page.getByRole('button', { name: 'Run' }).click();
@@ -53,6 +55,7 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
   // The guard is a sheet and Settings is a window; on a phone both take the whole width.
   const menu = page.getByRole('button', { name: /^Menu/ });
   await menu.click();
+  await expect(page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: 'Open an applet' })).toBeVisible();
   await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: 'Switch to Pulse' }).click();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   for (const [entry, heading, role, name] of [[/^Guard/, 'Guard', 'dialog', 'Guard'], [/^Settings$/, 'Settings', 'region', 'Settings window']] as const) {
@@ -85,7 +88,8 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
   const bar = page.locator('.status-bar');
-  await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  await expect(page.locator('.empty button')).toBeVisible();
+  await expect(bar.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
   await expect(bar.getByText('Workspace 1', { exact: false })).toHaveCount(0);
   await bar.getByRole('button', { name: /^Menu/ }).click();
   const sheet = bar.getByRole('navigation', { name: 'Shell menu' });
@@ -93,6 +97,8 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await sheet.getByRole('button', { name: 'Layout: floating' }).click();
   await expect(sheet).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator('.empty button')).toBeHidden();
+  await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Layout: tiled/ })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
 });

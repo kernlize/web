@@ -281,7 +281,8 @@
 
     {#if windows.listed.length === 0}
       <div class="empty">
-        <p class="shell-muted">No applets open.{' '}<span class="with-keyboard">Press <kbd>Alt</kbd> + <kbd>/</kbd> or use the button above.</span><span class="touch">Use the button above.</span></p>
+        <p class="shell-muted">No applets open. Press <kbd>Alt</kbd> + <kbd>/</kbd> or use the button above.</p>
+        <button type="button" class="shell-button primary" onclick={() => openLauncher()}>Open an applet</button>
       </div>
     {/if}
 
@@ -337,18 +338,15 @@
     text-align: center;
   }
 
-  .touch {
+  .empty button,
+  .desktop:has(> :global(.status-bar.compact)) .empty p {
     display: none;
   }
 
-  @media (max-width: 720px) {
-    .with-keyboard {
-      display: none;
-    }
-
-    .touch {
-      display: inline;
-    }
+  .desktop:has(> :global(.status-bar.compact)) .empty button {
+    display: inline-flex;
+    min-height: 44px;
+    pointer-events: auto;
   }
 
   kbd {
