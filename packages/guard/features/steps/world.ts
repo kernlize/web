@@ -7,6 +7,7 @@ import type {
   GuardDisposition,
   GuardEnvelope,
   GuardEvent,
+  GuardProfileDefinition,
   IngressGuard,
   MitigationDescription,
   RateVerdict,
@@ -30,6 +31,8 @@ export interface GuardScratch {
   csp?: AppletCsp;
   rendered?: string;
   mitigations?: readonly MitigationDescription[];
+  profiles?: readonly GuardProfileDefinition[];
+  refusal?: string;
 }
 
 export interface GuardWorld {

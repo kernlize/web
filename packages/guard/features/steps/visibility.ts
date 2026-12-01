@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
-import { createGuardConfig, createVisibilityGate, type GuardProfile, type OpClass, type WindowVisibility } from '@kernlize/guard';
+import { createGuardConfig, createVisibilityGate, type DefaultGuardProfile, type OpClass, type WindowVisibility } from '@kernlize/guard';
 import { scratch, type GuardWorld } from './world.js';
 
 const STATES: Readonly<Record<string, WindowVisibility>> = {
@@ -21,7 +21,7 @@ function state(name: string): WindowVisibility {
   return found;
 }
 
-Given('a guard visibility gate using the {string} profile', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard visibility gate using the {string} profile', (world: GuardWorld, profile: DefaultGuardProfile) => {
   const s = scratch(world);
   s.gate = createVisibilityGate({
     config: createGuardConfig(profile),
@@ -31,7 +31,7 @@ Given('a guard visibility gate using the {string} profile', (world: GuardWorld, 
   });
 });
 
-Given('a guard visibility gate using the {string} profile without a resolver', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard visibility gate using the {string} profile without a resolver', (world: GuardWorld, profile: DefaultGuardProfile) => {
   const s = scratch(world);
   s.gate = createVisibilityGate({ config: createGuardConfig(profile), now: () => s.clock, onEvent: (event) => s.events.push(event) });
 });
@@ -76,6 +76,6 @@ When('the guard gate forgets window {string}', (world: GuardWorld, windowId: str
   gate(world).forget(windowId);
 });
 
-Given('a guard visibility gate using the {string} profile with default options', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard visibility gate using the {string} profile with default options', (world: GuardWorld, profile: DefaultGuardProfile) => {
   scratch(world).gate = createVisibilityGate({ config: createGuardConfig(profile) });
 });

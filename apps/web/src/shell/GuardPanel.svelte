@@ -1,32 +1,30 @@
 <script lang="ts">
-  import { GUARD_PROFILES, type GuardProfile } from '@kernlize/guard';
-  import type { ShellKernl } from './contract';
+  import { GUARD_OFF } from '@kernlize/guard';
+  import type { GuardFacade } from '@kernlize/kernel';
   import { describeGuardEvent, type GuardLog } from './guard-log.svelte';
   import { observe } from './observe.svelte';
   import Overlay from './Overlay.svelte';
   import type { WindowStore } from './window-store.svelte';
 
   interface Props {
-    kernl: ShellKernl;
+    guard: GuardFacade;
     guardLog: GuardLog;
     windows: WindowStore;
     onclose: () => void;
   }
 
-  const { kernl, guardLog, windows, onclose }: Props = $props();
-  const profile = observe(kernl.guard.profile$, kernl.guard.config.profile);
-  $effect(() => profile.stop);
+  const { guard, guardLog, windows, onclose }: Props = $props();
+  const setting = observe(guard.profile$, guard.setting);
+  $effect(() => setting.stop);
   const mitigations = $derived.by(() => {
-    void profile.value;
-    return kernl.guard.mitigations();
+    void setting.value;
+    return guard.mitigations();
   });
+  const limits = $derived(mitigations.filter((mitigation) => mitigation.scope === 'limit'));
+  const always = $derived(mitigations.filter((mitigation) => mitigation.scope === 'always'));
+  const choices = $derived([...guard.profiles.map(({ id, summary }) => ({ id, summary })), { id: GUARD_OFF, summary: 'No limits.' }]);
 
   const PROVIDERS = { kehto: 'built into the toolkit', kernl: 'added by kernl', both: 'toolkit and kernl' } as const;
-  const PROFILE_HELP: Readonly<Record<GuardProfile, string>> = {
-    strict: 'Every protection at its tightest. Where kernl starts.',
-    balanced: 'Twice the budgets. For applets that legitimately do a lot.',
-    relaxed: 'Three times the budgets. Nothing is switched off.',
-  };
 
   const titleOf = (windowId: string): string => windows.get(windowId)?.plan.summary.title ?? windowId;
   const timeOf = (at: number): string => new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -37,30 +35,45 @@
     <h3>Profile</h3>
     <fieldset class="profiles">
       <legend class="visually-hidden">Guard profile</legend>
-      {#each GUARD_PROFILES as candidate (candidate)}
-        <label class="profile" class:active={profile.value === candidate}>
-          <input type="radio" name="guard-profile" value={candidate} checked={profile.value === candidate} onchange={() => kernl.guard.setProfile(candidate)} />
-          <span class="name">{candidate}{candidate === 'strict' ? ' (default)' : ''}</span>
-          <small>{PROFILE_HELP[candidate]}</small>
+      {#each choices as candidate (candidate.id)}
+        <label class="profile" class:active={setting.value === candidate.id}>
+          <input type="radio" name="guard-profile" value={candidate.id} checked={setting.value === candidate.id} onchange={() => guard.setProfile(candidate.id)} />
+          <span class="name">{candidate.id}</span>
+          <small>{candidate.summary}</small>
         </label>
       {/each}
     </fieldset>
+    <p class="shell-muted remembered">Remembered on this device. Starts at {guard.initial}.</p>
   </section>
-  <section class="shell-section">
-    <h3>Protections</h3>
-    <ul class="shell-list" data-testid="mitigations">
-      {#each mitigations as mitigation (mitigation.id)}
-        <li class="shell-card mitigation">
-          <h4>{mitigation.title}</h4>
-          <p>{mitigation.summary}</p>
-          <div class="meta">
-            {#if mitigation.limit}<span class="shell-badge">{mitigation.limit}</span>{/if}
-            <span class="shell-badge on">{PROVIDERS[mitigation.provider]}</span>
-          </div>
-        </li>
-      {/each}
-    </ul>
-  </section>
+  <div class="protections">
+    <section class="shell-section">
+      <h3>Limits <span class="shell-muted aside">· set by the profile</span></h3>
+      <ul class="shell-list" data-testid="guard-limits">
+        {#each limits as mitigation (mitigation.id)}
+          <li class="shell-card mitigation" class:off={!mitigation.enabled}>
+            <h4>{mitigation.title}</h4>
+            <p>{mitigation.summary}</p>
+            <div class="meta">
+              {#if mitigation.limit}<span class="shell-badge">{mitigation.limit}</span>{/if}
+              {#if mitigation.enabled}<span class="shell-badge on">{PROVIDERS[mitigation.provider]}</span>{:else}<span class="shell-badge">off</span>{/if}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+    <section class="shell-section">
+      <h3>Always on <span class="shell-muted aside">· not part of the guard</span></h3>
+      <ul class="shell-list" data-testid="mitigations">
+        {#each always as mitigation (mitigation.id)}
+          <li class="shell-card mitigation">
+            <h4>{mitigation.title}</h4>
+            <p>{mitigation.summary}</p>
+            <div class="meta"><span class="shell-badge on">{PROVIDERS[mitigation.provider]}</span></div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+  </div>
   <section class="shell-section">
     <h3>Recent events <span class="shell-muted count">({guardLog.total} this session)</span></h3>
     {#if guardLog.events.length}
@@ -86,8 +99,38 @@
 
   @media (min-width: 640px) {
     .profiles {
-      grid-template-columns: repeat(3, 1fr);
+      grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     }
+  }
+
+  .remembered {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+  }
+
+  .protections {
+    display: grid;
+    gap: 0 1.5rem;
+  }
+
+  @media (min-width: 900px) {
+    .protections {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  .aside {
+    font-size: 0.8rem;
+    font-weight: 400;
+  }
+
+  .mitigation.off {
+    border-style: dashed;
+  }
+
+  .mitigation.off h4,
+  .mitigation.off p {
+    color: var(--ink-muted);
   }
 
   .profile {

@@ -17,7 +17,7 @@ const MISBEHAVING_APPLET = `<!doctype html><html><head><meta charset="utf-8"><ti
 <script>
 document.getElementById('post').addEventListener('click', () => window.parent.postMessage({ type: 'debug.log' }, '*'));
 document.getElementById('flood').addEventListener('click', () => {
-  for (let i = 0; i < 320; i += 1) window.napplet.storage.getItem('k').catch(() => undefined);
+  for (let i = 0; i < 480; i += 1) window.napplet.storage.getItem('k').catch(() => undefined);
 });
 </script></body></html>`;
 
@@ -79,6 +79,6 @@ test('an applet that floods the shell is stopped with the limit it crossed', asy
   const window = stopped(page);
   await expect(window.getByTestId('stop-words')).toHaveText('It sent too many messages.');
   await window.getByText('Details').click();
-  await expect(window.locator('dd')).toContainText(['The applet', '300 messages in 10 s · strict', 'Reload it, or loosen the guard profile.', 'quarantine']);
+  await expect(window.locator('dd')).toContainText(['The applet', '420 messages in 10 s · balanced', 'Reload it, or loosen the guard profile.', 'quarantine']);
   await proof(page, '03-quarantine-details');
 });

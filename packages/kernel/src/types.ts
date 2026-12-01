@@ -9,7 +9,7 @@ import type { CvmRegistryFamily } from '@kehto/services';
 import type { AppletMessage } from './applets/traffic.js';
 import type { NappletArtifactCache, NappletManifest } from '@kehto/nip/5d';
 import type { IntentBehavior, IntentResult, NostrEvent } from '@napplet/core';
-import type { GuardConfig, GuardEvent, GuardProfile, MitigationDescription, WindowVisibility } from '@kernlize/guard';
+import type { GuardConfig, GuardEvent, GuardProfile, GuardProfileDefinition, MitigationDescription, WindowVisibility } from '@kernlize/guard';
 import type { NoticeKind, NotificationHandle, ShellNotice } from './notifications/types.js';
 import type { ClientFetch, PageScheme } from '@kernlize/bridges';
 import type { SecretsDescription, SecretsProvider } from './secrets/secrets.js';
@@ -442,7 +442,8 @@ export interface KernlHost {
 export interface KernelBaseOptions {
   readonly host: KernlHost;
   readonly relays?: Partial<Record<RelayTier, readonly string[]>>;
-  readonly guard?: { readonly profile?: GuardProfile };
+  /** The guard's profiles and where a fresh shell starts; `false` builds the shell with no guard at all (D-086). */
+  readonly guard?: GuardOptions | false;
   /** Supplied by the app so it can register its own account types first. */
   readonly accounts?: AccountManager;
   readonly eventStore?: EventStore;
@@ -517,11 +518,32 @@ export interface Intents {
   open(convention: string, options?: { readonly payload?: unknown; readonly behavior?: IntentBehavior }): Promise<IntentResult>;
 }
 
+/** What a host chooses about the guard when it builds the shell (D-086). */
+export interface GuardOptions {
+  /** The profiles the person picks from, in order; kernl's three when left out. `off` is offered beside them. */
+  readonly profiles?: readonly GuardProfileDefinition[];
+  /** Where a fresh shell starts: a profile id or `off`. `balanced` for kernl's profiles, else the first listed. */
+  readonly initial?: GuardProfile;
+}
+
 /** The guard as the UI sees it. */
 export interface GuardFacade {
-  readonly config: GuardConfig;
+  /** The profiles on offer, in order; `off` is offered beside them. */
+  readonly profiles: readonly GuardProfileDefinition[];
+  /** Where a fresh shell starts, before the person has chosen. */
+  readonly initial: GuardProfile;
+  /** The setting in force: a profile id or `off`. */
+  readonly setting: GuardProfile;
+  /** The limits in force, or `null` while the guard is off. */
+  readonly config: GuardConfig | null;
+  /** The setting in force, then each change. */
   readonly profile$: Observable<GuardProfile>;
-  setProfile(profile: GuardProfile): void;
+  /**
+   * Switch to a profile, or to `off`, and remember it for the next boot. A profile change drops the
+   * window-level messages the guard held and restarts its counters; `off` hands them on.
+   * Throws `invalid:guard-profile:<id>` for a setting not on offer.
+   */
+  setProfile(setting: GuardProfile): void;
   readonly events$: Observable<GuardEvent>;
   mitigations(): readonly MitigationDescription[];
   /** Lift quarantine for a window after the user chose to. */
@@ -537,7 +559,8 @@ export interface Kernel {
   readonly eventStore: EventStore;
   readonly pool: RelayPool;
   readonly bridge: ShellBridge;
-  readonly guard: GuardFacade;
+  /** `null` when the host built the shell with `guard: false`. */
+  readonly guard: GuardFacade | null;
   /**
    * Every message between this shell's applets and itself, both ways, on the window and on the
    * port. Envelopes can hold private messages and signed events: a host keeps them in memory only.

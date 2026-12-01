@@ -1,9 +1,8 @@
-import { BehaviorSubject, Subject, type Observable } from 'rxjs';
+import { Subject, type Observable } from 'rxjs';
 import type { NappletMessageDecision } from '@kehto/shell';
 import {
   classifyEnvelope,
   createFocusRateLimiter,
-  createGuardConfig,
   createIngressGuard,
   createVisibilityGate,
   estimateEnvelopeSize,
@@ -13,7 +12,6 @@ import {
   type GuardDisposition,
   type GuardEnvelope,
   type GuardEvent,
-  type GuardProfile,
   type IngressGuard,
   type OpClass,
   type VisibilityGate,
@@ -30,15 +28,17 @@ export interface WindowResolution {
 
 /** Options for {@link createGuardPipeline}. */
 export interface GuardPipelineOptions {
-  readonly config: GuardConfig;
+  /** The limits in force, or `null` while the guard is off (D-086). */
+  readonly config: GuardConfig | null;
   readonly now?: () => number;
   /** Receives every guard event from every layer. */
   readonly onEvent?: (event: GuardEvent) => void;
   /**
    * Called once when a window crosses the quarantine threshold; kernl revokes it here, before the
-   * triggering envelope is dispatched. `reason` is the guard's: `flood:quarantine` or `flood:hidden-resource`.
+   * triggering envelope is dispatched. `reason` is the guard's: `flood:quarantine` or `flood:hidden-resource`;
+   * `config` is the one whose limit was crossed.
    */
-  readonly onQuarantine?: (windowId: string, napplet: string, reason: string) => void;
+  readonly onQuarantine?: (windowId: string, napplet: string, reason: string, config: GuardConfig) => void;
   /** Visibility for a window the pipeline has not been told about yet. */
   readonly getVisibility?: (windowId: string) => WindowVisibility;
   /** Called when a window becomes visible; kernl releases the port envelopes kehto held for it here. */
@@ -58,12 +58,16 @@ interface Pending {
 
 /** The composed guard the shell puts in front of kehto's bridge. */
 export interface GuardPipeline {
-  readonly config: GuardConfig;
-  readonly profile$: Observable<GuardProfile>;
+  /** The limits in force, or `null` while the guard is off. */
+  readonly config: GuardConfig | null;
   /** A window whose reported focus changed, after the guard updated its answer. */
   readonly focusChanges$: Observable<string>;
-  /** Rebuild every layer for a profile. Held messages are dropped; counters restart. */
-  setProfile(profile: GuardProfile): void;
+  /**
+   * Rebuild every layer for a configuration; held messages are dropped and counters restart.
+   * `null` turns the limits off: what was held is handed on, and every message passes from then on
+   * except a forwarded key's repeat and an early keymap, which are the person's, not the guard's (D-054, D-086).
+   */
+  setConfig(config: GuardConfig | null): void;
   /**
    * Admit, hold or drop one window-level message. Messages from unregistered
    * windows are forwarded so the bridge can report them as unrouted.
@@ -94,6 +98,7 @@ export interface GuardPipeline {
 }
 
 interface Layers {
+  config: GuardConfig;
   ingress: IngressGuard;
   gate: VisibilityGate;
   rateLimiter: FocusRateLimiter;
@@ -157,6 +162,9 @@ function take(queue: Map<string, Pending[]>, windowId: string, count: number): P
  */
 const KEYMAP_HOLD_MS = 1000;
 
+/** A window nobody has reported on yet counts as visible and unfocused, as the visibility gate counts it. */
+const UNKNOWN_VISIBILITY: WindowVisibility = { visible: true, focused: false };
+
 /**
  * What the pipeline does with shortcut traffic before the guard counts anything
  * (D-054). A held key is the person's typing, not the applet's traffic, so its
@@ -219,40 +227,49 @@ function trackQuarantines(sink: ((event: GuardEvent) => void) | undefined): { re
  */
 export function createGuardPipeline(options: GuardPipelineOptions): GuardPipeline {
   let config = options.config;
-  const profile$ = new BehaviorSubject<GuardProfile>(config.profile);
   const clock = options.now ?? Date.now;
   const focusChanges$ = new Subject<string>();
   const known = new Map<string, WindowVisibility>();
   const heldByIngress = new Map<string, Pending[]>();
   const heldByGate = new Map<string, Pending[]>();
   const handOn = (windowId: string): void => options.onRelease?.(windowId);
-  // A hidden window's envelopes stay held; becoming visible hands them on with the keymap.
-  const keys = createKeyTraffic(() => KEYMAP_HOLD_MS, (windowId) => visibilityOf(windowId).visible && handOn(windowId));
+  // A hidden window's envelopes stay held while the guard is on; becoming visible hands them on with the keymap.
+  const keys = createKeyTraffic(() => KEYMAP_HOLD_MS, (windowId) => (!layers || visibilityOf(windowId).visible) && handOn(windowId));
   const quarantines = trackQuarantines(options.onEvent);
-  const layerOptions = () => ({
-    config,
+  const layerOptions = (limits: GuardConfig) => ({
+    config: limits,
     ...(options.now ? { now: options.now } : {}),
     onEvent: quarantines.onEvent,
   });
   // The gate only asks for the applet while `defer` runs, which always follows `admit`.
   let deferring = '';
-  const buildLayers = (): Layers => ({
-    ingress: createIngressGuard(layerOptions()),
-    gate: createVisibilityGate({ ...layerOptions(), nappletFor: () => deferring }),
-    rateLimiter: createFocusRateLimiter(layerOptions()),
-  });
-  let layers = buildLayers();
+  const buildLayers = (limits: GuardConfig | null): Layers | null => {
+    if (!limits) return null;
+    const built: Layers = {
+      config: limits,
+      ingress: createIngressGuard(layerOptions(limits)),
+      gate: createVisibilityGate({ ...layerOptions(limits), nappletFor: () => deferring }),
+      rateLimiter: createFocusRateLimiter(layerOptions(limits)),
+    };
+    for (const [windowId, visibility] of known) built.gate.setVisibility(windowId, visibility);
+    return built;
+  };
+  let layers = buildLayers(config);
 
   function visibilityOf(windowId: string): WindowVisibility {
-    if (!known.has(windowId) && options.getVisibility) {
-      const visibility = options.getVisibility(windowId);
-      known.set(windowId, visibility);
-      layers.gate.setVisibility(windowId, visibility);
-    }
-    return layers.gate.getVisibility(windowId);
+    const seen = known.get(windowId);
+    if (seen || !options.getVisibility) return seen ?? UNKNOWN_VISIBILITY;
+    const visibility = options.getVisibility(windowId);
+    known.set(windowId, visibility);
+    layers?.gate.setVisibility(windowId, visibility);
+    return visibility;
   }
 
   function pastGate(windowId: string, pending: Pending): GuardDisposition {
+    if (!layers) {
+      pending.forward(pending.event);
+      return 'pass';
+    }
     const opClass = classifyEnvelope(pending.envelope);
     if (layers.gate.shouldDefer(windowId, opClass)) {
       deferring = pending.napplet;
@@ -260,50 +277,60 @@ export function createGuardPipeline(options: GuardPipelineOptions): GuardPipelin
       push(heldByGate, windowId, pending);
       return 'defer';
     }
-    return pastRateLimiter(windowId, pending);
+    return pastRateLimiter(windowId, pending, layers.rateLimiter);
   }
 
-  function pastRateLimiter(windowId: string, pending: Pending): GuardDisposition {
-    const result = layers.rateLimiter.observe(windowId, pending.napplet, pending.envelope, visibilityOf(windowId));
+  function pastRateLimiter(windowId: string, pending: Pending, rateLimiter: FocusRateLimiter): GuardDisposition {
+    const result = rateLimiter.observe(windowId, pending.napplet, pending.envelope, visibilityOf(windowId));
     if (result.decision !== 'pass') return 'reject';
     pending.forward(pending.event);
     return 'pass';
   }
 
-  function admit(windowId: string, napplet: string, envelope: GuardEnvelope, admitOptions?: AdmitOptions): GuardDisposition {
-    const disposition = layers.ingress.admit(windowId, napplet, envelope, visibilityOf(windowId), admitOptions);
-    if (disposition === 'quarantine') options.onQuarantine?.(windowId, napplet, quarantines.reason());
+  function admit(active: Layers, port: Omit<PortEnvelope, 'visibility'>, admitOptions?: AdmitOptions): GuardDisposition {
+    const { windowId, napplet, envelope } = port;
+    const disposition = active.ingress.admit(windowId, napplet, envelope, visibilityOf(windowId), admitOptions);
+    if (disposition === 'quarantine') options.onQuarantine?.(windowId, napplet, quarantines.reason(), active.config);
     return disposition;
   }
 
-  function holdPort(port: PortEnvelope, opClass: OpClass): NappletMessageDecision {
-    const { windowId, napplet } = port;
-    deferring = napplet;
-    if (!layers.gate.defer(windowId, port.envelope)) return 'drop';
-    options.onEvent?.({ disposition: 'defer', windowId, napplet, opClass, reason: `hidden:${opClass}`, at: clock() });
-    return 'defer';
+  function holdPort(gate: VisibilityGate): HoldPort {
+    return (port, opClass) => {
+      const { windowId, napplet } = port;
+      deferring = napplet;
+      if (!gate.defer(windowId, port.envelope)) return 'drop';
+      options.onEvent?.({ disposition: 'defer', windowId, napplet, opClass, reason: `hidden:${opClass}`, at: clock() });
+      return 'defer';
+    };
   }
 
   function drainAll(windowId: string): void {
+    if (!layers) return;
     const released = layers.ingress.drain(windowId).length;
     for (const pending of take(heldByIngress, windowId, released)) pastGate(windowId, pending);
     const visible = layers.gate.drain(windowId).length;
-    for (const pending of take(heldByGate, windowId, visible)) pastRateLimiter(windowId, pending);
+    for (const pending of take(heldByGate, windowId, visible)) pastRateLimiter(windowId, pending, layers.rateLimiter);
+  }
+
+  /** Turning the limits off hands on what they held, window messages first, then what kehto holds. */
+  function handOnEverything(): void {
+    for (const queue of [heldByIngress, heldByGate]) {
+      for (const list of queue.values()) for (const pending of list) pending.forward(pending.event);
+    }
+    for (const windowId of known.keys()) if (!keys.holding(windowId)) handOn(windowId);
   }
 
   return {
     get config() {
       return config;
     },
-    profile$,
     focusChanges$: focusChanges$.asObservable(),
-    setProfile(profile) {
-      config = createGuardConfig(profile);
-      layers = buildLayers();
+    setConfig(next) {
+      if (!next) handOnEverything();
+      config = next;
+      layers = buildLayers(next);
       heldByIngress.clear();
       heldByGate.clear();
-      for (const [windowId, visibility] of known) layers.gate.setVisibility(windowId, visibility);
-      profile$.next(profile);
     },
     handleWindowMessage(event, resolveWindow, forward) {
       const resolved = resolveWindow(event);
@@ -313,7 +340,8 @@ export function createGuardPipeline(options: GuardPipelineOptions): GuardPipelin
       }
       const { windowId, napplet } = resolved;
       const pending: Pending = { event, napplet, envelope: toEnvelope(event.data), forward };
-      const disposition = admit(windowId, napplet, pending.envelope);
+      if (!layers) return pastGate(windowId, pending);
+      const disposition = admit(layers, { windowId, napplet, envelope: pending.envelope });
       if (disposition === 'defer') push(heldByIngress, windowId, pending);
       return disposition === 'pass' ? pastGate(windowId, pending) : disposition;
     },
@@ -321,14 +349,15 @@ export function createGuardPipeline(options: GuardPipelineOptions): GuardPipelin
       const visibility = visibilityOf(windowId);
       const shortcut = keys.decide(windowId, message, visibility.focused, clock());
       if (shortcut) return shortcut;
+      if (!layers) return 'dispatch';
       const envelope = toEnvelope(message);
       const port: PortEnvelope = { windowId, napplet, envelope, visibility };
-      return judgePort(port, admit(windowId, napplet, envelope, { hold: false }), layers.rateLimiter, holdPort);
+      return judgePort(port, admit(layers, port, { hold: false }), layers.rateLimiter, holdPort(layers.gate));
     },
     setVisibility(windowId, visibility) {
       const previousFocus = known.get(windowId)?.focused;
       known.set(windowId, visibility);
-      layers.gate.setVisibility(windowId, visibility);
+      layers?.gate.setVisibility(windowId, visibility);
       if (previousFocus !== visibility.focused) focusChanges$.next(windowId);
       if (!visibility.visible) return;
       drainAll(windowId);
@@ -336,12 +365,12 @@ export function createGuardPipeline(options: GuardPipelineOptions): GuardPipelin
       if (!keys.holding(windowId)) handOn(windowId);
     },
     getVisibility: visibilityOf,
-    release: (windowId) => layers.ingress.release(windowId),
-    isQuarantined: (windowId) => layers.ingress.isQuarantined(windowId),
+    release: (windowId) => layers?.ingress.release(windowId),
+    isQuarantined: (windowId) => layers?.ingress.isQuarantined(windowId) ?? false,
     forget(windowId) {
-      layers.ingress.forget(windowId);
-      layers.gate.forget(windowId);
-      layers.rateLimiter.forget(windowId);
+      layers?.ingress.forget(windowId);
+      layers?.gate.forget(windowId);
+      layers?.rateLimiter.forget(windowId);
       keys.forget(windowId);
       heldByIngress.delete(windowId);
       heldByGate.delete(windowId);

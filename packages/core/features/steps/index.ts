@@ -12,6 +12,7 @@ import './consent-vocabulary.js';
 import './layouts.js';
 import './window-manager.js';
 import './guard-pipeline.js';
+import './guard-setting.js';
 import './services.js';
 import './messaging-backends.js';
 import './kernl.js';

@@ -8,7 +8,8 @@
     windows: WindowStore;
     session: Session;
     mode: BootMode;
-    profile: string;
+    /** The guard setting, or `null` for a shell built without a guard. */
+    profile: string | null;
     guardEvents: number;
     unread: number;
     onlauncher: () => void;
@@ -79,7 +80,9 @@
 </script>
 
 {#snippet guardButton()}
-  <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">Guard · {profile} · {guardEvents}</button>
+  {#if profile}
+    <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">Guard · {profile}{#if profile !== 'off'} · {guardEvents}{/if}</button>
+  {/if}
 {/snippet}
 {#snippet firewallButton()}
   <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('firewall'))}>Firewall</button>

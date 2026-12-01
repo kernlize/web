@@ -14,6 +14,6 @@ export { renderInsertionLockScript } from './insertion-lock.js';
 export { createFocusRateLimiter, type FocusRateLimiterOptions } from './focus-rate-limit.js';
 export { createIngressGuard, QUARANTINE_WINDOW_MS, type IngressGuardOptions } from './ingress-guard.js';
 export { describeMitigations } from './mitigations.js';
-export { createGuardConfig, GUARD_PROFILES } from './profiles.js';
+export { createGuardConfig, DEFAULT_GUARD_PROFILES, DEFAULT_GUARD_START, defineGuardProfiles, GUARD_OFF, GUARD_PROFILES, scaleGuardLimits } from './profiles.js';
 export { createVisibilityGate, type VisibilityGateOptions } from './visibility-gate.js';
 export type * from './types.js';

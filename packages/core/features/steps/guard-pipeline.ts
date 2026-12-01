@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
-import { createGuardConfig, type GuardEvent, type GuardProfile, type WindowVisibility } from '@kernlize/guard';
+import { createGuardConfig, type DefaultGuardProfile, type GuardEvent, type WindowVisibility } from '@kernlize/guard';
 import type { NappletMessageDecision } from '@kehto/shell';
 import { createGuardPipeline, toGuardEvent, type GuardPipeline, type PipelineDisposition, type WindowResolution } from '@kernlize/core';
 import { scratch, splitList, type CoreWorld } from './world.js';
@@ -15,7 +15,6 @@ interface PipelineRecord {
   quarantines: Array<{ windowId: string; napplet: string }>;
   released: string[];
   disposition?: PipelineDisposition | NappletMessageDecision;
-  profiles: GuardProfile[];
 }
 
 interface PipelineScratch extends PipelineRecord {
@@ -23,7 +22,7 @@ interface PipelineScratch extends PipelineRecord {
 }
 
 function freshRecord(): PipelineRecord {
-  return { clock: { now: 0 }, events: [], forwarded: [], windows: new Map(), origins: new WeakMap(), hostVisibility: new Map(), quarantines: [], released: [], profiles: [] };
+  return { clock: { now: 0 }, events: [], forwarded: [], windows: new Map(), origins: new WeakMap(), hostVisibility: new Map(), quarantines: [], released: [] };
 }
 
 const HIDDEN: WindowVisibility = { visible: false, focused: false };
@@ -54,7 +53,7 @@ function send(world: CoreWorld, windowId: string | null, type: string): void {
   s.disposition = s.pipeline.handleWindowMessage(messageFrom(world, windowId, type), resolver(world), (event) => void s.forwarded.push(event));
 }
 
-Given('a kernl guard pipeline using the {string} profile with a controlled clock', (world: CoreWorld, profile: GuardProfile) => {
+Given('a kernl guard pipeline using the {string} profile with a controlled clock', (world: CoreWorld, profile: DefaultGuardProfile) => {
   const record = freshRecord();
   const pipeline = createGuardPipeline({
     config: createGuardConfig(profile),
@@ -64,11 +63,10 @@ Given('a kernl guard pipeline using the {string} profile with a controlled clock
     getVisibility: (windowId) => record.hostVisibility.get(windowId) ?? VISIBLE,
     onRelease: (windowId) => void record.released.push(windowId),
   });
-  pipeline.profile$.subscribe((value) => record.profiles.push(value));
   scratch(world).pipeline = { ...record, pipeline } satisfies PipelineScratch;
 });
 
-Given('a kernl guard pipeline using the {string} profile with default options', (world: CoreWorld, profile: GuardProfile) => {
+Given('a kernl guard pipeline using the {string} profile with default options', (world: CoreWorld, profile: DefaultGuardProfile) => {
   scratch(world).pipeline = { ...freshRecord(), pipeline: createGuardPipeline({ config: createGuardConfig(profile) }) } satisfies PipelineScratch;
 });
 
@@ -131,8 +129,12 @@ When('the pipeline releases window {string}', (world: CoreWorld, windowId: strin
   state(world).pipeline.release(windowId);
 });
 
-When('the pipeline profile is set to {string}', (world: CoreWorld, profile: GuardProfile) => {
-  state(world).pipeline.setProfile(profile);
+When('the pipeline profile is set to {string}', (world: CoreWorld, profile: DefaultGuardProfile) => {
+  state(world).pipeline.setConfig(createGuardConfig(profile));
+});
+
+When('the pipeline guard is turned off', (world: CoreWorld) => {
+  state(world).pipeline.setConfig(null);
 });
 
 When('the pipeline observes {int} port envelopes of type {string} from window {string}', (world: CoreWorld, count: number, type: string, windowId: string) => {
@@ -211,9 +213,12 @@ Then('the pipeline asked to release window {string}', (world: CoreWorld, windowI
   expect(state(world).released).toEqual([windowId]);
 });
 
-Then('the pipeline profile is {string}', (world: CoreWorld, profile: GuardProfile) => {
-  expect(state(world).pipeline.config.profile).toBe(profile);
-  expect(state(world).profiles.at(-1)).toBe(profile);
+Then('the pipeline profile is {string}', (world: CoreWorld, profile: string) => {
+  expect(state(world).pipeline.config?.profile).toBe(profile);
+});
+
+Then('the pipeline has no limits in force', (world: CoreWorld) => {
+  expect(state(world).pipeline.config).toBeNull();
 });
 
 When('the runtime reports a spent budget for {string} with action {string}', (world: CoreWorld, operation: string, action: 'block' | 'flag') => {
