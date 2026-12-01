@@ -4,13 +4,13 @@ What kernl is, what it refuses to be, and the order in which it breaks ties. Rea
 
 ## One sentence
 
-kernl is an opinionated shell for sandboxed web applets, built on the unopinionated [kehto](https://github.com/kehto/web) toolkit, whose opinions ship as modules over a kernel no host can weaken, and which treats the person at the keyboard as the only principal who matters.
+kernl is an opinionated shell for sandboxed web applets, built on the unopinionated [kehto](https://github.com/kehto/web) toolkit, whose opinions ship as modules over a kernel that seals every applet whatever the host loads, and which treats the person at the keyboard as the only principal who matters.
 
 ## The relationship to kehto
 
 kehto is a set of packages that let anyone build a NIP-5D shell with their own opinions on top. kehto does not pick a relay library, a signer, a consent model, a layout engine or a deployment story. kernl picks all of them. Every opinion below is a choice kehto deliberately left open.
 
-kernl keeps those picks apart from what protects the person (D-061). The kernel is the floor: the sandbox, the mount order, artifact-hash identity, the restrictive ACL, key custody, consent, the guard, the firewall's admission and the seal on messages. Every other opinion is a module. Another application can use the kernel with its own UX and its own choice of modules, and the person is protected the same way; kernl.run is the kernel with kernl's modules.
+kernl keeps those picks apart from what protects the person (D-061). The kernel is the floor: the sandbox, the mount order, artifact-hash identity, the restrictive ACL, key custody, consent, the firewall's admission and the seal on messages. The guard's limits are not floor: the person sets them, off included, and a host may build a shell without them (D-086). Every other opinion is a module. Another application can use the kernel with its own UX and its own choice of modules, and the person is protected the same way; kernl.run is the kernel with kernl's modules.
 
 kernl does not fork kehto. When kernl needs behaviour kehto does not have, kernl either composes it from kehto's primitives, or proposes it upstream, or implements it locally with a note in `DECISIONS.md` that names the upstream gap. kernl never re-implements a kehto primitive because it was easier than reading kehto's source.
 
@@ -44,11 +44,11 @@ If kehto ships an experimental privacy or security mitigation, kernl enables it 
 
 Concretely:
 
-- The guard's rate limits ship enabled, in the strict profile. Focus-aware tightening is enforced: an applet you are not using that goes over its smaller budget is turned away before its request is handled (D-012, D-020).
-- Hidden and minimised applets cannot act: their requests are held until you can see them, though you can still close them, and one that keeps downloading past its allowance is closed (D-020).
+- The guard's limits ship enabled, in the balanced profile; strict is one click away, and so is off. Focus-aware tightening is enforced while the guard is on: an applet you are not using that goes over its smaller budget is turned away before its request is handled (D-012, D-020, D-086).
+- While the guard is on, hidden and minimised applets cannot act: their requests are held until you can see them, though you can still close them, and one that keeps downloading past its allowance is closed (D-020).
 - Replay and cross-window identity checks are on.
 - Artifact bytes are cached only after hash verification, and re-verified on every read.
-- In the hosted shell, only the user loosens a mitigation, never a developer flag. Today that is one shell-wide profile; per-applet loosening is planned (D-003, roadmap). An embedding host may choose the starting profile, which changes limits only; the sandbox, the frame lock and consent are fixed.
+- The person at the keyboard decides how tight the guard is, off included, and the shell remembers the choice. Today that is one shell-wide setting; per-applet settings are planned (D-003, D-086, roadmap). A host chooses which profiles are on offer, overrides their limits and picks where a fresh shell starts, or drops the guard entirely for a shell with little at stake; it cannot hide off from the person. The sandbox, the frame lock, verified code, the firewall and consent are fixed.
 
 The test for "within reason" is: does a competent developer, reading our docs, still have a clear path to build the applet they wanted? If yes, the mitigation stays on.
 
@@ -99,7 +99,7 @@ If two of these conflict, the lower-numbered one wins, and the conflict is recor
 | shell | OS, desktop, browser | kernl is a shell. It runs in a browser; it is not one. |
 | grant | permission, capability (in UI) | A grant is something the user gave and can take back. |
 | provider | protocol (in UI) | Users choose providers by what they do, not by their wire format. |
-| guard | mitigation (in UI) | The guard is the set of protections between an applet and the user. The firewall is one of them: the rules for what goes ahead without asking. |
+| guard | mitigation (in UI) | The guard is the set of protections between an applet and the user. Its limits follow the person's setting, off included; the rest are always on. The firewall is one of those: the rules for what goes ahead without asking. |
 
 ## Words we avoid
 

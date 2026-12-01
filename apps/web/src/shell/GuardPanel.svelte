@@ -62,7 +62,7 @@
       </ul>
     </section>
     <section class="shell-section">
-      <h3>Always on <span class="shell-muted aside">· not part of the guard</span></h3>
+      <h3>Always on <span class="shell-muted aside">· whatever the setting</span></h3>
       <ul class="shell-list" data-testid="mitigations">
         {#each always as mitigation (mitigation.id)}
           <li class="shell-card mitigation">

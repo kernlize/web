@@ -45,6 +45,8 @@ Format: `D-NNN · title` → Context, Decision, Consequences, Reversal cost.
 
 **Superseded in part by D-020.** A profile change now reinstalls the runtime rates of every open window and sets the runtime's unfocused multiplier and startup burst guard, so open windows no longer keep the rates they were mounted with.
 
+**Superseded in part by D-086.** A fresh shell starts in `balanced`, the person's choice is remembered, `off` is offered, and a host may define its own profiles or drop the guard.
+
 ## D-004 · Four packages, one app, one docs site
 
 **Context.** The repository needs a shape that lets docs, tests and publishing stay per-package without forcing the shell UI into a framework-free constraint.
@@ -1010,6 +1012,8 @@ The composition files become the kernel's composition and the preset; they hold 
 
 **Reversal cost.** Low now: one entry, two SOUL passages and eleven features. It rises with each phase that moves code behind the module host.
 
+**Superseded in part by D-086.** The guard pipeline and the guard's profile left the floor: the person sets the limits, off included, and a host may offer its own profiles or build without a guard. When a shell has a guard, no module removes it or moves a message past it. Question 1 is answered that way.
+
 ## D-062 · Modules are composed once, through a context that holds no signer
 
 **Context.** D-061 made every opinion outside the kernel a module. #70 asks for the contract, a module host in `createKernl`, and the first two modules, theme and social, with nothing a current caller uses changing. kehto offers `theme` natively, whether or not a service answers it. The social actions signed with the account's signer directly, after the consent gate. Profiles and people, which the social actions need, are not modules yet.
@@ -1391,3 +1395,20 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** A host that read `byRule` to hide rule answers reads every decision as the person's. Any rule change, even one that loosens, closes every open applet's live operations and pending questions, which kehto re-decides under the new rules: a subscription an applet holds is closed and must be opened again. kernl's published packages accept `@napplet/core` up to 0.45; core, kernel and modules need 0.45.
 
 **Reversal cost.** Low: the firewall change is two calls, and the rest is kehto's.
+
+## D-086 · The person sets the guard, off included; a host chooses the profiles or drops the guard
+
+**Context.** D-003 booted every shell in `strict`, forgot the person's choice on every reload, and made the guard floor (D-061), so no host could build without it. Strict turned out too strict for most applets, a shell that forgets what the person chose overrules them on every visit, and a shell with little at stake (a kiosk, a game on a shared screen, a sign) could not use kernl without carrying limits nobody there wants. The only principal who matters is the person at the keyboard, and the guard's limits are a setting of theirs, not a guarantee the host owes them.
+
+**Decision.**
+
+- **The limits are the person's setting.** The guard panel offers every profile the host lists, then `off`. The choice is kept in the host's storage under `kernl:guard:v1` as `{"profile":"<id>"}` and is what the next boot starts in. A stored setting the host no longer offers, or one that cannot be read, is ignored. `off` sets the limits aside: the ingress guard, visibility gate, focus rate limiter and the runtime's budgets all pass, nothing is held or quarantined, and turning it off hands on what was held. A forwarded key's repeat and an early keymap are still handled, because they are the person's typing, not the guard's (D-054).
+- **A fresh shell starts in `balanced`.** Strict's numbers stay as they were; it is one choice away.
+- **Profiles are definitions a host may change.** `GuardProfileDefinition` is an id, a one-line summary and `GuardLimits`. `DEFAULT_GUARD_PROFILES` holds kernl's three, `scaleGuardLimits` builds one from another, and `defineGuardProfiles` refuses an empty list, a repeated id or a profile named `off`. `KernelOptions.guard` takes `{ profiles, initial }`: four or five profiles are as good as three, and `initial` is where a fresh shell starts (a profile id or `off`; `balanced` for kernl's three, else the host's first). A start not on offer refuses the shell, `invalid:guard-initial:<id>`, before anything is opened.
+- **A host may drop the guard.** `guard: false` builds the shell with no limits and `kernl.guard` is `null`; the web shell then shows no guard button or panel. The pipeline still runs, for the shortcut traffic and the focus it reports to the keys module and the media service.
+- **Off cannot be hidden.** Every shell that has a guard offers `off`. A host that wants no off switch has the same choice the person has: no guard at all, or limits it can defend.
+- **What stays floor.** The sandbox and its zero-network CSP, both frame locks (D-014), artifact-hash identity, the restrictive ACL, the firewall's admission, consent before a destructive write, the seal, key custody and secrets out of logs. None of them is a guard limit, none changes with the setting, and the guard panel lists them as always on. `MitigationDescription.scope` says which is which.
+
+**Consequences.** `GuardProfile` is a string. `GuardFacade` gains `profiles`, `initial` and `setting`, its `config` is `null` while off, and `Kernel.guard` is nullable. `GuardPipeline.setProfile` is `setConfig(config | null)`, and its `profile$` moved to the facade. `describeMitigations` takes `null` for off. `KernelOptions.guard.profile` is now `initial`. Scenarios that count strict's limits say the person chose strict. The guard features run with a guard; `guard-setting.feature` covers the choice, its memory, host profiles and a shell without a guard.
+
+**Reversal cost.** Low in code: the setting is one module (`packages/kernel/src/guard/setting.ts`) and the pipeline's bypass is a null check per layer. Making the guard floor again would mean amending `SOUL.md`.

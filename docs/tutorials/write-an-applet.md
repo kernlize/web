@@ -108,7 +108,7 @@ The file has no network access of its own and needs none: inline script and styl
 
 ## 2. Know the limits it will meet
 
-Under kernl's `strict` profile, which every load starts in, the limits that matter for this applet are:
+A fresh shell starts in `balanced`, but the person may pick `strict`, so build for strict's limits. Under `strict`, the limits that matter for this applet are:
 
 | What the applet does | Limit in `strict` | What happens past it |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ Open the shell, either the hosted one at `https://kernl.run/app/` or your own fr
 
 If you published to a relay that is not in kernl's catalogue tier and the address carries no relay hint, the lookup finds nothing: add the relay under **Settings**, **Servers**, "Applet relays", and try again.
 
-**You should now see** your applet in a window titled "Hello kernl", and *Guard · strict · 0* in the bar: a well-behaved applet triggers no guard events. Click it to see the protections and, if you push the applet past a limit, the events it caused, each naming your applet.
+**You should now see** your applet in a window titled "Hello kernl", and *Guard · balanced · 0* in the bar: a well-behaved applet triggers no guard events. Click it to see the protections and, if you push the applet past a limit, the events it caused, each naming your applet.
 
 ## Where next
 

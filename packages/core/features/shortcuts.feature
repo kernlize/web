@@ -47,6 +47,16 @@ Feature: Applets' keyboard shortcuts
     When the applet window becomes "focused"
     Then all 40 registrations were answered with a binding
 
+  Scenario: with the guard off a keymap still waits out the first second, and a hidden window's is handed on then
+    Given a kernl shell over that host and pool that hears keys and keeps "Alt+/" for itself
+    And a mounted applet that has said hello and was granted nothing
+    When the applet registers 40 actions at once over its port
+    And the applet window becomes "hidden"
+    And the shell guard profile is set to "off"
+    Then the applet has no answer to its registrations yet
+    When the applet's first second is over
+    Then all 40 registrations were answered with a binding
+
   Scenario: the wait for a window's first second, step by step
     Then the keymap hold over a 1000 ms startup decides
       | window | at   | message                                 | holds | holding |

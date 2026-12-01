@@ -16,7 +16,7 @@ npm install --save-dev vite typescript
 mkdir src public
 ```
 
-`@kernlize/kernel` is the part no host can switch off: the sandbox, the guard, grants, consent before a destructive write, the firewall and the seal on messages. `@kernlize/modules` is kernl's opinions, one entry per module, so you load only those you name ([Kernel, modules and presets](../concepts/kernel-modules-and-presets.md)). On JSR they are `@kernl/kernel` and `@kernl/modules`.
+`@kernlize/kernel` is the part no host can switch off: the sandbox, grants, consent before a destructive write, the firewall and the seal on messages. The guard's limits are the person's setting; a host chooses its profiles with `guard: { profiles, initial }`, or builds without one with `guard: false` ([D-086](../decisions.md#d-086)). `@kernlize/modules` is kernl's opinions, one entry per module, so you load only those you name ([Kernel, modules and presets](../concepts/kernel-modules-and-presets.md)). On JSR they are `@kernl/kernel` and `@kernl/modules`.
 
 **Checkpoint.** `node_modules/@kernlize/kernel/package.json` exists. The per-module entries, such as `@kernlize/modules/messaging`, need `@kernlize/modules` 0.2.0 or later; check with `npm ls @kernlize/modules`.
 
