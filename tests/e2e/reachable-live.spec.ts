@@ -95,6 +95,7 @@ for (const size of WINDOWS) {
       await live(page);
       await page.goto('/app/');
       await createIdentity(page);
+      await proof(page, `desktop-${size.width}x${size.height}`);
       await expectReachable(page, 'empty desktop');
       // The way to Settings and Sign out stays on screen: the identity menu, or the menu the bar folds into.
       const menu = page.getByRole('button', { name: /^Menu/ });
