@@ -1359,3 +1359,18 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** The hints an applet sends cannot reach a plain-text socket, the person's own machine or their local network, and the question a link raises says what it will dial. The hints are asked in the same round as the shell's `apps` tier, and the `super` tier follows when neither holds the manifest, so a hint the shell cannot reach cannot stop a lookup its own relays would answer. The firewall rule for `link.open` still decides whether the question is put at all: a person who allowed links from an applet lets the lookup happen without it, and still sees the review before the target runs.
 
 **Reversal cost.** Low. The filter is one function, `appletLinkTarget`; the refusal is one wrapper around kehto's link service. Dropping either changes no wire format.
+
+## D-084 · Everything on screen is reachable, and every e2e test checks it
+
+**Context.** The shell root is `position: fixed; overflow: hidden`, so whatever a surface pushes past the window is gone: a hidden box scrolls for scripts but not for a wheel, a trackpad or a keyboard. The sign-in screen grew with remembered identities and "Other sign-in options" and cut its own last rows off in an ordinary laptop window; the bar between 720px and about 1050px wide pushed the identity menu, and with it Settings and Sign out, past the right edge. Earlier fixes (the consent dialog's answers, the phone layout) each checked one surface, sideways only, so the next surface broke the same way. Playwright's own `click` and `toBeInViewport` scroll hidden boxes for the test, so they pass where a person is stuck.
+
+**Decision.** A person who cannot reach a control cannot use the shell, which breaks the first line of `SOUL.md`. So reachability is a gate, not a review note:
+
+- `clippedBoxes` in `tests/e2e/fixtures.ts` lists every box under the shell whose computed overflow is `hidden` or `clip` and whose content is taller or wider than it. Text cut with an ellipsis or a line clamp says it was cut and is excused; nothing else is.
+- Every e2e test runs it on the screen it ends on, as an automatic fixture. A spec that opens a new surface is checked without asking.
+- `reachable-live.spec.ts` walks the sign-in screen at its longest (a remembered identity, every option, each form open), the desktop, the applets window and every Settings section, at a short laptop, a tall narrow window, the width just above the phone layout, a phone and a small short screen. It reaches the far end of a long surface with the wheel, as a person does. A new surface joins the walk in the PR that adds it.
+- A surface is exactly as tall as the box it lives in and scrolls itself (`height`, not `min-height`, under the shell root). The bar folds into its menu whenever its full row does not fit, not only below a fixed width.
+
+**Consequences.** A clip fails the first test that ends on it, with the box and what sticks out of it named in the failure. A box that clips on purpose has to be a text clip or a box with no size; any other exception is a change to `clippedBoxes` with its reason, in review. The bar folds on a laptop that cannot hold every service and a long name, which costs one click to reach them and never loses one.
+
+**Reversal cost.** Low in code (one fixture, one spec), high in what it lets back in.
