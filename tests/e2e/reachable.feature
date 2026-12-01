@@ -28,6 +28,14 @@ Feature: Everything on screen is reachable
     When it finishes on a screen where a box hides content nothing can scroll to
     Then it fails and names the box and what sticks out of it
 
+  Scenario: A minimised window in a folded bar comes back from the menu
+    Given a window too narrow to show the dock beside the rest of the bar
+    When the person minimises the Settings window
+    Then the bar folds with the window still reachable
+    And Menu lists it under "Minimised windows"
+    When the person clicks it there
+    Then the window is visible again and the menu closes
+
   Scenario: Workspace controls stay reachable as a phone rotates
     Given a landscape phone with the preview open
     When the person opens Menu
