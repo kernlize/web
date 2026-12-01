@@ -27,3 +27,10 @@ Feature: Everything on screen is reachable
     Given any end-to-end test
     When it finishes on a screen where a box hides content nothing can scroll to
     Then it fails and names the box and what sticks out of it
+
+  Scenario: Workspace controls stay reachable as a phone rotates
+    Given a landscape phone with the preview open
+    When the person opens Menu
+    Then Workspace and its layout control are first in the menu
+    And changing the layout closes the menu
+    And widening the shell shows the chosen layout inline again
