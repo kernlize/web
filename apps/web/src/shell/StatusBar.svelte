@@ -21,6 +21,8 @@
   }
 
   const { windows, session, mode, profile, guardEvents, unread, onlauncher, onpanel, onsignout, notifications, onnotificationsettings = () => undefined }: Props = $props();
+  // Off counts nothing, so the bar shows no count beside it.
+  const guardLabel = $derived(profile === 'off' ? 'Guard · off' : `Guard · ${profile} · ${guardEvents}`);
 
   /** Below this width the bar keeps the launcher and moves everything else into one menu. */
   const COMPACT_QUERY = '(max-width: 720px)';
@@ -81,7 +83,7 @@
 
 {#snippet guardButton()}
   {#if profile}
-    <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">Guard · {profile}{#if profile !== 'off'} · {guardEvents}{/if}</button>
+    <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">{guardLabel}</button>
   {/if}
 {/snippet}
 {#snippet firewallButton()}

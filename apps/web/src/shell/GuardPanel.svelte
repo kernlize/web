@@ -110,7 +110,13 @@
 
   .protections {
     display: grid;
-    gap: 0 1.5rem;
+    align-items: start;
+    gap: 1.5rem;
+    margin: 1.5rem 0;
+  }
+
+  .protections .shell-section + .shell-section {
+    margin-top: 0;
   }
 
   @media (min-width: 900px) {
@@ -138,6 +144,7 @@
     grid-template-columns: auto 1fr;
     gap: 0.25rem 0.6rem;
     align-items: center;
+    align-content: start;
     padding: 0.75rem 0.9rem;
     border: 1px solid var(--line);
     border-radius: 12px;
