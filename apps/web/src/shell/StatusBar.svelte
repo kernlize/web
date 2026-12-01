@@ -123,9 +123,10 @@
         {#if windows.canSwitchLayout}
           <button type="button" class="shell-button quiet" onclick={() => choose(() => windows.setLayout(windows.nextLayout.id))}>Layout: {windows.layout.label}</button>
         {/if}
-        {#each windows.listed as win (win.id)}
+        {#each windows.listed.filter((win) => !win.minimised) as win (win.id)}
           <button type="button" class="shell-button quiet" aria-label="Switch to {win.title}" onclick={() => choose(() => windows.focus(win.id))}>{win.title}{#if windows.badgeOf(win.id)} <span class="count">{windows.badgeOf(win.id)}</span>{/if}</button>
         {/each}
+        {@render dock()}
         {@render guardButton()}
         {@render firewallButton()}
         {@render messagesButton()}
@@ -214,6 +215,15 @@
     gap: 0.25rem;
     border-left: 1px solid var(--line);
     overflow-x: auto;
+  }
+
+  /* In the folded bar the dock is a list in the sheet: the chip it cannot fit in the row is still one click away. */
+  .sheet .dock {
+    display: grid;
+    gap: 0.15rem;
+    padding: 0;
+    border-left: 0;
+    overflow-x: visible;
   }
 
   .right {

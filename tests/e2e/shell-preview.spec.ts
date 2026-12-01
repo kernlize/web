@@ -1,5 +1,5 @@
 import type { FrameLocator, Locator, Page } from '@playwright/test';
-import { expect, openSettings, test } from './fixtures';
+import { expect, openSettings, restoreMinimised, test } from './fixtures';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
@@ -230,7 +230,7 @@ test('the layout control steps through every layout, and the windows follow with
   await expect(control).toHaveAccessibleName('Layout: stacked. Switch to floating');
   expect(await windowRects(page)).toEqual({ Notes: { x: 0, y: 0, w: 1440, h: height } });
   await expect(page.locator('iframe[title="Pulse applet"]')).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Pulse' }).click();
+  await restoreMinimised(page, 'Pulse');
   await expect(page.locator('iframe[title="Pulse applet"]')).toBeVisible();
   await expect(page.locator('iframe[title="Notes applet"]')).toBeHidden();
   expect(await windowRects(page)).toEqual({ Pulse: { x: 0, y: 0, w: 1440, h: height } });
@@ -248,7 +248,7 @@ test('a minimised window leaves the arrangement and comes back from the dock', a
   const width = (await page.locator('.desk').boundingBox())?.width;
   await expect.poll(async () => (await windowRects(page)).Pulse?.w).toBe(width);
   await expect(page.locator('iframe[title="Notes applet"]')).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Notes' }).click();
+  await restoreMinimised(page, 'Notes');
   await expect.poll(async () => Object.keys(await windowRects(page)).sort()).toEqual(['Notes', 'Pulse']);
   await expect(page.locator('iframe[title="Notes applet"]')).toBeVisible();
   await expect(page.locator('section.window.focused')).toHaveAccessibleName('Notes window');
