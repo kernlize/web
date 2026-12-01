@@ -52,6 +52,9 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
 
   // The guard is a sheet and Settings is a window; on a phone both take the whole width.
   const menu = page.getByRole('button', { name: /^Menu/ });
+  await menu.click();
+  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: 'Switch to Pulse' }).click();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
   for (const [entry, heading, role, name] of [[/^Guard/, 'Guard', 'dialog', 'Guard'], [/^Settings$/, 'Settings', 'region', 'Settings window']] as const) {
     await menu.click();
     const item = page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: entry });
@@ -75,4 +78,21 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
   await expect(messages.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close Messages' })).toBeInViewport({ ratio: 1 });
   await noHorizontalOverflow(page, 'messages window');
+});
+
+test('workspace moves into Menu in landscape and returns to a wide bar', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  const bar = page.locator('.status-bar');
+  await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  await expect(bar.getByText('Workspace 1', { exact: false })).toHaveCount(0);
+  await bar.getByRole('button', { name: /^Menu/ }).click();
+  const sheet = bar.getByRole('navigation', { name: 'Shell menu' });
+  await expect(sheet.getByText('Workspace 1 · 0 windows')).toBeVisible();
+  await sheet.getByRole('button', { name: 'Layout: floating' }).click();
+  await expect(sheet).toBeHidden();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(bar.getByRole('button', { name: /^Layout: tiled/ })).toBeVisible();
+  await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
 });

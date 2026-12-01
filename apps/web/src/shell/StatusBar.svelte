@@ -105,25 +105,25 @@
 
 <header class="status-bar" class:compact tabindex="-1" bind:this={bar}>
   <span class="wordmark" aria-hidden="true">kernl</span>
-  <button type="button" class="shell-button primary" onclick={onlauncher} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{compact ? 'Open' : 'Open an applet'}</button>
+  <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{compact ? 'Open' : 'Open an applet'}</button>
   {#if compact}
     <span class="spacer"></span>
-    {#if mode === 'preview'}<span class="shell-badge warn">preview</span>{/if}
     {@render bell()}
-    <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}>Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
+    <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}><span aria-hidden="true">☰</span> Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
     {#if menuOpen}
       <nav id="shell-menu" class="sheet" aria-label="Shell menu">
-        <p class="shell-muted who">{session.label}{#if session.readOnly} · read-only{/if}</p>
+        <p class="shell-muted who">Workspace 1 · {windowCount}</p>
+        {#if windows.canSwitchLayout}
+          <button type="button" class="shell-button quiet" onclick={() => choose(() => windows.setLayout(windows.nextLayout.id))}>Layout: {windows.layout.label}</button>
+        {/if}
+        {#each windows.listed as win (win.id)}
+          <button type="button" class="shell-button quiet" aria-label="Switch to {win.title}" onclick={() => choose(() => windows.focus(win.id))}>{win.title}{#if windows.badgeOf(win.id)} <span class="count">{windows.badgeOf(win.id)}</span>{/if}</button>
+        {/each}
         {@render guardButton()}
         {@render firewallButton()}
         {@render messagesButton()}
         {@render downloadsButton()}
-        {#if windows.canSwitchLayout}
-          <button type="button" class="shell-button quiet" onclick={() => choose(() => windows.setLayout(windows.nextLayout.id))}>Layout: {windows.layout.label} · {windowCount}</button>
-        {:else}
-          <p class="shell-muted who">{windowCount}</p>
-        {/if}
-        {@render dock()}
+        <p class="shell-muted who">{session.label}{#if session.readOnly} · read-only{/if}{#if mode === 'preview'} · preview{/if}</p>
         <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('settings'))}>Settings</button>
         <button type="button" class="shell-button quiet" onclick={() => choose(onsignout)}>Sign out</button>
       </nav>
@@ -192,7 +192,9 @@
     gap: 0.5rem;
     font-family: var(--font-mono);
     font-size: 0.78rem;
-    min-width: 0;
+    /* Let fit() measure the controls before two groups can overlap inside the bar (D-084). */
+    min-width: max-content;
+    white-space: nowrap;
     flex: 1;
   }
 
@@ -204,14 +206,6 @@
     gap: 0.25rem;
     border-left: 1px solid var(--line);
     overflow-x: auto;
-  }
-
-  /* The window count and a long name give way before the controls do, so nothing leaves the bar (D-084). */
-  .workspace > .shell-muted {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .right {
@@ -269,17 +263,21 @@
     display: grid;
     gap: 0.15rem;
     padding: 0.5rem 0.75rem 0.75rem;
-    max-height: calc(100dvh - 3rem);
+    max-height: calc(100dvh - 100%);
     overflow: auto;
     background: var(--bg-raised);
     border-bottom: 1px solid var(--line-strong);
     box-shadow: 0 16px 30px rgba(0, 0, 0, 0.3);
   }
 
-  .sheet .dock {
-    flex-wrap: wrap;
-    border-left: 0;
-    padding: 0;
+  .sheet .shell-button, .who {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .compact :global(.shell-button) {
+    min-height: 44px;
   }
 
   .who {

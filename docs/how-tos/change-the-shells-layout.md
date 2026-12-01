@@ -6,6 +6,8 @@ To change more than the arrangement, such as how focus, stacking or minimising w
 
 ## In the shell
 
+On a narrow bar, open **Menu** to see Workspace, switch layouts or focus an open window. **Open** and the notification bell stay on the bar. This changes only the controls, not the window arrangement.
+
 The bar's layout control shows the layout in use. Each click switches to the next one and wraps to the first:
 
 | Id | Shown as | Arrangement |
