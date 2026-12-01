@@ -208,23 +208,50 @@ test('only the stack being opened says it is opening', async ({ page }) => {
   await expect(buttons).toHaveText(['Open 1 · install 1', 'Open it']);
 });
 
-test('a stack can be installed without opening a window', async ({ page }) => {
-  await page.goto(`${base}/app/?preview=1`);
-  await page.getByRole('button', { name: 'Try the preview' }).click();
-  await page.getByRole('button', { name: 'Open an applet' }).click();
-  await page.getByRole('tab', { name: 'Stacks' }).click();
+for (const untick of [false, true]) {
+  test(`installing a whole stack ${untick ? 'with nothing ticked' : 'with the separate button'} never says it is opening or opens a window`, async ({ page }) => {
+    await page.goto(`${base}/app/?preview=1`);
+    await page.getByRole('button', { name: 'Try the preview' }).click();
+    await page.getByRole('button', { name: 'Open an applet' }).click();
+    await page.getByRole('tab', { name: 'Stacks' }).click();
 
-  const basics = page.getByRole('list', { name: 'Stacks' }).getByRole('listitem').first();
-  await basics.getByRole('button', { name: 'Install all 2 applets in Basics without opening any' }).click();
-  await expect(page.getByText('2 applets are installed. Open one from Yours, or let another applet ask for it.')).toBeVisible();
-  await expect(page.locator('iframe[data-window-id]')).toHaveCount(0);
+    const stacks = page.getByRole('list', { name: 'Stacks' });
+    const basics = stacks.getByRole('listitem').first();
+    if (untick) {
+      await basics.getByRole('button', { name: 'Show applets' }).click();
+      await basics.getByRole('checkbox', { name: /^notes/ }).uncheck();
+    }
+    const install = basics.getByRole('button', { name: 'Install all 2 applets in Basics without opening any' });
+    const words = [untick ? 'Install all 2' : 'Open 1 · install 1', 'Open it'];
+    await expect(stacks.locator('button.primary')).toHaveText(words);
+    await expect(install).toBeEnabled();
 
-  // Both applets wait in Yours, unopened, until the person or another applet asks for one.
-  await page.getByRole('tab', { name: 'Yours' }).click();
-  const yours = page.locator('section.shell-section', { has: page.getByRole('heading', { name: 'Installed' }) });
-  await expect(yours).toContainText('Notes');
-  await expect(yours).toContainText('Profiles');
-});
+    // The preview can finish its lookup before the next frame, so also read the words as soon
+    // as the clicked action is disabled. Neither read should say that anything is opening.
+    const shown = await install.evaluate(async (button: HTMLButtonElement) => {
+      const primary = document.querySelectorAll('ul[aria-label="Stacks"] button.primary');
+      const wordsOf = () => [...primary].map((item) => item.textContent?.trim());
+      let duringLookup: ReturnType<typeof wordsOf> | undefined;
+      const observer = new MutationObserver(() => {
+        if (button.disabled) duringLookup = wordsOf();
+      });
+      observer.observe(button, { attributes: true, attributeFilter: ['disabled'] });
+      button.click();
+      await new Promise<void>((done) => requestAnimationFrame(() => done()));
+      observer.disconnect();
+      return { duringLookup, afterFrame: wordsOf() };
+    });
+    expect(shown).toEqual({ duringLookup: words, afterFrame: words });
+    await expect(page.getByText('2 applets are installed. Open one from Yours, or let another applet ask for it.')).toBeVisible();
+    await expect(page.locator('iframe[data-window-id]')).toHaveCount(0);
+
+    // Both applets wait in Yours, unopened, until the person or another applet asks for one.
+    await page.getByRole('tab', { name: 'Yours' }).click();
+    const yours = page.locator('section.shell-section', { has: page.getByRole('heading', { name: 'Installed' }) });
+    await expect(yours).toContainText('Notes');
+    await expect(yours).toContainText('Profiles');
+  });
+}
 
 test('an applet in a stack can be installed on its own, opening nothing', async ({ page }) => {
   await page.goto(`${base}/app/?preview=1`);

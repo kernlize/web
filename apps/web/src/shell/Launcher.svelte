@@ -41,7 +41,7 @@
   let pending = $state.raw<{ stack: AppletStack; members: readonly StackGrantMember[]; missed: number } | null>(null);
   let info = $state<string | null>(null);
   let busy = $state(false);
-  /** The stack whose applets are being looked up, so only its own button says it is opening. */
+  /** The stack being looked up to open applets, not an install-only lookup. */
   let openingStack = $state<string | null>(null);
   let error = $state<string | null>(null);
   let recent = $state.raw<readonly RecentApplet[]>(readRecent(storage));
@@ -93,7 +93,7 @@
     info = null;
     error = null;
     busy = true;
-    openingStack = stack.id;
+    openingStack = chosen.length > 0 ? stack.id : null;
     try {
       const { found, missed } = await resolveStack(kernl, stack);
       if (found.length === 0) {
