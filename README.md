@@ -57,7 +57,7 @@ The full reasoning is in [`SOUL.md`](./SOUL.md). Each concrete choice is in [`DE
 - **Previews without an account.** `/app/?preview=1` runs the real kernel and kernl's own modules over relays that live in the page, with a store of three sample applets the build signed; nothing reaches the network ([Run the shell](./docs/tutorials/run-the-shell.md), [D-070](./DECISIONS.md)).
 
 <p align="center">
-  <img src=".github/assets/guard.png" alt="The guard panel in the preview: the profiles to choose from, each protection in plain words with its limit and whether it is built into the toolkit, added by kernl or both, and the guard's recent events" width="520" />
+  <img src=".github/assets/guard.png" alt="The guard panel in the preview: strict, balanced, relaxed and off, with balanced selected and remembered on this device; the five limits the profile sets beside the seven protections that are always on, each in plain words with its limit and whether it is built into the toolkit, added by kernl or both; and the guard's recent events" width="520" />
 </p>
 
 ## Two ways in
