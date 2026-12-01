@@ -24,7 +24,7 @@
   // Off counts nothing, so the bar shows no count beside it.
   const guardLabel = $derived(profile === 'off' ? 'Guard · off' : `Guard · ${profile} · ${guardEvents}`);
 
-  /** Below this width the bar keeps the launcher and moves everything else into one menu. */
+  /** Below this width the bar leaves the launcher to the workspace. */
   const COMPACT_QUERY = '(max-width: 720px)';
 
   let narrow = $state(false);
@@ -110,13 +110,15 @@
 
 <header class="status-bar" class:compact tabindex="-1" bind:this={bar}>
   <span class="wordmark" aria-hidden="true">kernl</span>
-  <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{compact ? 'Open' : 'Open an applet'}</button>
   {#if compact}
     <span class="spacer"></span>
     {@render bell()}
     <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}><span aria-hidden="true">☰</span> Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
     {#if menuOpen}
       <nav id="shell-menu" class="sheet" aria-label="Shell menu">
+        {#if windows.listed.length}
+          <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">Open an applet</button>
+        {/if}
         <p class="shell-muted who">Workspace 1 · {windowCount}</p>
         {#if windows.canSwitchLayout}
           <button type="button" class="shell-button quiet" onclick={() => choose(() => windows.setLayout(windows.nextLayout.id))}>Layout: {windows.layout.label}</button>
@@ -134,6 +136,7 @@
       </nav>
     {/if}
   {:else}
+    <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">Open an applet</button>
     <div class="workspace" aria-label="Workspace">
       <span class="shell-muted">Workspace 1 · {windowCount}</span>
       {#if windows.canSwitchLayout}

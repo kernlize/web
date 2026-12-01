@@ -34,3 +34,10 @@ Feature: Everything on screen is reachable
     Then Workspace and its layout control are first in the menu
     And changing the layout closes the menu
     And widening the shell shows the chosen layout inline again
+
+  Scenario: An empty compact desktop has a single launcher in the centre
+    Given a phone showing the empty workspace
+    Then the workspace shows an "Open an applet" button instead of shortcut instructions
+    And the top bar has no launcher button
+    When the person opens an applet from the centre button
+    Then they can open another applet from Menu
