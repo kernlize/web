@@ -100,6 +100,6 @@ Feature: The person's guard setting
     Then the shell has no guard
     Given a mounted applet granted "relay" that has said hello
     When the applet window becomes "hidden"
-    And the applet sends 450 "storage.get" requests over its port, 0 ms apart
-    Then "storage.get" requests 1 to 450 were answered
+    And the applet sends 450 "storage.set" requests over its port, 0 ms apart
+    Then "storage.set" requests 1 to 450 were answered
     And the host was told of no revocation
