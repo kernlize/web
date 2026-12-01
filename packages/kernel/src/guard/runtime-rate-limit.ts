@@ -57,7 +57,7 @@ function soften(budget: RateLimitConfig): RateLimitConfig {
  * life, and the runtime's count of a first second starts when the window was
  * planned, not when it ran.
  *
- * @param config - The guard configuration in force, read on every charge.
+ * @param config - The guard configuration in force, read on every charge; `null` while the guard is off, when every charge is allowed (D-086).
  * @returns The limiter for `permissions.rateLimiter`.
  * @example
  * ```ts
@@ -65,13 +65,14 @@ function soften(budget: RateLimitConfig): RateLimitConfig {
  * const permissions: PermissionAdapter = { ...approvals, rateLimiter };
  * ```
  */
-export function createRuntimeRateLimiter(config: () => GuardConfig): TemporalPolicy {
+export function createRuntimeRateLimiter(config: () => GuardConfig | null): TemporalPolicy {
   let state = createRateLimitState();
   return {
     evaluate(observation, mode = 'enforce') {
-      if (SECOND_LEGS.has(observation.operation)) return { allowed: true, action: 'ignore', reason: 'within-budget' };
+      const limits = config();
+      if (!limits || SECOND_LEGS.has(observation.operation)) return { allowed: true, action: 'ignore', reason: 'within-budget' };
       const opClass = runtimeOpClass(observation.operation);
-      const budget = config().rateLimits[opClass];
+      const budget = limits.rateLimits[opClass];
       const result = evaluateRateLimit(mode === 'observe' ? soften(budget) : budget, state, { ...observation, operation: opClass });
       state = result.state;
       return result;

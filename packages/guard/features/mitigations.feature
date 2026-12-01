@@ -1,6 +1,7 @@
 Feature: Mitigation descriptions
-  The grants panel lists every protection in plain language, with the limit
-  that applies in the current profile (D-003).
+  The guard panel lists every protection in plain language, with the limit
+  that applies in the current profile (D-003). The limits go with the guard
+  and are off while it is off; the rest are the kernel's and stay on (D-086).
 
   Scenario: every mitigation is described once, in display order
     When the guard describes the mitigations for the "strict" profile
@@ -20,6 +21,18 @@ Feature: Mitigation descriptions
       | firewall             | both     |
       | device-denial        | kehto    |
       | destructive-consent  | kernl    |
+
+  Scenario: the profile sets five limits; the other protections are always on
+    When the guard describes the mitigations for the "balanced" profile
+    Then the guard mitigations of scope "limit" are "rate-limits, focus-tightening, hidden-deferral, ingress-flood, size-caps"
+    And every guard mitigation of scope "limit" states its limit
+    And no guard mitigation of scope "always" states a limit
+
+  Scenario: while the guard is off its limits are off and the rest stay on
+    When the guard describes the mitigations with the guard off
+    Then the guard describes 12 mitigations
+    And no guard mitigation of scope "limit" is enabled or states a limit
+    And every guard mitigation of scope "always" is enabled
 
   Scenario: the text speaks to the user, not the protocol
     When the guard describes the mitigations for the "strict" profile

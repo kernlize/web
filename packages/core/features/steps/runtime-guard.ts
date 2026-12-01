@@ -2,7 +2,7 @@ import { expect, vi } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
 import type { NappletRevocationReason } from '@kehto/shell';
 import { runtimeOpClass } from '@kernlize/core';
-import { k, settle } from './kernl.js';
+import { guardOf, k, settle } from './kernl.js';
 import { scratch, type CoreWorld } from './world.js';
 
 /** The fake bridges answer any address under this prefix. */
@@ -29,7 +29,7 @@ Then('the runtime charges what it carries out against the guard\'s budgets, a {s
   const { permissions, legacyFirewall } = k(world).kernl.bridge.runtime;
   expect(permissions?.available).toBe(true);
   expect(legacyFirewall).toBeUndefined();
-  expect(k(world).kernl.guard.config.rateLimits[runtimeOpClass(operation)]).toMatchObject({ capacity, windowMs, action: 'block' });
+  expect(guardOf(world).config?.rateLimits[runtimeOpClass(operation)]).toMatchObject({ capacity, windowMs, action: 'block' });
 });
 
 Then('the runtime ACL refuses {string} to an applet the user never granted anything', (world: CoreWorld, capability: 'relay:read') => {

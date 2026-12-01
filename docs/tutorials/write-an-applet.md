@@ -100,7 +100,7 @@ What each part does:
 - **`shell.ready()`** waits for the shell's answer to the applet's `hello`, so the domains are settled before the applet reads them.
 - **Routine writes only.** A kind 1 note is routine, so kernl signs it without a prompt. If your applet updated the user's profile (kind 0) or deleted something (kind 5), kernl would show the user what changes and wait; a refusal arrives as an error that names `denied:consent`.
 - **Errors are shown, not thrown away.** A publish the shell refuses fails with an error, for example `rate limit exceeded` or one starting `denied:`, and the applet prints it. A publish kernl drops for going over its budget gets no reply at all ([D-020](../decisions.md#d-020)); at one post per click this applet never gets near the budget.
-- **No frames, no Trusted Types policy of its own.** The list is built with `createElement` and `textContent`. kernl refuses to mount markup that contains an `iframe`, `object`, `embed` or other frame element, makes every attempt to create one throw `denied:nested-frame`, and reserves the Trusted Types `default` policy for that lock, so an applet must not create a frame or register a Trusted Types policy ([Applets under kernl](../concepts/applets-under-kernl.md#what-the-strict-profile-means-for-you)).
+- **No frames, no Trusted Types policy of its own.** The list is built with `createElement` and `textContent`. kernl refuses to mount markup that contains an `iframe`, `object`, `embed` or other frame element, makes every attempt to create one throw `denied:nested-frame`, and reserves the Trusted Types `default` policy for that lock, so an applet must not create a frame or register a Trusted Types policy ([Applets under kernl](../concepts/applets-under-kernl.md#what-the-guard-s-profiles-mean-for-you)).
 
 The file has no network access of its own and needs none: inline script and style are allowed, and everything else goes through the shell ([No network path](../concepts/guard.md#no-network-path)).
 
@@ -108,7 +108,7 @@ The file has no network access of its own and needs none: inline script and styl
 
 ## 2. Know the limits it will meet
 
-Under kernl's `strict` profile, which every load starts in, the limits that matter for this applet are:
+A fresh shell starts in `balanced`, but the person may pick `strict`, so build for strict's limits. Under `strict`, the limits that matter for this applet are:
 
 | What the applet does | Limit in `strict` | What happens past it |
 | --- | --- | --- |
@@ -198,7 +198,7 @@ Open the shell, either the hosted one at `https://kernl.run/app/` or your own fr
 
 If you published to a relay that is not in kernl's catalogue tier and the address carries no relay hint, the lookup finds nothing: add the relay under **Settings**, **Servers**, "Applet relays", and try again.
 
-**You should now see** your applet in a window titled "Hello kernl", and *Guard · strict · 0* in the bar: a well-behaved applet triggers no guard events. Click it to see the protections and, if you push the applet past a limit, the events it caused, each naming your applet.
+**You should now see** your applet in a window titled "Hello kernl", and *Guard · balanced · 0* in the bar: a well-behaved applet triggers no guard events. Click it to see the protections and, if you push the applet past a limit, the events it caused, each naming your applet.
 
 ## Where next
 

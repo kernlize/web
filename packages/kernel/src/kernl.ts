@@ -4,8 +4,8 @@ import { RelayPool } from 'applesauce-relay';
 import type { AccountManager, IAccount } from 'applesauce-accounts';
 import type { BridgeRegistry } from '@kernlize/bridges';
 import { buildShellCapabilities, createShellBridge, type ShellAdapter, type ShellBridge } from '@kehto/shell';
-import { QUARANTINE_WINDOW_MS, createGuardConfig, describeMitigations, type GuardConfig, type GuardEvent } from '@kernlize/guard';
-import type { AppletIdentity, AppletStopLimit, AppletSummary, GuardFacade, Intents, Kernel, KernelOptions, RelayTiers, Session } from './types.js';
+import { QUARANTINE_WINDOW_MS, type GuardConfig, type GuardEvent } from '@kernlize/guard';
+import type { AppletIdentity, AppletStopLimit, AppletSummary, Intents, Kernel, KernelOptions, RelayTiers, Session } from './types.js';
 import { createStorageSecrets } from './secrets/secrets.js';
 import { createKernlAccounts } from './applesauce/accounts.js';
 import { isReadOnlyAccount } from './applesauce/auth-hooks.js';
@@ -19,6 +19,7 @@ import { defaultFetchBlob, openDefaultArtifactCache } from './applets/resolve.js
 import type { MountedApplet } from './applets/mount.js';
 import { createAppletTraffic } from './applets/traffic.js';
 import { createGuardPipeline, type GuardPipeline } from './guard/pipeline.js';
+import { createGuardFacade, startGuard, type GuardStart } from './guard/setting.js';
 import { createShellFirewall } from './kernl-firewall.js';
 import { createAskChannel } from './asks/channel.js';
 import { createEnvironmentResolver, createGrants, type KernlGrants } from './grants/grants.js';
@@ -95,19 +96,6 @@ function createSignIn(accounts: AccountManager): Pick<Kernel, 'login' | 'logout'
   };
 }
 
-function createGuardFacade(pipeline: GuardPipeline, events$: Subject<GuardEvent>): GuardFacade {
-  return {
-    get config() {
-      return pipeline.config;
-    },
-    profile$: pipeline.profile$,
-    setProfile: (profile) => pipeline.setProfile(profile),
-    events$: events$.asObservable(),
-    mitigations: () => describeMitigations(pipeline.config),
-    release: (windowId) => pipeline.release(windowId),
-  };
-}
-
 interface ShellParts {
   readonly handles: ReadonlyMap<string, MountedApplet>;
   readonly subscriptions: Subscription;
@@ -140,14 +128,15 @@ function quarantineLimit(reason: string, config: GuardConfig): AppletStopLimit {
 }
 
 /** The guard in front of kehto's bridge, which quarantines and releases through it. */
-function pipelineFor(options: KernelOptions, parts: { readonly handles: ReadonlyMap<string, MountedApplet>; readonly guardEvents$: Subject<GuardEvent>; readonly bridge: () => ShellBridge }): GuardPipeline {
+function pipelineFor(options: KernelOptions, parts: { readonly start: GuardStart | null; readonly handles: ReadonlyMap<string, MountedApplet>; readonly guardEvents$: Subject<GuardEvent>; readonly bridge: () => ShellBridge }): GuardPipeline {
   const { host } = options;
+  const { start } = parts;
   const pipeline: GuardPipeline = createGuardPipeline({
-    config: createGuardConfig(options.guard?.profile ?? 'strict'),
+    config: start ? start.configFor(start.setting) : null,
     ...(host.now ? { now: host.now.bind(host) } : {}),
     onEvent: (event) => parts.guardEvents$.next(event),
-    onQuarantine: (windowId, _napplet, reason) => {
-      parts.handles.get(windowId)?.revoked('quarantine', { limit: quarantineLimit(reason, pipeline.config) });
+    onQuarantine: (windowId, _napplet, reason, config) => {
+      parts.handles.get(windowId)?.revoked('quarantine', { limit: quarantineLimit(reason, config) });
       parts.bridge().revokeNapplet(windowId, 'host');
     },
     getVisibility: (windowId) => host.getVisibility(windowId),
@@ -253,6 +242,8 @@ function withApis<Apis>(shell: Kernel, composed: ComposedModules): Kernel & Apis
 export function createKernel<const M extends readonly AnyKernlModule[]>(options: KernelOptions<M>): Kernel & ModuleApis<M> {
   const { host, modules } = options;
   checkModules(modules);
+  // Settled before anything is opened, so a host's bad profiles refuse the shell with nothing to close.
+  const start = options.guard === false ? null : startGuard(options.guard ?? {}, host.storage);
   const ownsPool = !options.pool;
   const eventStore = options.eventStore ?? new EventStore();
   const pool = options.pool ?? new RelayPool(SHELL_RELAY_OPTIONS);
@@ -266,7 +257,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const subscriptions = new Subscription();
   let grants: KernlGrants;
 
-  const pipeline = pipelineFor(options, { handles, guardEvents$, bridge: () => bridge });
+  const pipeline = pipelineFor(options, { start, handles, guardEvents$, bridge: () => bridge });
   // One focus, the guard's, for the keys module's shortcuts and the media service's autoplay.
   const isFocused = (windowId: string): boolean => pipeline.getVisibility(windowId).focused;
   const traffic = createAppletTraffic((windowId) => handles.has(windowId));
@@ -352,7 +343,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
     eventStore,
     pool,
     bridge,
-    guard: createGuardFacade(pipeline, guardEvents$),
+    guard: start ? createGuardFacade({ start, pipeline, events$: guardEvents$, storage: host.storage }) : null,
     traffic$: traffic.traffic$,
     grants,
     relays: tiers,

@@ -41,7 +41,8 @@ test('the preview shell signs in, runs a sample applet, shows the guard and open
   }
 
   await page.getByRole('button', { name: /^Guard/ }).click();
-  await expect(page.getByTestId('mitigations').getByRole('listitem')).toHaveCount(12);
+  await expect(page.getByTestId('guard-limits').getByRole('listitem')).toHaveCount(5);
+  await expect(page.getByTestId('mitigations').getByRole('listitem')).toHaveCount(7);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
@@ -139,15 +140,23 @@ test('a running preview applet cannot open a frame of its own', async ({ page })
   expect(await frame!.evaluate(() => document.querySelectorAll('iframe').length)).toBe(0);
 });
 
-test('the guard profile starts strict again after a reload', async ({ page }) => {
+test('the guard starts balanced, and remembers the person turning it off across a reload', async ({ page }) => {
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
-  await page.getByRole('button', { name: /^Guard/ }).click();
-  await page.getByRole('radio', { name: /relaxed/ }).check();
-  await expect(page.getByRole('button', { name: /^Guard/ })).toContainText('relaxed');
+  const button = page.getByRole('button', { name: /^Guard/ });
+  await expect(button).toContainText('balanced');
+  await button.click();
+  await page.getByRole('radio', { name: /^off/ }).check();
+  await expect(button).toContainText('Guard · off');
+  await expect(page.getByTestId('guard-limits').getByText('off', { exact: true })).toHaveCount(5);
   await page.reload();
   await page.getByRole('button', { name: 'Try the preview' }).click();
-  await expect(page.getByRole('button', { name: /^Guard/ })).toContainText('strict');
+  await expect(button).toContainText('Guard · off');
+  await button.click();
+  await page.getByRole('radio', { name: /^strict/ }).check();
+  await page.reload();
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await expect(button).toContainText('Guard · strict');
 });
 
 test('the default window shows the whole sample applet', async ({ page }) => {

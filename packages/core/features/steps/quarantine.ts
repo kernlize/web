@@ -3,8 +3,8 @@ import { Then, When } from 'quickpickle';
 import { k, settle } from './kernl.js';
 import { scratch, type CoreWorld } from './world.js';
 
-/** More than the strict profile's quarantine threshold, so the loop always ends in quarantine. */
-const MAX_MESSAGES = 400;
+/** More than the loosest default profile's quarantine threshold, so the loop always ends in quarantine. */
+const MAX_MESSAGES = 900;
 
 function answered(world: CoreWorld, id: string): boolean {
   return k(world).received.some((entry) => entry.id === id);

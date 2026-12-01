@@ -121,6 +121,11 @@ test('a fetched file is kept as its start and its length, not every byte', async
 });
 
 test('a request and reply burst folds without hiding the error or guard warnings', async ({ page }) => {
+  // The person chose the strict guard before this visit, so its burst allowance is the one counted.
+  await page.addInitScript(() => {
+    // Init scripts run in the applet's sealed frame too, which has no storage.
+    if (window === window.top) localStorage.setItem('kernl:guard:v1', JSON.stringify({ profile: 'strict' }));
+  });
   const startedAt = Date.now();
   await page.clock.setFixedTime(startedAt);
   await runChattyApplet(page);

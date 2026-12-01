@@ -56,7 +56,7 @@
   }
 
   function release(): void {
-    kernl.guard.release(win.id);
+    kernl.guard?.release(win.id);
     guardLog.released(win.id);
   }
 </script>

@@ -38,9 +38,16 @@ The guard is the set of protections between an applet and the user. kehto's `@ke
 
 | Export | Signature | Description |
 | --- | --- | --- |
-| `GUARD_PROFILES` | `readonly GuardProfile[]` | `['strict', 'balanced', 'relaxed']`, tightest first. `strict` is the shell default ([D-003](../decisions.md#d-003)). |
-| `createGuardConfig` | `(profile: GuardProfile) => GuardConfig` | The profile's `GuardLimits` plus `rateLimits`, one `@kehto/rate-limit` `RateLimitConfig` per operation class: the class's `capacity` and `windowMs`, action `block`, the profile's `unfocusedMultiplier`, and no startup burst. |
-| `GuardProfile` | `'strict' \| 'balanced' \| 'relaxed'` | Profiles change limits only; every mitigation stays on in every profile. |
+| `GUARD_PROFILES` | `readonly DefaultGuardProfile[]` | `['strict', 'balanced', 'relaxed']`, kernl's own profiles, tightest first. |
+| `DEFAULT_GUARD_PROFILES` | `Readonly<Record<DefaultGuardProfile, GuardProfileDefinition>>` | kernl's three as definitions, frozen, with the summaries `Tightest budgets.`, `Twice the strict budgets.` and `Three times the strict budgets.`, for a host that keeps, overrides or adds to them. |
+| `DEFAULT_GUARD_START` | `DefaultGuardProfile` | `'balanced'`: where a fresh shell starts when the host lists no profiles and names no start ([D-086](../decisions.md#d-086)). |
+| `GUARD_OFF` | `'off'` | The setting that turns the limits off. Not a profile: no host may name one `off`, and every shell with a guard offers it. |
+| `createGuardConfig` | `(profile: DefaultGuardProfile \| GuardProfileDefinition) => GuardConfig` | The profile's `GuardLimits` plus `rateLimits`, one `@kehto/rate-limit` `RateLimitConfig` per operation class: the class's `capacity` and `windowMs`, action `block`, the profile's `unfocusedMultiplier`, and no startup burst. Takes one of kernl's ids or a definition. |
+| `defineGuardProfiles` | `(profiles: readonly GuardProfileDefinition[]) => readonly [GuardProfileDefinition, ...GuardProfileDefinition[]]` | Checks a host's profiles and returns them frozen, in order. Throws `invalid:guard-profiles-empty`, `invalid:guard-profile-duplicate:<id>` or `invalid:guard-profile-reserved:off`. |
+| `scaleGuardLimits` | `(limits: GuardLimits, factor: number) => GuardLimits` | Every count, size and rate capacity multiplied by `factor` and rounded; the windows and `unfocusedMultiplier` are kept. |
+| `DefaultGuardProfile` | `'strict' \| 'balanced' \| 'relaxed'` | kernl's own profile ids. |
+| `GuardProfile` | `string` | The id of any profile, kernl's or a host's. Profiles change limits only. |
+| `GuardProfileDefinition` | interface | `{ id: GuardProfile; summary: string; limits: GuardLimits }`. `id` is shown to the person as is and is never `off`; `summary` is one short line for the guard panel. |
 | `GuardLimits` | interface | `ingressBurst`, `ingressQueue`, `quarantineThreshold`, `hiddenResourceAllowance`, `deferQueue`, `maxResourceEnvelopeBytes`, `maxSubscribeEnvelopeBytes`, `rates` (per `OpClass`: `{ capacity, windowMs }`), `unfocusedMultiplier`. |
 | `GuardConfig` | interface | `{ profile, limits, rateLimits }`. `rateLimits` is `Readonly<Record<OpClass, RateLimitConfig>>`. |
 | `AdmitOptions` | interface | `{ hold?: boolean }` for `IngressGuard.admit`; `hold: false` reports a burst as `defer` without queueing the envelope. |
@@ -107,8 +114,8 @@ Removed in favour of kehto's released lock: `appletMarkupHasFrame`, `assertApple
 
 | Export | Signature | Description |
 | --- | --- | --- |
-| `describeMitigations` | `(config: GuardConfig) => readonly MitigationDescription[]` | The twelve mitigations in display order, with `limit` text computed from `config.limits`. Titles and summaries name no protocol. The table is in [Guard](../concepts/guard.md#the-twelve-mitigations). |
-| `MitigationDescription` | interface | `{ id; title; summary; enabled: boolean; limit?: string; provider: 'kehto' \| 'kernl' \| 'both' }`. `enabled` is always `true` in this draft. |
+| `describeMitigations` | `(config: GuardConfig \| null) => readonly MitigationDescription[]` | The twelve mitigations in display order, with `limit` text computed from `config.limits`. With `null`, for a guard that is off, the five of scope `limit` are `enabled: false` with no `limit`. Titles and summaries name no protocol. The table is in [Guard](../concepts/guard.md#the-twelve-mitigations). |
+| `MitigationDescription` | interface | `{ id; title; summary; enabled: boolean; scope: 'limit' \| 'always'; limit?: string; provider: 'kehto' \| 'kernl' \| 'both' }`. `scope: 'limit'` is set by the profile and goes with the guard; `scope: 'always'` stays on whatever the setting. `enabled` is `false` only for a limit while the guard is off. |
 
 ## Example
 

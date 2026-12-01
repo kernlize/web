@@ -1,12 +1,22 @@
 import type { RateLimitAction, RateLimitConfig } from '@kehto/rate-limit';
 
+/** kernl's own profiles, tightest first. */
+export type DefaultGuardProfile = 'strict' | 'balanced' | 'relaxed';
+
 /**
- * How much an applet is allowed to do before the guard intervenes.
- *
- * `strict` is the shell default. Profiles only change limits and thresholds;
- * every mitigation stays enabled in every profile.
+ * The id of a profile: one of kernl's, or one the host defined. Profiles only
+ * change limits and thresholds; the person may also turn the limits off (D-086).
  */
-export type GuardProfile = 'strict' | 'balanced' | 'relaxed';
+export type GuardProfile = string;
+
+/** A profile as a host defines it, and as the guard panel lists it. */
+export interface GuardProfileDefinition {
+  /** Shown to the person as is; never `off`. */
+  readonly id: GuardProfile;
+  /** One short line for the guard panel. */
+  readonly summary: string;
+  readonly limits: GuardLimits;
+}
 
 /**
  * Operation class the guard assigns to an inbound applet envelope. kehto's
@@ -153,9 +163,11 @@ export interface MitigationDescription {
   readonly title: string;
   /** One or two sentences on what it protects against. */
   readonly summary: string;
-  /** Whether the current profile has it on. Always true in this draft; kept for the UI contract. */
+  /** False only for a limit while the guard is off. */
   readonly enabled: boolean;
-  /** The limit that applies in the current profile, when the mitigation has one. */
+  /** `limit` is set by the profile and goes with the guard; `always` is the kernel's and stays on (D-086). */
+  readonly scope: 'limit' | 'always';
+  /** The limit that applies in the current profile, when the mitigation has one and the guard is on. */
   readonly limit?: string;
   /** Where it lives: in kehto, in kernl, or in both. */
   readonly provider: 'kehto' | 'kernl' | 'both';
