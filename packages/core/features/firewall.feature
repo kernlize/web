@@ -15,8 +15,7 @@ Feature: The firewall
     Given a kernl shell whose host answers firewall questions
     And a mounted applet granted "relay" that has said hello
     Then the host was asked 0 firewall questions
-    And the firewall holds a rule-given "access" answer for domain "relay"
-    And the firewall holds no answers the person gave
+    And the firewall holds no answers at all
 
   Scenario: opening a link asks every time and opens only on yes
     Given a kernl shell whose host answers firewall questions
@@ -30,7 +29,7 @@ Feature: The firewall
     And the host opened "https://example.com/a" as already approved
     When the applet asks to open link 2 at "https://example.com/a"
     Then the host was asked 2 firewall questions
-    And the firewall holds no answers the person gave
+    And the firewall holds no answers at all
 
   Scenario Outline: a link the person does not allow is not opened
     Given a kernl shell whose host answers firewall questions
@@ -142,16 +141,19 @@ Feature: The firewall
     And a mounted applet granted "relay" that has said hello
     When the firewall rule for '{"domain":"relay"}' is set to "ask"
     Then the host was told the window was revoked for "firewall"
-    And the firewall holds no rule-given answer for domain "relay"
+    And the firewall holds no answers at all
 
   Scenario: restoring the shipped rules takes back what a looser rule gave
     Given a kernl shell whose host answers firewall questions
     And the firewall rule for '{"operation":"link.open"}' is set to "allow"
     And a mounted applet granted "link" that has said hello
     When the applet asks to open link 1 at "https://example.com/a"
-    And the firewall rules are restored
+    Then link 1 was "opened"
+    And the host was asked 0 firewall questions
+    When the firewall rules are restored
     Then the shipped firewall rules are in force
-    And the host was told the window was revoked for "firewall"
+    When the applet asks to open link 2 at "https://example.com/b"
+    Then the host was asked a "link" firewall question by "Chat" with choices "allow-once,deny"
 
   Scenario: taking every answer back stops every applet
     Given a kernl shell whose host answers firewall questions
@@ -234,3 +236,22 @@ Feature: The firewall
   Scenario: a question for an applet the shell did not plan is cancelled
     When kehto's firewall adapter is asked about an applet nobody planned
     Then that question was cancelled without the host being asked
+
+  Scenario Outline: a write the person refuses is answered, never left silent
+    Given a kernl shell whose host answers firewall questions
+    And the shell is signed in
+    And the firewall rule for '{"operation":"<operation>"}' is set to "ask"
+    And a mounted applet granted "<domain>" that has said hello
+    When the applet sends a kind 1 note as "<type>"
+    Then the host was asked a "request" firewall question by "Chat" with choices "allow-once,allow-session,allow-always,deny"
+    And the firewall question is about "<operation>" of "wss://nos.lol" in domain "<domain>"
+    When the person answers the firewall question with "<answer>"
+    Then the applet's "<type>" was answered not ok with "<reason>"
+    And the fake pool published nothing
+
+    Examples:
+      | type           | domain | operation      | answer  | reason                                    |
+      | relay.publish  | relay  | relay.network  | dismiss | relay authorization unavailable or denied |
+      | relay.publish  | relay  | relay.network  | deny    | relay authorization unavailable or denied |
+      | outbox.publish | outbox | outbox.publish | dismiss | policy denied                             |
+      | outbox.publish | outbox | outbox.publish | deny    | policy denied                             |

@@ -156,7 +156,7 @@ The firewall is kehto's (`@kehto/firewall`), and it is approval, not rate limiti
 
 **Answers.** For anything but a link, the user can allow once, allow while the applet stays open, allow always, or refuse; an applet that is starting is not offered "once", because a start is admitted for the whole run. Only "always" answers are stored, under `kernl:firewall-decisions:v1`, and they are tied to the exact code that asked, so a new version asks again. If the stored answers are damaged, every start is refused with `unavailable:firewall` until the user clears them, and the shell says so.
 
-**Taking an answer back.** `kernl.firewall.forget(id)` takes one answer back and `forgetAll()` all of them; tightening a rule takes back the answers the old rule gave. kehto ends the work the answer covered, and kernl removes the window's frame with reason `firewall`, as it does for a narrowed grant ([D-038](../decisions.md#d-038)).
+**Taking an answer back.** `kernl.firewall.forget(id)` takes one answer back and `forgetAll()` all of them; a rule gives no answer of its own, since kehto reads the rules on every request, and changing one ends the work the old rules let start. kehto ends the work the answer covered, and kernl removes the window's frame with reason `firewall`, as it does for a narrowed grant ([D-038](../decisions.md#d-038)).
 
 Three gaps are recorded next to the code. Only a download's first origin reaches the firewall, because the bridge registry follows redirects under its own address policy. The relay plan for messages and social actions names every relay in the shell's tiers, not the recipient's inboxes. An upload's plan names the first file server, not its mirrors.
 

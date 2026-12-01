@@ -5,7 +5,6 @@ import {
   resolvePermissionRule,
   serializePermissionRules,
   setPermissionRule,
-  type PermissionPrincipal,
   type PermissionRequest,
   type PermissionRequirement,
   type PermissionRuleAction,
@@ -58,8 +57,6 @@ export interface FirewallRules {
   restoreDefaults(): void;
   /** What the rules say about a request no stored answer covers; kehto's `defaultDecision`. */
   decide(request: Pick<PermissionRequest, 'principal'>, missing: readonly PermissionRequirement[]): PermissionRuleAction;
-  /** Whether the rules allow one requirement for one applet without asking. */
-  allows(principal: PermissionPrincipal, requirement: PermissionRequirement): boolean;
 }
 
 function load(storage: StorageLike): PermissionRules {
@@ -95,7 +92,6 @@ export function createFirewallRules(storage: StorageLike): FirewallRules {
     storage.setItem(FIREWALL_RULES_STORAGE_KEY, serializePermissionRules(next));
     rules$.next(next);
   };
-  const allows = (principal: PermissionPrincipal, requirement: PermissionRequirement): boolean => resolvePermissionRule(rules$.value, principal, requirement) === 'allow';
   return {
     current: () => rules$.value,
     rules$: rules$.asObservable(),
@@ -115,6 +111,5 @@ export function createFirewallRules(storage: StorageLike): FirewallRules {
       if (actions.includes('deny')) return 'deny';
       return actions.every((action) => action === 'allow') ? 'allow' : 'ask';
     },
-    allows,
   };
 }
