@@ -14,3 +14,10 @@ Feature: Grant review for installed intent handlers
     And the person cancels the grants review
     Then Profiles stays closed and receives no grants or request
 
+  Scenario: a remembered grant cannot bypass a firewall denial on retry
+    Given the person opened only Notes from the Basics stack
+    And the firewall denies Profiles access to opening other applets
+    When the person approves and remembers the handler grants
+    Then the review explains why Profiles did not open
+    When the person cancels the review and Notes asks again
+    Then the request fails without opening Profiles or asking for grants again

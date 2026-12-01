@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { openReviewedMember, type StackGrantMember } from './stack-grants';
   import type { GrantChoices } from '@kernlize/ui-model';
-  import type { Booted, MountPlan, Session, StorageLike } from './contract';
+  import type { AppletSummary, Booted, MountPlan, Session, StorageLike } from './contract';
   import FirewallPanel from './FirewallPanel.svelte';
   import AppletInfo from './AppletInfo.svelte';
   import GrantsPanel from './GrantsPanel.svelte';
@@ -225,11 +225,11 @@
 
   type OpenOptions = Parameters<NonNullable<AppletOpener['open']>>[1];
 
-  async function startIntentHandler(target: AppletSummary, options: OpenOptions, apply: () => void, active: () => boolean): Promise<string> {
+  async function startIntentHandler(target: AppletSummary, options: OpenOptions, active: () => boolean, apply?: () => void): Promise<string> {
     let windowId = '';
     await kernl.withGrantReview(target, async (review) => {
       if (!active()) throw new Error('denied:request-withdrawn');
-      apply();
+      apply?.();
       const plan = await review.plan();
       if (!active()) throw new Error('denied:request-withdrawn');
       if (plan.missingRequired.length || !plan.environment.capabilities.domains.includes('intent')) throw new Error('denied:required-permissions');
@@ -250,8 +250,10 @@
     }
     const record = kernl.grants.get(target.identity);
     if (record?.blocked) return undefined;
-    if (intent && !record?.capabilities.includes('intent:read')) {
-      return intentReviews.ask({ target, sourceWindowId: source, start: (apply, active) => startIntentHandler(target, options, apply, () => active() && (source === undefined || sourceIsOpen(source))) });
+    if (intent) {
+      const sourceActive = () => source === undefined || sourceIsOpen(source);
+      if (record?.capabilities.includes('intent:read')) return startIntentHandler(target, options, sourceActive);
+      return intentReviews.ask({ target, sourceWindowId: source, start: (apply, active) => startIntentHandler(target, options, () => active() && sourceActive(), apply) });
     }
     const plan = await kernl.plan(target);
     if (options?.focus !== false) overlay = null;
