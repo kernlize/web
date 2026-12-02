@@ -21,6 +21,7 @@
       {#if row.mark}<span class="shell-badge mark {row.mark}">{row.mark}</span>{/if}
       {#if row.note}<span class="row-note">{row.note}</span>{/if}
     </summary>
+    {#if row.detail}<p class="row-detail">{row.detail}</p>{/if}
     {#if opened?.payload !== undefined}<pre>{opened.payload}</pre>{/if}
   </details>
 </li>
@@ -75,6 +76,10 @@
 
   .row-note {
     color: var(--ink-muted);
+  }
+
+  .row-detail {
+    margin: 0.4rem 0 0.2rem;
   }
 
   pre {
