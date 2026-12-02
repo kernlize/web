@@ -46,8 +46,12 @@ const MORE_FRAME_OUTCOMES: Record<string, RegExp> = {
   xhtmlPrefixedAdoptNode: /^(threw |no node$)/,
 };
 
-/** Every insertion route must be refused by the insertion lock, or be unsupported by the browser. */
-const INSERTION_OUTCOME = new RegExp(`^(${KERNL_DENIED}|threw TypeError: unsupported)$`);
+/**
+ * Every insertion route must be refused, or be unsupported by the browser. Since `@kehto/shell` 0.36
+ * kehto's own nested-context lock refuses a frame before kernl's insertion lock sees it (kehto/web#381);
+ * either refusal leaves no child realm, which the assertions after this one check.
+ */
+const INSERTION_OUTCOME = new RegExp(`^(${KERNL_DENIED}|${KEHTO_DENIED}|threw TypeError: unsupported)$`);
 
 type Core = typeof import('@kernlize/core');
 type AppletSummary = import('@kernlize/core').AppletSummary;

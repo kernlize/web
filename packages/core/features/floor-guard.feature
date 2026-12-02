@@ -1,7 +1,8 @@
-Feature: Floor: the guard sees every message first, whatever modules are loaded
-  The guard pipeline sits in front of kehto's bridge in every shell. A module
-  may set the starting profile, which changes limits only; it cannot remove
-  the guard or move a message past it (SOUL §3, D-020, D-061).
+Feature: Floor: a shell's guard sees every message first, whatever modules are loaded
+  When a host builds the shell with a guard, the pipeline sits in front of
+  kehto's bridge, and no module removes it or moves a message past it. Its
+  limits are the person's to set, off included; only the host may build a
+  shell without one (SOUL §3, D-020, D-061, D-086).
 
   Background:
     Given a kernl host over empty storage
@@ -20,11 +21,11 @@ Feature: Floor: the guard sees every message first, whatever modules are loaded
       | pinned version |
       | root applet    |
 
-  Scenario Outline: a fresh shell starts in the strict profile
+  Scenario Outline: a fresh shell starts in the balanced profile
     Given the shell loads <modules> modules
     And a kernl shell over that host and pool without a blob fetcher
     And the shell <theme> "theme"
-    Then the shell guard profile is "strict" with mitigations described
+    Then the shell guard profile is "balanced" with mitigations described
 
     Examples:
       | modules | theme          |

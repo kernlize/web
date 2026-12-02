@@ -2,13 +2,13 @@
 
 The guard is everything that stands between an applet and the user. Some of it is kehto's and kernl turns it on; some of it is kernl's and runs in front of kehto's bridge. The user sees it as one list of mitigations with reasons. Most of it measures how much an applet does; one part, the [firewall](#the-firewall), decides whether a request goes ahead at all. This page is that list, with the numbers.
 
-The rule from `SOUL.md`: if kehto ships a mitigation, kernl enables it by default and documents how to loosen it. The hosted shell boots `strict`, and there only the user loosens it ([D-003](../decisions.md#d-003)). An embedding host may choose the starting profile (`KernlOptions.guard.profile`), which changes limits only; the sandbox, the CSP, the frame lock and consent are fixed. In this draft the profile is shell-wide and resets to `strict` on every boot; per-applet profiles are planned ([Roadmap](../roadmap.md#_6-guard)).
+The rule from `SOUL.md`: if kehto ships a mitigation, kernl enables it by default and documents how to loosen it. A fresh shell starts in `balanced`; the person picks another profile or `off`, and the shell remembers the choice in the host's storage ([D-086](../decisions.md#d-086)). A host chooses the profiles on offer and where a fresh shell starts (`KernelOptions.guard`), or builds a shell with no guard (`guard: false`); it cannot hide `off`. Settings change the five limits only; the sandbox, the CSP, the frame lock, the firewall and consent are fixed. The setting is shell-wide; per-applet settings are planned ([Roadmap](../roadmap.md#_6-guard)).
 
 **What drops, what holds, what refuses, what stops.** For an applet's port traffic, which is everything after the handshake, kernl decides each envelope before kehto's runtime sees it, through kehto's `filterNappletMessage` ([D-020](../decisions.md#d-020)). An oversized request, a burst above kernl's per-second rate and a request over its class budget, which is smaller while the window is unfocused, are dropped: nothing is handled, the applet gets no reply, and the user sees a guard event. A hidden window's non-control requests are held and handled, in order, once it is visible. Control envelopes (`shell.*`, `inc.*`, `theme.*`, closes and the other `control` classes) are dispatched, so a window stays controllable; once a hidden window holds a request, kehto queues its later envelopes behind it. kehto's runtime then charges what it carries out against the same class budgets, which kernl hands it as `permissions.rateLimiter`, at the focus kernl reports. A request over one is refused with `rate limit exceeded`; held envelopes meet the budget when they are released. Its refusals are guard events too. Each request the runtime carries out is also put to the [firewall](#the-firewall), which lets it go ahead, asks the user or refuses it. Quarantine goes further. When an envelope crosses the flood threshold, or a hidden window's download crosses its allowance, kernl revokes the binding inside the filter, so that envelope is not dispatched, what the window held is discarded, and the applet is closed ([Where enforcement happens](#where-enforcement-happens)). Signing consent is a separate path, in the signer itself.
 
 ## The twelve mitigations
 
-`describeMitigations(config)` in `@kernlize/guard` returns this list as `MitigationDescription[]`, in this order, with the `limit` text computed from the profile in `config`. The shell renders it verbatim; the titles below are the ones the user sees, and they carry no protocol vocabulary. The third column is for developers and does.
+`describeMitigations(config)` in `@kernlize/guard` returns this list as `MitigationDescription[]`, in this order, with the `limit` text computed from the profile in `config`. Rows 5 to 9 have `scope: 'limit'`: the profile sets them, and `describeMitigations(null)`, for a guard that is off, marks them `enabled: false` with no `limit`. The other seven have `scope: 'always'` and are on whatever the setting. The guard panel shows the two groups as *Limits* and *Always on*. The shell renders it verbatim; the titles below are the ones the user sees, and they carry no protocol vocabulary. The third column is for developers and does.
 
 | # | `id` | Title shown to the user | What it protects against | `provider` | `limit` in `strict` |
 | --- | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ The rule from `SOUL.md`: if kehto ships a mitigation, kernl enables it by defaul
 | 11 | `device-denial` | Applets cannot use your camera, microphone or other devices | An applet reaching hardware. `denyNappletControllerAccess` gives the frame the Permissions Policy `gamepad 'none'; hid 'none'; usb 'none'`; the frame's `allow` attribute delegates nothing else, so camera, microphone and other powerful features stay off, and no grant exists for any of them. Controllers are reached the other way round: the shell owns the only native reader, and an applet granted `gamepad` receives snapshots that are live only while its window is the focused one, which the [security posture](../policies/security-posture.md#mount-rules) explains (D-075). | `kehto` | none |
 | 12 | `destructive-consent` | Deleting or overwriting asks you first | An applet acquiring authority the user did not knowingly give. `createSigningConsent` puts a `sign.replace` ask to the person before a destructive kind (every replaceable kind 0, 3, 10000–19999; every addressable kind 30000–39999; 5; 62) is signed for an applet, after looking up the current version in the store and then on the outbox and discovery relays for up to `CURRENT_VERSION_TIMEOUT_MS` (4000 ms); if none is found the summary says "Current version: could not be loaded; this replaces it entirely". It runs on both routes: the window signer from `ShellAdapter.auth.getSigner(windowId)` for `relay.publish`, and kernl's outbox gate for `outbox.publish`. A denial is `denied:consent` and nothing is signed; answers are not remembered, and the shell's own signing is not gated. kehto's runtime has no such step. | `kernl` | none |
 
-`enabled` is `true` for every row in every profile; the field exists for the UI contract. The opaque-origin frame, the CSP and the frame lock are one row (`zero-network-sandbox`), not three. See `mitigations.feature`, scenario "every mitigation is described once, in display order".
+`enabled` is `true` for every row in every profile, and `false` only for the five limits while the guard is off. The opaque-origin frame, the CSP and the frame lock are one row (`zero-network-sandbox`), not three. See `mitigations.feature`, scenario "every mitigation is described once, in display order".
 
 ## Operation classes
 
@@ -49,9 +49,9 @@ kehto's rate limiter treats the operation class as an opaque key. `classifyEnvel
 
 ## Profiles
 
-A profile is a `GuardLimits` record plus the budgets derived from it: one `@kehto/rate-limit` `RateLimitConfig` per operation class, in `GuardConfig.rateLimits`. `createGuardConfig(profile)` builds both. Profiles change limits only. `GUARD_PROFILES` lists them tightest first.
+A profile is a `GuardProfileDefinition`: an id, a one-line summary and a `GuardLimits` record. `createGuardConfig(profile)` takes one of kernl's ids or a definition and returns the limits plus the budgets derived from them: one `@kehto/rate-limit` `RateLimitConfig` per operation class, in `GuardConfig.rateLimits`. Profiles change limits only. `GUARD_PROFILES` lists kernl's three tightest first, and `DEFAULT_GUARD_PROFILES` holds their definitions for a host that reuses or overrides them. `off` (`GUARD_OFF`) is not a profile: it sets the limits aside, and no host may name a profile `off`.
 
-| Limit | `strict` (default) | `balanced` | `relaxed` |
+| Limit | `strict` | `balanced` (where a shell starts) | `relaxed` |
 | --- | --- | --- | --- |
 | `ingressBurst` (messages per second before queueing) | 8 | 12 | 24 |
 | `ingressQueue` (queued messages before rejection) | 64 | 128 | 192 |
@@ -78,7 +78,7 @@ The per-class `rates` are a token-bucket capacity per window. `balanced` is exac
 | `control` | 10 s | 120 | 240 | 360 |
 | `generic` | 10 s | 120 | 240 | 360 |
 
-Every budget kernl builds has exceed action `block`; kehto's own suggestion is `flag`. Each is scaled by `unfocusedMultiplier` while the window is unfocused, and none carries a startup burst ([Layers](#layers)). The shell boots in `strict`. [Change the guard profile](../how-tos/change-guard-profile.md) shows how a user changes the shell-wide profile; per-applet profiles are planned. See `profiles.feature`.
+Every budget kernl builds has exceed action `block`; kehto's own suggestion is `flag`. Each is scaled by `unfocusedMultiplier` while the window is unfocused, and none carries a startup burst ([Layers](#layers)). A fresh shell starts in `balanced` (`DEFAULT_GUARD_START`). [Change the guard profile](../how-tos/change-guard-profile.md) shows how the person changes the shell-wide setting and how a host defines its own profiles; per-applet settings are planned. See `profiles.feature` and `guard-setting.feature`.
 
 ## Layers
 
@@ -111,6 +111,8 @@ kehto's bridge owns the `MessagePort` an applet speaks over. For each envelope o
 | Every request, allowed, asked about or refused | kehto's firewall, under kernl's rules | `createFirewallPermissions` is `ShellAdapter.permissions`. `kernl.plan` has the applet admitted before a plan exists, and each request a service carries out is decided by a stored answer or else by the rules ([The firewall](#the-firewall)). |
 
 The runtime names an operation the way its service does, which for an applet's request is the envelope type, so `runtimeOpClass(operation)` is `classifyEnvelope({ type: operation })` and the guard's classes apply to both counts. Two things differ in the runtime's count. It does not see a publish's kind, so deletions spend `relay:publish`. And a download is charged once, as `resource.bytes`: kehto names a second operation, `resource.network`, for the server the download contacts, and kernl charges nothing for it.
+
+**While the guard is off.** `GuardPipeline.config` is `null`. The pipeline still resolves windows, tracks visibility and focus for the keys module and the media service, and handles shortcut traffic as above; every other envelope is forwarded or answered `dispatch`, nothing is held or quarantined, and `createRuntimeRateLimiter` allows every charge. Turning the guard off forwards what the layers held and calls `onRelease` for every window, so kehto hands on what it held too. A shell built with `guard: false` runs the pipeline this way from the start and has no `kernl.guard` ([D-086](../decisions.md#d-086)).
 
 One limit of this arrangement is stated plainly: a dropped request gets no reply, because NAP defines no answer for a request the host drops, so an applet has to time out. kernl's own layers report everything they decide, so the guard log does not depend on the runtime's reports.
 
@@ -156,14 +158,14 @@ The firewall is kehto's (`@kehto/firewall`), and it is approval, not rate limiti
 
 **Answers.** For anything but a link, the user can allow once, allow while the applet stays open, allow always, or refuse; an applet that is starting is not offered "once", because a start is admitted for the whole run. Only "always" answers are stored, under `kernl:firewall-decisions:v1`, and they are tied to the exact code that asked, so a new version asks again. If the stored answers are damaged, every start is refused with `unavailable:firewall` until the user clears them, and the shell says so.
 
-**Taking an answer back.** `kernl.firewall.forget(id)` takes one answer back and `forgetAll()` all of them; tightening a rule takes back the answers the old rule gave. kehto ends the work the answer covered, and kernl removes the window's frame with reason `firewall`, as it does for a narrowed grant ([D-038](../decisions.md#d-038)).
+**Taking an answer back.** `kernl.firewall.forget(id)` takes one answer back and `forgetAll()` all of them; a rule gives no answer of its own, since kehto reads the rules on every request, and changing one ends the work the old rules let start. kehto ends the work the answer covered, and kernl removes the window's frame with reason `firewall`, as it does for a narrowed grant ([D-038](../decisions.md#d-038)).
 
 Three gaps are recorded next to the code. Only a download's first origin reaches the firewall, because the bridge registry follows redirects under its own address policy. The relay plan for messages and social actions names every relay in the shell's tiers, not the recipient's inboxes. An upload's plan names the first file server, not its mirrors.
 
 [Change the firewall rules](../how-tos/change-firewall-rules.md) shows how a user and a host change the rules.
 ## Why CSP never loosens
 
-The three profiles scale rates and queues. None of them touches the Content Security Policy. A profile is a statement about how much an applet may do through the shell; the CSP is a statement about whether an applet may bypass the shell at all. Loosening a rate limit lets a trusted applet work faster. Loosening the CSP would let it talk to the network directly, which removes the shell's ability to see, rate-limit and revoke that traffic and so removes every other mitigation on this page at once.
+Profiles scale rates and queues, and `off` sets them aside. None of them touches the Content Security Policy. A profile is a statement about how much an applet may do through the shell; the CSP is a statement about whether an applet may bypass the shell at all. Loosening a rate limit lets a trusted applet work faster. Loosening the CSP would let it talk to the network directly, which removes the shell's ability to see, rate-limit and revoke that traffic and so removes every other mitigation on this page at once.
 
 `createAppletCsp(profile)` therefore accepts the profile, so that callers configure one place, and ignores it. It returns `connectOrigins: []` and kehto's zero-network baseline of 14 directives, which `renderCsp` serialises as:
 

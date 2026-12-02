@@ -1,5 +1,5 @@
 import { Subject, map, startWith, type Observable } from 'rxjs';
-import { DEFAULT_RULE_GRANT_PREFIX, type PermissionGrant, type RuntimePermissions } from '@kehto/runtime';
+import type { PermissionGrant, RuntimePermissions } from '@kehto/runtime';
 import type { Firewall, FirewallDecision } from '../types.js';
 import type { FirewallRules } from './rules.js';
 
@@ -29,18 +29,18 @@ function toDecision(grant: PermissionGrant): FirewallDecision | undefined {
     request: { kind, domain: permission.domain, operation: permission.operation, target: permission.scope.value },
     effect: grant.effect,
     lifetime: grant.lifetime === 'persistent' ? 'always' : 'session',
-    byRule: grant.id.startsWith(DEFAULT_RULE_GRANT_PREFIX),
   };
 }
 
 /**
  * The firewall as the host sees it: the rules, and the answers in force.
  *
- * Changing a rule takes back every answer the rules gave that they no longer
- * give, as kehto requires of a host, so a tightened rule applies to applets
- * already running: kehto ends the work those answers covered and kernl stops
- * the window (see `createAppletLifecycle`). Answers the person gave stay until
- * they take them back.
+ * A rule writes no answer: kehto consults the rules on every request
+ * (kehto/web#513), so every answer listed is one the person gave. Changing a
+ * rule tells kehto (`rulesChanged`), which ends the work admitted under the
+ * old rules, so a tightened rule applies to applets already running: kernl
+ * stops a window whose start no longer holds (see `createAppletLifecycle`).
+ * Answers the person gave stay until they take them back.
  *
  * @param options - The rules and kehto's grant store.
  * @returns The firewall.
@@ -48,7 +48,7 @@ function toDecision(grant: PermissionGrant): FirewallDecision | undefined {
  * ```ts
  * const firewall = createFirewall({ rules, permissions: bridge.runtime.permissions });
  * firewall.setRule({ domain: 'relay' }, 'ask');
- * firewall.decisions().filter((decision) => !decision.byRule);
+ * firewall.decisions(); // only answers the person gave
  * ```
  */
 export function createFirewall(options: FirewallOptions): KernlFirewall {
@@ -56,20 +56,17 @@ export function createFirewall(options: FirewallOptions): KernlFirewall {
   const touched$ = new Subject<void>();
   const decisions = (): readonly FirewallDecision[] => permissions.grants.flatMap((grant) => toDecision(grant) ?? []);
   const stopFollowing = permissions.subscribeInvalidation(() => touched$.next());
-  const retractRuleAnswers = (): void => {
-    const stale = permissions.grants.filter((grant) => grant.id.startsWith(DEFAULT_RULE_GRANT_PREFIX) && !rules.allows(grant.principal, grant.permission));
-    for (const grant of stale) permissions.revoke(grant.id);
-  };
+  const rulesChanged = (): void => permissions.rulesChanged?.();
   return {
     rules: () => rules.current(),
     rules$: rules.rules$,
     setRule(target, action) {
       rules.set(target, action);
-      retractRuleAnswers();
+      rulesChanged();
     },
     restoreDefaults() {
       rules.restoreDefaults();
-      retractRuleAnswers();
+      rulesChanged();
     },
     get available() {
       return permissions.available;

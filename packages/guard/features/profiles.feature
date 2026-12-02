@@ -1,9 +1,48 @@
 Feature: Guard profiles
-  The guard ships three profiles. Strict is the shell default and the tightest;
-  the others only loosen limits, never disable a mitigation (D-003).
+  The guard ships three profiles, tightest first. A fresh shell starts in
+  balanced. A host may override them or add its own, and the person may turn
+  the limits off; no host may name a profile "off" (D-086).
 
   Scenario: the profiles are listed tightest first
     Then the guard profiles are "strict, balanced, relaxed"
+
+  Scenario: a fresh shell starts in balanced, and off is not a profile
+    Then the guard starts in "balanced"
+    And the guard's off setting is "off"
+
+  Scenario Outline: each of kernl's profiles is a definition a host can reuse
+    Then the default guard profile "<profile>" is summarised as "<summary>"
+    And building the default guard profile "<profile>" from its definition matches building it by id
+
+    Examples:
+      | profile  | summary                         |
+      | strict   | Tightest budgets.               |
+      | balanced | Twice the strict budgets.       |
+      | relaxed  | Three times the strict budgets. |
+
+  Scenario: a host profile is built from its own limits
+    When the guard builds a host profile "party" from strict scaled by 5
+    Then the guard config is for profile "party"
+    And the guard limit "ingressBurst" is 40
+    And the guard limit "quarantineThreshold" is 1500
+    And the guard limit "maxResourceEnvelopeBytes" is 327680
+    And the guard limit "unfocusedMultiplier" is 0.25
+    And the guard rate "relay:publish" is 100 per 60000 ms
+    And the guard budget for "relay:publish" is 100 per 60000 ms with action "block"
+
+  Scenario: a host may list four or five profiles of its own
+    When the guard checks the host profiles "strict, balanced, party, relaxed, calm"
+    Then the checked guard profiles are "strict, balanced, party, relaxed, calm"
+
+  Scenario Outline: a host's profiles are refused when the person could not tell them apart
+    When the guard checks the host profiles "<ids>"
+    Then the guard refused the host profiles with "<reason>"
+
+    Examples:
+      | ids                 | reason                                |
+      |                     | invalid:guard-profiles-empty          |
+      | strict, strict      | invalid:guard-profile-duplicate:strict |
+      | strict, off         | invalid:guard-profile-reserved:off    |
 
   Scenario Outline: each profile sets its headline limits
     When the guard builds the "<profile>" profile

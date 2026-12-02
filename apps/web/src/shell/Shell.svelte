@@ -1,6 +1,7 @@
 <script lang="ts">
   import './crypto-fallback';
   import { onMount } from 'svelte';
+  import { NEVER } from 'rxjs';
   import './shell.css';
   import { boot } from './boot';
   import AppletLinkReview from './AppletLinkReview.svelte';
@@ -128,7 +129,7 @@
           session = next;
         }).unsubscribe,
       );
-      const events = kernl.guard.events$.subscribe((event) => {
+      const events = (kernl.guard?.events$ ?? NEVER).subscribe((event) => {
         guardLog.push(event);
         traffic.guard(event);
       });

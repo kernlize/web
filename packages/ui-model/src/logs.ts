@@ -25,7 +25,7 @@ export interface GuardLog {
  * @example
  * ```ts
  * const log = createGuardLog();
- * kernl.guard.events$.subscribe((event) => log.push(event));
+ * kernl.guard?.events$.subscribe((event) => log.push(event));
  * log.quarantined$.subscribe((windows) => draw(windows));
  * ```
  */

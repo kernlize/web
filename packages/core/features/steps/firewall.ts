@@ -121,6 +121,16 @@ Then('the firewall question was withdrawn', (world: CoreWorld) => {
   expect(question(world).signal.aborted).toBe(true);
 });
 
+When('the applet sends a kind {int} note as {string}', async (world: CoreWorld, kind: number, type: string) => {
+  k(world).channel?.port1.postMessage({ type, id: 'write-1', event: { kind, content: 'hello', tags: [], created_at: Math.floor(Date.now() / 1000) } });
+  // An outbox publish is planned first, which looks up where the author writes; the question comes after.
+  await vi.waitFor(() => expect(fw(world).questions).not.toHaveLength(0), { timeout: 5000 });
+});
+
+Then("the applet's {string} was answered not ok with {string}", async (world: CoreWorld, type: string, error: string) => {
+  await vi.waitFor(() => expect(k(world).received.filter((entry) => entry.id === 'write-1')).toEqual([{ type: `${type}.result`, id: 'write-1', ok: false, error }]));
+});
+
 When('the applet asks to open link {int} at {string}', async (world: CoreWorld, n: number, url: string) => {
   k(world).channel?.port1.postMessage({ type: 'link.open', id: `link-${n}`, url });
   await settle();
@@ -138,18 +148,6 @@ Then('the host opened {string} as already approved', (world: CoreWorld, url: str
   expect(fw(world).opened.at(-1)).toEqual({ url, approved: true });
 });
 
-Then('the firewall holds a rule-given {string} answer for domain {string}', (world: CoreWorld, kind: string, domain: string) => {
-  expect(decisions(world)).toContainEqual(expect.objectContaining({ byRule: true, effect: 'allow', lifetime: 'session', hash: k(world).summary?.identity.hash, request: expect.objectContaining({ kind, domain }) }));
-});
-
-Then('the firewall holds no rule-given answer for domain {string}', (world: CoreWorld, domain: string) => {
-  expect(decisions(world).filter((decision) => decision.byRule && decision.request.domain === domain)).toEqual([]);
-});
-
-Then('the firewall holds no answers the person gave', (world: CoreWorld) => {
-  expect(decisions(world).filter((decision) => !decision.byRule)).toEqual([]);
-});
-
 Then(/^the firewall is (not )?available$/, (world: CoreWorld, not: string | null | undefined) => {
   expect(k(world).kernl.firewall.available).toBe(!not);
 });
@@ -159,12 +157,12 @@ Then('the firewall holds no answers at all', (world: CoreWorld) => {
 });
 
 Then('the firewall holds a(n) {string} answer the person gave for domain {string}', (world: CoreWorld, lifetime: string, domain: string) => {
-  const given = decisions(world).filter((decision) => !decision.byRule);
+  const given = decisions(world);
   expect(given).toEqual([expect.objectContaining({ lifetime, effect: 'allow', catalogId: k(world).summary?.manifest.catalogId, request: { kind: 'access', domain, operation: 'access', target: domain } })]);
 });
 
 Then('the firewall told its listeners of an answer the person gave', async (world: CoreWorld) => {
-  await vi.waitFor(() => expect(fw(world).told.at(-1)?.some((decision) => !decision.byRule)).toBe(true));
+  await vi.waitFor(() => expect((fw(world).told.at(-1)?.length ?? 0) > 0).toBe(true));
 });
 
 Then('the host storage holds the firewall\'s answers under {string}', (world: CoreWorld, key: string) => {
@@ -173,7 +171,7 @@ Then('the host storage holds the firewall\'s answers under {string}', (world: Co
 });
 
 When('the person takes the first of their answers back', async (world: CoreWorld) => {
-  const [first] = decisions(world).filter((decision) => !decision.byRule);
+  const [first] = decisions(world);
   k(world).kernl.firewall.forget(first?.id ?? '');
   await settle();
 });
@@ -183,7 +181,7 @@ Then('the host was told window {string} was revoked for {string} and no other', 
 });
 
 When('the person takes that answer back', async (world: CoreWorld) => {
-  const [given] = decisions(world).filter((decision) => !decision.byRule);
+  const [given] = decisions(world);
   expect(k(world).kernl.firewall.forget(given?.id ?? '')).toBe(true);
   await settle();
 });

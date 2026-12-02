@@ -130,6 +130,48 @@ Feature: Guard pipeline
     Then the pipeline disposition was "drop"
     And the pipeline emitted guard events with reasons "rate:intent:invoke"
 
+  Scenario: turning the guard off hands on the window messages it held
+    When 9 window messages of type "napplet.hello" arrive from window "w1"
+    Then 8 messages were forwarded
+    When the pipeline guard is turned off
+    Then the pipeline has no limits in force
+    And 9 messages were forwarded
+
+  Scenario: turning the guard off hands on what a hidden window held, and kehto's hold for it
+    Given pipeline window "w1" is hidden
+    When a window message of type "relay.subscribe" arrives from window "w1"
+    Then the pipeline disposition was "defer"
+    When the pipeline guard is turned off
+    Then 1 messages were forwarded
+    And the pipeline asked to release window "w1"
+
+  Scenario: with the guard off every message passes, from any window
+    Given pipeline window "w1" is hidden
+    When the pipeline guard is turned off
+    And 30 window messages of type "relay.subscribe" arrive from window "w1"
+    Then the pipeline disposition was "pass"
+    And 30 messages were forwarded
+    When the pipeline observes 25 port envelopes of type "intent.invoke" from window "w1"
+    Then the pipeline disposition was "dispatch"
+    And window "w1" is not quarantined
+    And the pipeline emitted guard events with reasons ""
+
+  Scenario: with the guard off releasing, draining and forgetting a window do nothing harmful
+    When the pipeline guard is turned off
+    And the pipeline releases window "w1"
+    And the pipeline drains window "w1"
+    And the pipeline marks window "w1" visible
+    And the pipeline forgets window "w1"
+    Then window "w1" is not quarantined
+
+  Scenario: turning the guard back on restores the limits and the visibility it knew
+    Given pipeline window "w1" is hidden
+    When the pipeline guard is turned off
+    And the pipeline profile is set to "strict"
+    Then the pipeline profile is "strict"
+    When a window message of type "relay.subscribe" arrives from window "w1"
+    Then the pipeline disposition was "defer"
+
   Scenario: changing the profile rebuilds the layers but keeps visibility
     Given pipeline window "w1" is hidden
     When the pipeline profile is set to "relaxed"

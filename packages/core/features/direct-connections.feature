@@ -88,10 +88,10 @@ Feature: Direct connections between people
     And "Ben" opens the room "lobby-1234"
     Then "Ann" and "Ben" see each other join and the session open
     When "Ben" closes the session saying "bye"
-    Then "Ben" is told the session closed saying "bye"
-    And "Ann" sees "Ben" leave
+    Then "Ann" sees "Ben" leave
+    And "Ben" hears nothing more of the session it closed
     When "Ann" closes the session
-    Then "Ann" is told the session closed
+    Then "Ann" hears nothing more of the session it closed
     When "Ann" closes her window
     Then the key "Ann"'s window signed under is all zeros
 

@@ -15,6 +15,7 @@ import {
   type AppletHandle,
   type AppletSummary,
   type ConsentPrompt,
+  type GuardFacade,
   type Kernl,
   type KernlHost,
   type KernlOptions,
@@ -92,6 +93,13 @@ function makeHost(world: CoreWorld, record: HostRecord, extra: Partial<KernlHost
   };
 }
 
+/** The shell's guard; every scenario that reads it builds a shell with one. */
+export function guardOf(world: CoreWorld): GuardFacade {
+  const { guard } = k(world).kernl;
+  if (!guard) throw new Error('this shell was built without a guard');
+  return guard;
+}
+
 export function blobFetcher(world: CoreWorld): Pick<KernlHost, 'fetchBlob'> {
   return {
     fetchBlob: async () => {
@@ -115,8 +123,8 @@ export function boot(world: CoreWorld, options: Partial<KernlOptions> = {}, host
   const guardEvents: GuardEvent[] = [];
   const profiles: GuardProfile[] = [];
   kernl.session$.subscribe((session) => sessions.push(session));
-  kernl.guard.events$.subscribe((event) => guardEvents.push(event));
-  kernl.guard.profile$.subscribe((profile) => profiles.push(profile));
+  kernl.guard?.events$.subscribe((event) => guardEvents.push(event));
+  kernl.guard?.profile$.subscribe((profile) => profiles.push(profile));
   scratch(world).kernl = { kernl, host, record, sessions, guardEvents, profiles, received: [], bridgeCalls: [] } satisfies KernlScratch;
 }
 
@@ -195,7 +203,7 @@ Given('a kernl shell over that host and pool with its own store, accounts, messa
       messaging,
       bridges,
       relays: { apps: ['wss://apps.example'] },
-      guard: { profile },
+      guard: { initial: profile },
       theme: { colors: { background: '#000', text: '#fff', primary: '#f0f' } },
       artifactCache: async () => {
         k(world).record.cacheOpens += 1;
@@ -212,8 +220,8 @@ Then('the shell session is null', (world: CoreWorld) => {
 });
 
 Then('the shell guard profile is {string} with mitigations described', (world: CoreWorld, profile: string) => {
-  expect(k(world).kernl.guard.config.profile).toBe(profile);
-  expect(k(world).kernl.guard.mitigations().length).toBeGreaterThan(0);
+  expect(guardOf(world).config?.profile).toBe(profile);
+  expect(guardOf(world).mitigations().length).toBeGreaterThan(0);
 });
 
 Then('the shell relays {string} tier is {string}', (world: CoreWorld, tier: string, urls: string) => {
@@ -521,8 +529,9 @@ Then('the shell survived and kehto can revoke the rogue window', (world: CoreWor
   expect(k(world).record.revoked).toEqual([]);
 });
 
-When('the shell guard profile is set to {string}', (world: CoreWorld, profile: GuardProfile) => {
-  k(world).kernl.guard.setProfile(profile);
+When('the shell guard profile is set to {string}', async (world: CoreWorld, profile: GuardProfile) => {
+  guardOf(world).setProfile(profile);
+  await settle();
 });
 
 Then('the shell guard profile stream ends with {string}', (world: CoreWorld, profile: string) => {
@@ -530,7 +539,7 @@ Then('the shell guard profile stream ends with {string}', (world: CoreWorld, pro
 });
 
 Then('releasing window {string} from the guard does nothing harmful', (world: CoreWorld, windowId: string) => {
-  expect(() => k(world).kernl.guard.release(windowId)).not.toThrow();
+  expect(() => guardOf(world).release(windowId)).not.toThrow();
 });
 
 When('the shell is destroyed', (world: CoreWorld) => {

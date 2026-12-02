@@ -1,6 +1,6 @@
 # @kernlize/kernel
 
-kernl's floor: what every kernl shell runs, whatever modules it names. It holds the applesauce trio (one `EventStore`, one `RelayPool`, one `AccountManager`), the relay tiers, the guard pipeline, the firewall, grants, signing consent, secrets and the media player ([D-063](../decisions.md#d-063)). It also holds applet resolve, plan and mount, the module host and the ask channel ([D-067](../decisions.md#d-067)). Every opinion is a module a host names ([D-068](../decisions.md#d-068)). The kernel imports none of them, and `pnpm check:deps` enforces that.
+kernl's floor: what every kernl shell runs, whatever modules it names. It holds the applesauce trio (one `EventStore`, one `RelayPool`, one `AccountManager`), the relay tiers, the guard pipeline (its limits are the person's setting, and a host may build without them, [D-086](../decisions.md#d-086)), the firewall, grants, signing consent, secrets and the media player ([D-063](../decisions.md#d-063)). It also holds applet resolve, plan and mount, the module host and the ask channel ([D-067](../decisions.md#d-067)). Every opinion is a module a host names ([D-068](../decisions.md#d-068)). The kernel imports none of them, and `pnpm check:deps` enforces that.
 
 | Field | Value |
 | --- | --- |

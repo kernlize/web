@@ -16,7 +16,7 @@ Finish interrupted work before starting new work. Never discard changes you did 
 
 | Path | Workspace | Purpose |
 |---|---|---|
-| `packages/guard` | `@kernlize/guard` | Ingress flood control, visibility gate, focus-aware rate limiter, CSP profile, mitigation descriptions |
+| `packages/guard` | `@kernlize/guard` | Guard profiles a host may override or extend, ingress flood control, visibility gate, focus-aware rate limiter, CSP profile, mitigation descriptions |
 | `packages/messaging` | `@kernlize/messaging` | Messaging provider contract, registry, composite NAP-DM adapter |
 | `packages/bridges` | `@kernlize/bridges` | Locator parsing, bridge contract, registry, HTTP bridge with SSRF policy |
 | `packages/core` | `@kernlize/core` | Composition root over kehto and applesauce: adapters, applet resolution, mount plan, consent summaries, persistence; the firewall's rules, questions and admission over kehto's `permissions` (`src/firewall/`, D-056); layouts and the window manager, also at `@kernlize/core/wm`; the event cache, also at `@kernlize/core/cache` |
@@ -52,6 +52,7 @@ Code, features, step definitions and docs change in the same PR.
 - `pnpm check:vocabulary` fails if `apps/web` output names a protocol or says "account". Public copy says applet, identity, network, provider, guard; there are no accounts, only identities (D-047).
 - `pnpm check:agent-ready` fails if the built site is missing any agent-discovery artifact.
 - `pnpm check:links` fails if any link in the built site, fragment included, does not resolve under the production host's rules in `scripts/pages-host.mjs`. The preview server uses the same rules; never make it more forgiving than production.
+- Everything the shell shows is reachable with a wheel, a trackpad or a keyboard, at every window size (D-084). Every e2e test fails if the screen it ends on hides content in a box nothing can scroll; a new surface is added to `tests/e2e/reachable-live.spec.ts` in the PR that adds it. Never fix one surface's clip without that check covering it.
 - `pnpm slop` must score 100. `.aislop/config.yml` is pinned; disabling a rule needs a written reason in the config.
 
 ### Code conventions
@@ -70,6 +71,7 @@ Code, features, step definitions and docs change in the same PR.
 - Mount order is register → set environment → observe frame → assign `srcdoc`. Remove the iframe on every revocation reason.
 - Keys live only inside applesauce signer instances. kernl never serialises a private key outside `PasswordAccount`.
 - Secrets never appear in logs, guard events or consent summaries.
+- The guard's limits are the person's setting, `off` included, and remembered (D-086). A host may choose the profiles or build without a guard; nothing else (the sandbox, the CSP, the frame lock, the firewall, consent) may depend on the guard setting.
 
 ## Commands
 

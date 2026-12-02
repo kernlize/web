@@ -1,0 +1,29 @@
+Feature: Everything on screen is reachable
+  The person at the keyboard can reach every part of every surface the shell shows them, whatever
+  the size of their window (D-084). Nothing is hidden past an edge that a wheel, a trackpad or a
+  keyboard cannot scroll to.
+
+  Scenario Outline: The longest sign-in screen fits any window
+    Given a window <size>
+    And a remembered identity and a wallet that is not ready
+    When the person opens "Other sign-in options"
+    Then no part of the screen is hidden past an edge
+    And the wheel reaches the last option and back to the top
+
+    Examples:
+      | size                                      |
+      | of a short laptop, 1280×600               |
+      | tall and narrow, 830×1000                 |
+      | just wide enough for the full bar, 730×700 |
+      | of a phone, 390×844                       |
+      | small and short, 360×480                  |
+
+  Scenario: The bar folds before anything on it leaves the window
+    Given a window too narrow for every control on the bar
+    Then the bar folds its controls into one menu
+    And Settings and Sign out are reachable from it
+
+  Scenario: Every test checks the screen it ends on
+    Given any end-to-end test
+    When it finishes on a screen where a box hides content nothing can scroll to
+    Then it fails and names the box and what sticks out of it

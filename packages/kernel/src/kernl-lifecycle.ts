@@ -7,7 +7,7 @@ import { resolveBuiltin } from './applets/builtin.js';
 import { fetchManifestEvent, resolveApplet, type PublishedPointer, type ResolvedApplet } from './applets/resolve.js';
 import { planMount, resolveAppletEnvironment, type PlannedExtensions } from './applets/plan.js';
 import { mountApplet, type MountedApplet } from './applets/mount.js';
-import type { WindowVisibility } from '@kernlize/guard';
+import { GUARD_OFF, type WindowVisibility } from '@kernlize/guard';
 import type { GuardPipeline, WindowResolution } from './guard/pipeline.js';
 import type { AppletAdmissions } from './firewall/admission.js';
 import { createGrantReviews } from './grants/review.js';
@@ -201,7 +201,7 @@ export function createAppletLifecycle(context: LifecycleContext): AppletLifecycl
     const domains = await admissions.admit(windowId, summary, withExtensions(resolveAppletEnvironment(context.adapter, summary), extensions));
     const admitted = extensions && { ...extensions, domains: extensions.domains.filter((domain) => domains.includes(domain)) };
     try {
-      const result = planMount({ summary, indexHtml, adapter: context.adapter, guardProfile: pipeline.config.profile, windowId, domains, ...(admitted ? { extensions: admitted } : {}) });
+      const result = planMount({ summary, indexHtml, adapter: context.adapter, guardProfile: pipeline.config?.profile ?? GUARD_OFF, windowId, domains, ...(admitted ? { extensions: admitted } : {}) });
       planned.set(windowId, keyOf(summary.identity));
       return result;
     } catch (reason) {

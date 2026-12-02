@@ -8,7 +8,8 @@
     windows: WindowStore;
     session: Session;
     mode: BootMode;
-    profile: string;
+    /** The guard setting, or `null` for a shell built without a guard. */
+    profile: string | null;
     guardEvents: number;
     unread: number;
     onlauncher: () => void;
@@ -20,11 +21,19 @@
   }
 
   const { windows, session, mode, profile, guardEvents, unread, onlauncher, onpanel, onsignout, notifications, onnotificationsettings = () => undefined }: Props = $props();
+  // Off counts nothing, so the bar shows no count beside it.
+  const guardLabel = $derived(profile === 'off' ? 'Guard · off' : `Guard · ${profile} · ${guardEvents}`);
 
   /** Below this width the bar keeps the launcher and moves everything else into one menu. */
   const COMPACT_QUERY = '(max-width: 720px)';
 
-  let compact = $state(false);
+  let narrow = $state(false);
+  // Wider than a phone the full bar can still not fit (a long name, every service, a preview badge);
+  // then it folds too, so nothing on it is ever pushed past the edge of the window (D-084).
+  let crowded = $state(false);
+  const compact = $derived(narrow || crowded);
+  let bar: HTMLElement | undefined = $state();
+  let needed = 0;
   let menuOpen = $state(false);
   let accountOpen = $state(false);
   const minimised = $derived(windows.listed.filter((win) => win.minimised));
@@ -33,12 +42,36 @@
   $effect(() => {
     const query = matchMedia(COMPACT_QUERY);
     const update = (): void => {
-      compact = query.matches;
-      if (!compact) menuOpen = false;
+      narrow = query.matches;
     };
     update();
     query.addEventListener('change', update);
     return () => query.removeEventListener('change', update);
+  });
+
+  /** Fold when the full bar overflows; unfold once the bar is as wide as the full bar needed. */
+  function fit(): void {
+    if (!bar) return;
+    if (!crowded && !narrow && bar.scrollWidth > bar.clientWidth + 1) {
+      needed = bar.scrollWidth;
+      crowded = true;
+    } else if (crowded && bar.clientWidth >= needed) {
+      crowded = false;
+    }
+  }
+
+  $effect(() => {
+    // Folding swaps the bar's children, so the observer follows `compact` and watches the new ones.
+    void compact;
+    if (!bar) return;
+    const observer = new ResizeObserver(fit);
+    observer.observe(bar);
+    for (const part of bar.children) observer.observe(part);
+    return () => observer.disconnect();
+  });
+
+  $effect(() => {
+    if (!compact) menuOpen = false;
   });
 
   function choose(action: () => void): void {
@@ -49,7 +82,9 @@
 </script>
 
 {#snippet guardButton()}
-  <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">Guard · {profile} · {guardEvents}</button>
+  {#if profile}
+    <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">{guardLabel}</button>
+  {/if}
 {/snippet}
 {#snippet firewallButton()}
   <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('firewall'))}>Firewall</button>
@@ -73,7 +108,7 @@
   {/if}
 {/snippet}
 
-<header class="status-bar" class:compact tabindex="-1">
+<header class="status-bar" class:compact tabindex="-1" bind:this={bar}>
   <span class="wordmark" aria-hidden="true">kernl</span>
   <button type="button" class="shell-button primary" onclick={onlauncher} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{compact ? 'Open' : 'Open an applet'}</button>
   {#if compact}
@@ -176,10 +211,25 @@
     overflow-x: auto;
   }
 
+  /* The window count and a long name give way before the controls do, so nothing leaves the bar (D-084). */
+  .workspace > .shell-muted {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .right {
     display: flex;
     align-items: center;
     gap: 0.25rem;
+    flex-shrink: 0;
+  }
+
+  .account summary {
+    max-width: 14rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .count {

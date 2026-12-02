@@ -1,0 +1,115 @@
+import type { Page } from '@playwright/test';
+import { expect, expectReachable, openSettings, SETTINGS_SECTIONS, test } from './fixtures';
+import { fakeNetwork, generalRelays, signApplet } from './live-network';
+
+/**
+ * The person at the keyboard can reach everything the shell shows them (SOUL.md, D-084). Each
+ * surface is opened at windows that are short, narrow and both, and checked two ways: no box hides
+ * what it holds past an edge nothing can scroll, and the far end of a long surface is reached the
+ * way a person reaches it, with the wheel, not by a script scrolling a box the person cannot.
+ * A new surface is added to this walk in the same PR that adds it.
+ */
+
+const WINDOWS = [
+  { name: 'short laptop', width: 1280, height: 600 },
+  { name: 'tall narrow window', width: 830, height: 1000 },
+  { name: 'window just wide enough for the full bar', width: 730, height: 700 },
+  { name: 'phone', width: 390, height: 844 },
+  { name: 'small and short', width: 360, height: 480 },
+] as const;
+
+const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</title></head><body></body></html>';
+
+async function live(page: Page): Promise<void> {
+  const applet = signApplet({ servers: ['https://blobs.test'], requires: [], optional: [], html: BLANK });
+  await fakeNetwork(page, applet, { 'catalogue.test': 'holds', ...generalRelays('empty') }, { 'blobs.test': 'has' });
+}
+
+/** MetaMask announcing itself (EIP-6963) without Snaps, so it waits under "Other sign-in options". */
+async function installMetaMask(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    const provider = { request: async () => null };
+    window.addEventListener('eip6963:requestProvider', () => {
+      window.dispatchEvent(new CustomEvent('eip6963:announceProvider', { detail: { info: { rdns: 'io.metamask', name: 'MetaMask', uuid: 'test', icon: '' }, provider } }));
+    });
+  });
+}
+
+async function createIdentity(page: Page): Promise<void> {
+  await page.getByRole('button', { name: /^Create a local identity/ }).click();
+  await page.getByLabel(/^Password/).fill('correct horse battery');
+  await page.getByLabel('Repeat the password').fill('correct horse battery');
+  await page.getByRole('button', { name: 'Create and sign in' }).click();
+  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+}
+
+/** Wheel to the far end and back; whatever is first and last on the surface comes fully into view. */
+async function wheelReaches(page: Page, first: ReturnType<Page['locator']>, last: ReturnType<Page['locator']>): Promise<void> {
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  for (let step = 0; step < 30 && !(await last.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight)); step++) await page.mouse.wheel(0, 400);
+  await expect(last, 'the last thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
+  for (let step = 0; step < 30 && !(await first.evaluate((node) => node.getBoundingClientRect().top >= 0)); step++) await page.mouse.wheel(0, -400);
+  await expect(first, 'the first thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
+}
+
+const proofs = process.env.KERNL_PROOFS_DIR;
+
+/** With `KERNL_PROOFS_DIR` set, scroll the screen to its end the way a person would and save what they see. */
+async function proof(page: Page, name: string): Promise<void> {
+  if (!proofs) return;
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  for (let step = 0; step < 10; step++) await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${proofs}/${name}.png`, animations: 'disabled' });
+}
+
+test.use({ expectedConsoleError: /WebSocket|ERR_CONNECTION/i });
+
+for (const size of WINDOWS) {
+  test.describe(`in a ${size.name} (${size.width}×${size.height})`, () => {
+    test.use({ viewport: { width: size.width, height: size.height } });
+
+    test('every part of the sign-in screen is reachable, with remembered identities and every option showing', async ({ page }) => {
+      await live(page);
+      await installMetaMask(page);
+      await page.goto('/app/');
+      await expectReachable(page, 'sign-in, first visit');
+      await createIdentity(page);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+      await page.getByRole('button', { name: /Other sign-in options/ }).click();
+      await proof(page, `sign-in-${size.width}x${size.height}`);
+      await expectReachable(page, 'sign-in, remembered identity and other options');
+      const options = page.getByRole('list', { name: 'Ways to sign in' }).locator(':scope > li');
+      await wheelReaches(page, page.locator('.signin .label'), options.last());
+      for (const method of [/^Remote signer/, /^Create a local identity/]) {
+        await page.reload();
+        await page.getByRole('button', { name: method }).click();
+        await expectReachable(page, `sign-in, ${method.source} open`);
+      }
+    });
+
+    test('the desktop, the applets window and every Settings section are reachable', async ({ page }) => {
+      await live(page);
+      await page.goto('/app/');
+      await createIdentity(page);
+      await proof(page, `desktop-${size.width}x${size.height}`);
+      await expectReachable(page, 'empty desktop');
+      // The way to Settings and Sign out stays on screen: the identity menu, or the menu the bar folds into.
+      const menu = page.getByRole('button', { name: /^Menu/ });
+      await expect((await menu.isVisible()) ? menu : page.locator('details.account summary')).toBeInViewport({ ratio: 1 });
+      await page.getByRole('button', { name: 'Open an applet' }).click();
+      await expect(page.getByRole('region', { name: 'Applets window' })).toBeVisible();
+      await expectReachable(page, 'applets window');
+      const settings = await openSettings(page);
+      await expect(settings).toBeVisible();
+      for (const section of SETTINGS_SECTIONS) {
+        await settings.getByRole('tab', { name: section }).click();
+        await expect(settings.getByRole('tabpanel', { name: section })).toBeVisible();
+        await expectReachable(page, `Settings, ${section}`);
+      }
+    });
+  });
+}

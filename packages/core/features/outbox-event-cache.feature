@@ -28,8 +28,11 @@ Feature: Approved Outbox reads reuse public tree events
 
   Scenario: A query still waits for the approved relays and merges cached matches
     Given a previously observed Outbox tree event on "wss://nos.lol"
+    And "wss://relay.routstr.com" holds back the end of its stored events
     When its applet queries the tree on "wss://nos.lol, wss://relay.routstr.com"
-    Then the one-shot query waits for the relay deadline and returns the cached event with its observed hint
+    Then the applet has had no answer to its query
+    When the held relay ends its stored events
+    Then the one-shot query answers only after the approved relays, with the cached event and its observed hint
 
   Scenario Outline: An event outside the cache policy stays live only
     Given an Outbox relay sent <event>

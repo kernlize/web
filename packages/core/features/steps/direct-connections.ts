@@ -310,12 +310,13 @@ When('{string} closes the session', async (world: CoreWorld, name: string) => {
   await call(world, who, { type: 'webrtc.close', sessionId: who.sessions[0] }, 'webrtc.close.result');
 });
 
-Then('{string} is told the session closed saying {string}', (world: CoreWorld, name: string, reason: string) => {
-  expect(events(person(world, name))).toContainEqual(expect.objectContaining({ type: 'closed', reason }));
-});
-
-Then('{string} is told the session closed', (world: CoreWorld, name: string) => {
-  expect(events(person(world, name))).toContainEqual(expect.objectContaining({ type: 'closed' }));
+// NAP-WEBRTC (napplet/naps#59 at fb4dd6f0): a closed session is unknown, and nothing is delivered for an unknown sessionId.
+Then('{string} hears nothing more of the session it closed', async (world: CoreWorld, name: string) => {
+  const who = person(world, name);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  const closedAt = who.messages.findIndex((message) => message.type === 'webrtc.close.result');
+  expect(closedAt).toBeGreaterThanOrEqual(0);
+  expect(who.messages.slice(closedAt).filter((message) => message.type === 'webrtc.event')).toEqual([]);
 });
 
 Then('{string} sees {string} leave', async (world: CoreWorld, name: string, other: string) => {

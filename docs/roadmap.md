@@ -56,11 +56,11 @@ At 720 px wide and below the shell already switches to a compact layout: every w
 
 ## 6. Guard
 
-- Per-applet guard profiles: today the profile is shell-wide and resets to `strict` on boot ([D-003](./decisions.md#d-003)). Next: an override per applet identity, remembered locally.
+- Per-applet guard settings: today the setting is shell-wide, and remembered ([D-086](./decisions.md#d-086)). Next: a setting per applet identity, remembered locally.
 - Bridge consent per host: wire `createDefaultBridges({ authorize })` to a host prompt so a granted `resource` request still asks before reaching a new origin. The firewall already sees a download's first origin and asks about it when a rule says so; the origins a download is redirected to should reach it too, which today the bridge registry follows under its own address policy ([D-056](./decisions.md#d-056)).
 - Firewall plans that name what a request reaches: the recipient's inboxes for a message, where the plan today names every relay in the shell's tiers, and an upload's mirrors, where it names the first file server only.
 - Per-applet firewall rules in the panel beyond links. `kernl.firewall.setRule` already takes them ([Change the firewall rules](./how-tos/change-firewall-rules.md)).
-- Persist per-applet profile overrides and grants through a user-chosen sync, so loosening an applet once does not have to be repeated per device.
+- Persist per-applet guard settings and grants through a user-chosen sync, so loosening an applet once does not have to be repeated per device.
 
 ## 7. Conformance
 
@@ -68,6 +68,6 @@ At 720 px wide and below the shell already switches to a compact layout: every w
 
 ## Not planned
 
-- A flag in the hosted shell that turns a mitigation off or loosens it for every applet without the user. `SOUL.md` opinion three rules it out. `KernlOptions.guard.profile` lets an embedding host pick the starting limits only.
+- Hiding `off` from the person. While a shell has a guard, the person may always turn its limits off. A host that wants none builds with `guard: false`; one that wants other limits lists its own profiles ([D-086](./decisions.md#d-086)).
 - A second event library beside applesauce. `DECISIONS.md` [D-002](./decisions.md#d-002) rules it out.
 - A "recommended" messaging provider. [D-009](./decisions.md#d-009) rules it out.

@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { Then, When } from 'quickpickle';
-import { createAppletCsp, renderCsp, type GuardProfile } from '@kernlize/guard';
+import { createAppletCsp, renderCsp, type DefaultGuardProfile } from '@kernlize/guard';
 import { scratch, type GuardWorld } from './world.js';
 
 function csp(world: GuardWorld) {
@@ -9,7 +9,7 @@ function csp(world: GuardWorld) {
   return csp;
 }
 
-When('the guard builds the applet CSP for the {string} profile', (world: GuardWorld, profile: GuardProfile) => {
+When('the guard builds the applet CSP for the {string} profile', (world: GuardWorld, profile: DefaultGuardProfile) => {
   scratch(world).csp = createAppletCsp(profile);
 });
 
@@ -25,7 +25,7 @@ Then('the guard CSP has {int} directives', (world: GuardWorld, count: number) =>
   expect(Object.keys(csp(world).directives)).toHaveLength(count);
 });
 
-Then('the guard CSP for the {string} profile equals the CSP for the {string} profile', (_world: GuardWorld, a: GuardProfile, b: GuardProfile) => {
+Then('the guard CSP for the {string} profile equals the CSP for the {string} profile', (_world: GuardWorld, a: DefaultGuardProfile, b: DefaultGuardProfile) => {
   expect(createAppletCsp(a)).toEqual(createAppletCsp(b));
 });
 

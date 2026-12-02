@@ -3,7 +3,7 @@ import Site from '../../../layouts/Site.astro';
 import { href } from '../../../lib/site';
 
 const description =
-  'What the kernl guard does between an applet and your network: a sealed sandbox, verified bytes, budgets, flood control and a question before anything destructive is signed, loosened only by you.';
+  'What the kernl guard does between an applet and your network: a sealed sandbox, verified bytes, budgets, flood control and a question before anything destructive is signed, set by you and remembered.';
 ---
 
 <Site title="Guard" description={description}>
@@ -12,7 +12,7 @@ const description =
       <div class="section-head">
         <p class="label">Guard</p>
         <h1 id="guard-title">Everything between an applet and the world.</h1>
-        <p class="lede">The guard is the set of protections that sit between an applet and you. It is <strong>on from the first second</strong>, in its strict setting. It tells you when it acts and why, and only you can loosen it.</p>
+        <p class="lede">The guard is the set of protections that sit between an applet and you. It is <strong>on from the first second</strong>, in its balanced setting. It tells you when it acts and why, and you decide how tight it is.</p>
       </div>
     </div>
   </section>
@@ -48,9 +48,9 @@ const description =
           <p>The guard records what it holds, refuses or quarantines, each with a stable reason you can read, including refusals made inside the runtime that runs applets. What an applet sent is never part of the record.</p>
         </div>
         <div class="reveal">
-          <p class="label">Loosening it</p>
-          <h2>By you, and only you.</h2>
-          <p>Three profiles exist: strict, balanced and relaxed. The shell boots strict, every time. For now the choice applies to the whole shell and is forgotten when you reload; easing one applet at a time is planned. No configuration file or developer flag can ease the guard. The <a href={href('docs/')}>documentation</a> lists each limit by profile.</p>
+          <p class="label">Setting it</p>
+          <h2>Your choice, remembered.</h2>
+          <p>Pick strict, balanced, relaxed or off. The shell starts balanced and remembers what you pick. Off sets the limits aside; the sandbox, verified code, the firewall and consent stay on. A shell built on kernl may offer other profiles, or none; while it has a guard, off is always there. Setting one applet at a time is planned. The <a href={href('docs/')}>documentation</a> lists each limit by profile.</p>
         </div>
       </div>
     </div>

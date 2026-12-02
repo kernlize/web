@@ -73,7 +73,7 @@ test('a reply to someone who wrote the older way is offered that way, and leaves
   expect(sent && (await grace.read(sent))).toBe('Yes, I do.');
   expect(mail.published.some((event) => event.kind === 1059)).toBe(false);
   await expect(said(applet, 'Yes, I do.')).toBeVisible();
-  // Opening, reading and answering stayed inside the strict guard's budget: it had nothing to report.
+  // Opening, reading and answering stayed inside the guard's budget: it had nothing to report.
   await expect(page.getByRole('button', { name: /^Guard/ })).toContainText('· 0');
   if (proofs) await page.screenshot({ path: `${proofs}/10-live-reply-sent.png` });
 });
