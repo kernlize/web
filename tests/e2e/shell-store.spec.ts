@@ -163,9 +163,10 @@ test('the stacks tab lists the stacks people published and opens only the applet
   await expect(listed).toHaveCount(2);
   await expect(listed.first().getByRole('checkbox')).toBeChecked();
   await expect(listed.last().getByRole('checkbox')).not.toBeChecked();
-  await expect(stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the rest' })).toBeVisible();
+  await expect(stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' })).toHaveText('Open 1 · install 1');
+  await expect(stacks.first().getByRole('button', { name: 'Install all 2 applets in Basics without opening any' })).toHaveText('Install all 2');
 
-  await stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the rest' }).click();
+  await stacks.first().getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' }).click();
 
   // One table for the whole stack: a row per permission, each listing the applets that asked for it.
   const review = page.getByRole('article');
@@ -186,7 +187,7 @@ test('only the stack being opened says it is opening', async ({ page }) => {
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
   const buttons = page.getByRole('list', { name: 'Stacks' }).locator('button.primary');
-  await expect(buttons).toHaveText(['Open 1', 'Open all']);
+  await expect(buttons).toHaveText(['Open 1 · install 1', 'Open it']);
 
   // A stack is looked up applet by applet, so its button says it is opening for a moment. Read the
   // words one frame after the click, inside the page, while that look-up is still running: they
@@ -198,13 +199,71 @@ test('only the stack being opened says it is opening', async ({ page }) => {
     await new Promise<void>((done) => requestAnimationFrame(() => done()));
     return opened.map((button) => button.textContent?.trim());
   });
-  expect(words).toEqual(['Open 1', 'Opening…']);
+  expect(words).toEqual(['Open 1 · install 1', 'Opening…']);
 
   // The stack the person picked is the one the review names, and going back leaves no button saying it is opening.
   const review = page.getByRole('article');
   await expect(review).toContainText('1 applet in Live');
   await review.getByRole('button', { name: 'Back' }).click();
-  await expect(buttons).toHaveText(['Open 1', 'Open all']);
+  await expect(buttons).toHaveText(['Open 1 · install 1', 'Open it']);
+});
+
+for (const untick of [false, true]) {
+  test(`installing a whole stack ${untick ? 'with nothing ticked' : 'with the separate button'} never says it is opening or opens a window`, async ({ page }) => {
+    await page.goto(`${base}/app/?preview=1`);
+    await page.getByRole('button', { name: 'Try the preview' }).click();
+    await page.getByRole('button', { name: 'Open an applet' }).click();
+    await page.getByRole('tab', { name: 'Stacks' }).click();
+
+    const stacks = page.getByRole('list', { name: 'Stacks' });
+    const basics = stacks.getByRole('listitem').first();
+    if (untick) {
+      await basics.getByRole('button', { name: 'Show applets' }).click();
+      await basics.getByRole('checkbox', { name: /^notes/ }).uncheck();
+    }
+    const install = basics.getByRole('button', { name: 'Install all 2 applets in Basics without opening any' });
+    const words = [untick ? 'Install all 2' : 'Open 1 · install 1', 'Open it'];
+    await expect(stacks.locator('button.primary')).toHaveText(words);
+    await expect(install).toBeEnabled();
+
+    // The preview can finish its lookup before the next frame, so also read the words as soon
+    // as the clicked action is disabled. Neither read should say that anything is opening.
+    const shown = await install.evaluate(async (button: HTMLButtonElement) => {
+      const primary = document.querySelectorAll('ul[aria-label="Stacks"] button.primary');
+      const wordsOf = () => [...primary].map((item) => item.textContent?.trim());
+      let duringLookup: ReturnType<typeof wordsOf> | undefined;
+      const observer = new MutationObserver(() => {
+        if (button.disabled) duringLookup = wordsOf();
+      });
+      observer.observe(button, { attributes: true, attributeFilter: ['disabled'] });
+      button.click();
+      await new Promise<void>((done) => requestAnimationFrame(() => done()));
+      observer.disconnect();
+      return { duringLookup, afterFrame: wordsOf() };
+    });
+    expect(shown).toEqual({ duringLookup: words, afterFrame: words });
+    await expect(page.getByText('2 applets are installed. Open one from Yours, or let another applet ask for it.')).toBeVisible();
+    await expect(page.locator('iframe[data-window-id]')).toHaveCount(0);
+
+    // Both applets wait in Yours, unopened, until the person or another applet asks for one.
+    await page.getByRole('tab', { name: 'Yours' }).click();
+    const yours = page.locator('section.shell-section', { has: page.getByRole('heading', { name: 'Installed' }) });
+    await expect(yours).toContainText('Notes');
+    await expect(yours).toContainText('Profiles');
+  });
+}
+
+test('an applet in a stack can be installed on its own, opening nothing', async ({ page }) => {
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await page.getByRole('tab', { name: 'Stacks' }).click();
+
+  const basics = page.getByRole('list', { name: 'Stacks' }).getByRole('listitem').first();
+  await basics.getByRole('button', { name: 'Show applets' }).click();
+  await basics.getByRole('button', { name: 'Install profiles without opening it' }).click();
+  await expect(page.getByText('Profiles is installed. Open it from Yours, or let another applet ask for it.')).toBeVisible();
+  await expect(page.locator('iframe[data-window-id]')).toHaveCount(0);
 });
 
 test('a stack reuses an equivalent window and replaces it for widened or temporarily narrowed grants', async ({ page }) => {
@@ -213,7 +272,7 @@ test('a stack reuses an equivalent window and replaces it for widened or tempora
   const frames = page.locator('iframe[data-window-id]');
   const run = async (notify: boolean, remember: boolean): Promise<string> => {
     await page.getByRole('tab', { name: 'Stacks' }).click();
-    await page.getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the rest' }).click();
+    await page.getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' }).click();
     await page.getByRole('checkbox', { name: /notifications NOTIFY/i }).setChecked(notify);
     await page.getByRole('checkbox', { name: 'Remember grants' }).setChecked(remember);
     await page.getByRole('button', { name: 'Open this applet' }).click();
@@ -236,7 +295,7 @@ test('a stack reuses an equivalent window and replaces it for widened or tempora
   await page.getByRole('button', { name: 'Close Notes' }).click();
   await launcher.click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
-  await page.getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the rest' }).click();
+  await page.getByRole('button', { name: 'Open 1 of the 2 in Basics, installing the other 1' }).click();
   await expect(page.getByRole('checkbox', { name: /notifications NOTIFY/i })).toBeChecked();
 });
 

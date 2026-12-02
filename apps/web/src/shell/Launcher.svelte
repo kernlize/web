@@ -41,7 +41,7 @@
   let pending = $state.raw<{ stack: AppletStack; members: readonly StackGrantMember[]; missed: number } | null>(null);
   let info = $state<string | null>(null);
   let busy = $state(false);
-  /** The stack whose applets are being looked up, so only its own button says it is opening. */
+  /** The stack being looked up to open applets, not an install-only lookup. */
   let openingStack = $state<string | null>(null);
   let error = $state<string | null>(null);
   let recent = $state.raw<readonly RecentApplet[]>(readRecent(storage));
@@ -93,7 +93,7 @@
     info = null;
     error = null;
     busy = true;
-    openingStack = stack.id;
+    openingStack = chosen.length > 0 ? stack.id : null;
     try {
       const { found, missed } = await resolveStack(kernl, stack);
       if (found.length === 0) {
@@ -119,6 +119,27 @@
   /** Open one applet of a stack on its own, through the review a single applet gets. */
   async function openMember(_stack: AppletStack, member: StackMember): Promise<void> {
     await look({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays }, member.ref);
+  }
+
+  /** Install every applet of a stack, opening none of them: the whole stack waits in Yours. */
+  async function installAll(stack: AppletStack): Promise<void> {
+    await pickStack(stack, []);
+  }
+
+  /** Install one applet of a stack on its own, opening nothing. */
+  async function installMember(_stack: AppletStack, member: StackMember): Promise<void> {
+    info = null;
+    error = null;
+    busy = true;
+    try {
+      const summary = await kernl.resolve({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays });
+      kernl.install(summary);
+      info = `${summary.title} is installed. Open it from Yours, or let another applet ask for it.`;
+    } catch (reason) {
+      error = explainOpenFailure(reason);
+    } finally {
+      busy = false;
+    }
   }
 
   /** The person answered for the stack: write its grants and open the ticked applets in turn. */
@@ -179,7 +200,7 @@
       {#if mode === 'preview'}<p class="shell-muted" role="note">The preview never reaches the network, so Scrolls shows the built-in and two samples.</p>{/if}
       <ScrollBrowser {kernl} {onrelays} onused={() => (tab = 'store')} />
     {:else if tab === 'stacks'}
-      <StackBrowser {kernl} {busy} opening={openingStack} onopenstack={pickStack} onopenmember={openMember} />
+      <StackBrowser {kernl} {busy} opening={openingStack} onopenstack={pickStack} oninstallstack={installAll} onopenmember={openMember} oninstallmember={installMember} />
     {:else if tab === 'installed'}
       <InstalledApplets {kernl} {mode} {busy} onopen={resolve} />
     {:else}
