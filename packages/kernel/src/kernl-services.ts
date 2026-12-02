@@ -134,10 +134,10 @@ function withShellWrites(entry: RelayListEntry, tiers: KernlServiceDeps['tiers']
  *
  * @example
  * ```ts
- * OUTBOX_RELAY_LOOKUP_MS; // 1500
+ * OUTBOX_RELAY_LOOKUP_MS; // 5000
  * ```
  */
-export const OUTBOX_RELAY_LOOKUP_MS = 1_500;
+export const OUTBOX_RELAY_LOOKUP_MS = 5_000;
 
 /**
  * Settle with `undefined` when `work` has not answered within `ms`.

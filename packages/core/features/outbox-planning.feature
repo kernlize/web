@@ -5,7 +5,7 @@ Feature: An Outbox read is planned without waiting on a relay list
   stops waiting for it, and the read goes to the relays the shell writes to.
 
   Scenario: A relay list that has not arrived does not hold the read
-    Given an author whose relay list answers after 3 seconds
+    Given an author whose relay list answers after 7 seconds
     When the applet subscribes to that author's tree
     Then the read is planned onto "wss://nos.lol" before the list arrives
     And the applet receives the tree event

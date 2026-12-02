@@ -39,7 +39,7 @@ kernl's own module list is `kernlPreset`, and `createKernl` from `@kernlize/core
 
 ## Outbox reads
 
-When planning an author-routed read, the kernel looks up all named authors’ relay lists in parallel. `OUTBOX_RELAY_LOOKUP_MS` (1,500 ms) caps the wait for each list. If a list has not arrived, the plan uses the shell’s write relays for that author instead. A late list can still inform a later plan. Publish planning uses the same lookup budget ([D-087](../decisions.md#d-087)).
+When planning an author-routed read, the kernel looks up all named authors’ relay lists in parallel. `OUTBOX_RELAY_LOOKUP_MS` (5,000 ms) caps the wait for each list. If a list has not arrived, the plan uses the shell’s write relays for that author instead. A late list can still inform a later plan. Publish planning uses the same lookup budget ([D-087](../decisions.md#d-087)).
 
 With the cache module and an event cache opener, the kernel replays [shared public tree observations](../concepts/persistence.md#outbox-replay) after an Outbox read is approved. `outbox.subscribe` delivers cached events before opening the approved relays. `outbox.query` merges cached matches with the relay results. The kernel waits up to 250 ms for persistent cache reads. No applet changes or additional grants are needed. Without an opener the Outbox service uses the relay router directly.
 
