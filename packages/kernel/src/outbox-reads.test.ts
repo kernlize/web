@@ -29,6 +29,8 @@ it('bounds deduplication state and ignores a callback that arrives after close',
   // This is a router double: signature admission belongs to the router, not this lifecycle guard.
   for (let i = 0; i < 513; i++) deliver!(createRelayEventResultWithHints({ ...event, id: String(i) }, [relay]));
   expect(send).toHaveBeenCalledTimes(513);
+  deliver!(createRelayEventResultWithHints({ ...event, id: '0' }, [relay]));
+  expect(send).toHaveBeenCalledTimes(513);
   service.handleMessage('w', { type: 'outbox.close', subId: 'tree' } as NappletMessage, send);
   deliver!(createRelayEventResultWithHints(event, [relay]));
   expect(close).toHaveBeenCalledOnce();

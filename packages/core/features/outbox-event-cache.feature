@@ -54,6 +54,11 @@ Feature: Approved Outbox reads reuse signed events
     When its applet queries Outbox on "wss://another.example"
     Then the profile is returned from the cache without a relay hint
 
+  Scenario: A relay-only subscription filter can still fill the cache
+    Given a live Outbox subscription filtered by the relay returned a signed note
+    When its applet subscribes to notes on another relay
+    Then the cached note is sent before opening the relay
+
   Scenario: A denied Outbox query neither contacts a relay nor replays cached events
     Given a previously observed Outbox note on "wss://first.example"
     When a query for the note is denied

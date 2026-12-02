@@ -270,6 +270,22 @@ Then('the profile is returned from the cache without a relay hint', async (world
   expect(s.current.timeline).toEqual(['wss://another.example', 'outbox.query.result']);
 });
 
+Given('a live Outbox subscription filtered by the relay returned a signed note', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 1, content: 'search match' });
+  await observe(world, event, [FIRST], { kinds: [1], search: 'match' } as NostrFilter);
+});
+
+When('its applet subscribes to notes on another relay', async (world: CoreWorld) => {
+  subscribe(fixture(world), { filters: { kinds: [1] }, relays: [SECOND] });
+  await settle();
+});
+
+Then('the cached note is sent before opening the relay', (world: CoreWorld) => {
+  const s = fixture(world);
+  expect(s.current.timeline).toEqual(['outbox.event', SECOND]);
+  expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
+});
+
 When('a query for the note is denied', (world: CoreWorld) => {
   const s = fixture(world);
   s.current.authorizeWith(async () => false);
