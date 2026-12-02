@@ -115,16 +115,16 @@ When('its applet subscribes to the tree on {string}', async (world: CoreWorld, r
 Then('the cached tree event is sent before opening the two approved relays', (world: CoreWorld) => {
   const s = fixture(world);
   expect(s.current.timeline).toEqual(['outbox.event', FIRST, SECOND]);
-  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: [FIRST] }]);
+  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: undefined }]);
 });
 
-Then('a live copy from the same relay does not repeat the event', async (world: CoreWorld) => {
+Then('a live copy adds its relay hint once', async (world: CoreWorld) => {
   const s = fixture(world);
   clear(s);
   s.current.pool.events = [s.event];
   subscribe(s);
   await settle();
-  expect(results(s)).toHaveLength(1);
+  expect(results(s).map((result) => result.sidecar?.relayHints)).toEqual([undefined, [FIRST]]);
 });
 
 Then('a live copy from another approved relay adds its observed hint', async (world: CoreWorld) => {
@@ -139,12 +139,11 @@ Then('a live copy from another approved relay adds its observed hint', async (wo
   };
   subscribe(s, { relays: [FIRST, SECOND] });
   await settle();
-  expect(results(s).map((result) => result.sidecar?.relayHints)).toEqual([[FIRST], [FIRST, SECOND]]);
+  expect(results(s).map((result) => result.sidecar?.relayHints)).toEqual([undefined, [SECOND]]);
 });
 
 When(/^an Outbox read changes its (.+)$/u, async (world: CoreWorld, boundary: string) => {
   const s = fixture(world);
-  if (boundary === 'relay plan') s.relays = [SECOND];
   if (boundary === 'filter author') s.filter = { ...TREE, authors: ['f'.repeat(64)] };
   if (boundary === 'filter tag') s.filter = { ...TREE, '#A': ['a different tree'] };
   if (boundary === 'firewall answer') s.current.authorizeWith(async () => false);
@@ -195,15 +194,15 @@ Then('the applet has had no answer to its query', (world: CoreWorld) => {
   expect(fixture(world).current.sent).toEqual([]);
 });
 
-When('its applet queries the tree on {string}', async (world: CoreWorld, relays: string) => {
+When('its applet queries Outbox on {string}', async (world: CoreWorld, relays: string) => {
   const s = fixture(world);
   s.current.send({ type: 'outbox.query', id: 'query', filters: s.filter, options: { relays: relayList(relays), timeoutMs: 80 } } as NappletMessage);
   await settle();
 });
 
-Then('the one-shot query answers only after the approved relays, with the cached event and its observed hint', async (world: CoreWorld) => {
+Then('the one-shot query answers only after the approved relays, with the cached event and no relay hint', async (world: CoreWorld) => {
   const s = fixture(world);
-  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)), sidecar: { relayHints: [FIRST] } }] }]);
+  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)) }] }]);
   expect(s.current.timeline).toEqual([FIRST, SECOND, 'outbox.query.result']);
 });
 
@@ -219,8 +218,8 @@ When("its applet explicitly subscribes to the author's deletion", async (world: 
 });
 
 Given(/^an Outbox relay sent (.+)$/u, async (world: CoreWorld, eventType: string) => {
-  const relay = eventType === "a private relay's tree event" ? 'wss://private.example' : FIRST;
-  const kind = eventType === 'a draft on a public relay' ? 31234 : 31971;
+  const relay = 'wss://any.example';
+  const kind = eventType === 'an ephemeral event' ? 20000 : 31971;
   const event = await signEvent({ kind, tags: [['A', eventType === 'a nonmatching public event' ? 'another-tree' : ROOT]] });
   const candidate = eventType === 'an invalid signature' ? { ...event, sig: '00'.repeat(64) } : event;
   await observe(world, candidate, [relay], { ...TREE, kinds: [kind] });
@@ -231,21 +230,56 @@ When('its applet subscribes to the same Outbox filters and relay again', async (
   await settle();
 });
 
-When('its applet queries the two relays with the cached event and a new tree event online', async (world: CoreWorld) => {
+Given('a previously observed Outbox note on {string}', async (world: CoreWorld, relay: string) => {
+  const event = await signEvent({ kind: 1, content: 'a note' });
+  await observe(world, event, [relay], { kinds: [1] });
+});
+
+When('its applet queries the two relays with the cached note and a new note online', async (world: CoreWorld) => {
   const s = fixture(world);
-  s.current.pool.events = [s.event, await signEvent({ kind: 31971, tags: [['A', ROOT], ['d', 'new-problem']] })];
+  s.current.pool.events = [s.event, await signEvent({ kind: 1, content: 'a newer note', created_at: s.event.created_at + 1 })];
   s.current.send({ type: 'outbox.query', id: 'query', filters: s.filter, options: { relays: [FIRST, SECOND], timeoutMs: 30 } } as NappletMessage);
 });
 
-Then("the query returns both events once and keeps the cached event's observed hint", async (world: CoreWorld) => {
+Then('the query returns both live events once and they replay without hints on a different relay', async (world: CoreWorld) => {
   const s = fixture(world);
   const [cached, fresh] = s.current.pool.events;
-  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: cached, sidecar: { relayHints: [FIRST] } }, { event: fresh, sidecar: { relayHints: [FIRST, SECOND] } }] }]);
-  // The one-shot router has only plan-wide hints, so it cannot create an observation for the new event.
+  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: cached, sidecar: { relayHints: [FIRST, SECOND] } }, { event: fresh, sidecar: { relayHints: [FIRST, SECOND] } }] }]);
   clear(s);
-  subscribe(s, { relays: [FIRST, SECOND] });
+  subscribe(s, { relays: ['wss://another.example'] });
   await settle();
-  expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
+  expect(results(s).map(({ event }) => event.id)).toEqual([fresh!.id, cached!.id]);
+  expect(results(s).every(({ sidecar }) => !sidecar)).toBe(true);
+});
+
+Given('an Outbox query returned a signed profile', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 0, content: '{"name":"Cached profile"}' });
+  const current = state();
+  const s = { current, event, filter: { kinds: [0] }, relays: [FIRST] };
+  worlds.set(world, s);
+  current.pool.events = [event];
+  current.send({ type: 'outbox.query', id: 'initial', filters: s.filter, options: { relays: s.relays } } as NappletMessage);
+  await expect.poll(() => current.sent).toMatchObject([{ type: 'outbox.query.result', id: 'initial', events: [{ event: { id: event.id } }] }]);
+  current.service.onUnregistered?.();
+  s.current = state(current.storage);
+});
+
+Then('the profile is returned from the cache without a relay hint', async (world: CoreWorld) => {
+  const s = fixture(world);
+  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)) }] }]);
+  expect(s.current.timeline).toEqual(['wss://another.example', 'outbox.query.result']);
+});
+
+When('a query for the note is denied', (world: CoreWorld) => {
+  const s = fixture(world);
+  s.current.authorizeWith(async () => false);
+  s.current.send({ type: 'outbox.query', id: 'denied', filters: [s.filter], options: { relays: s.relays } } as NappletMessage);
+});
+
+Then('the query fails with no events and no relay contact', async (world: CoreWorld) => {
+  const s = fixture(world);
+  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'denied', events: [], error: 'policy denied' }]);
+  expect(s.current.timeline).toEqual(['outbox.query.result']);
 });
 
 Given('Outbox storage cannot be read or written', async (world: CoreWorld) => {
@@ -370,14 +404,14 @@ Then('it receives the cached tree event before its relay opens', (world: CoreWor
   expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
 });
 
-Then('the deletion is delivered live but not cached and the tree event still replays', async (world: CoreWorld) => {
+Then('the deletion and its target can both replay', async (world: CoreWorld) => {
   const s = fixture(world);
   subscribe(s, { filters: { kinds: [5] } });
   await settle();
-  expect(results(s)).toEqual([]);
+  expect(results(s).map(({ event }) => event.kind)).toEqual([5]);
   subscribe(s);
   await settle();
-  expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
+  expect(results(s).map(({ event }) => event.kind)).toEqual([5, 31971]);
 });
 
 When('its applet queries with independently limited filters and an overall limit', async (world: CoreWorld) => {
@@ -417,8 +451,7 @@ After((world: CoreWorld) => {
 
 async function replayFrom(cache: OutboxCacheBacking): Promise<string[]> {
   const seen: string[] = [];
-  await cache.visit(({ event, relays }) => {
-    expect(relays).toEqual([FIRST]);
+  await cache.visit(({ event }) => {
     seen.push(event.id);
     return true;
   });
@@ -438,7 +471,7 @@ async function browserFixture(world: CoreWorld, budget?: number): Promise<Browse
 
 Given('a browser Outbox cache has a public tree observation from weeks ago', async (world: CoreWorld) => {
   const s = await browserFixture(world);
-  await s.first.observe(s.oldest, FIRST);
+  await s.first.observe(s.oldest);
 });
 
 When('the same tab reopens its Outbox cache', (world: CoreWorld) => {
@@ -447,7 +480,7 @@ When('the same tab reopens its Outbox cache', (world: CoreWorld) => {
   s.first = createIndexedDbOutboxCache(s.factory, 'first-tab');
 });
 
-Then('the old tree event still replays on its observed relay', async (world: CoreWorld) => {
+Then('the old event remains in the tab cache', async (world: CoreWorld) => {
   const s = browser(world);
   expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
 });
@@ -460,8 +493,8 @@ Then('another tab cannot replay the observation', async (world: CoreWorld) => {
 Given('two tabs have filled their shared Outbox byte budget with multibyte events', async (world: CoreWorld) => {
   const s = await browserFixture(world, 2_000);
   s.next = await signEvent({ kind: 31971, created_at: 3, content: '🟠'.repeat(100) });
-  await s.first.observe(s.oldest, FIRST);
-  await s.second.observe(s.next, FIRST);
+  await s.first.observe(s.oldest);
+  await s.second.observe(s.next);
   expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
   expect(await replayFrom(s.second)).toEqual([s.next.id]);
 });
@@ -469,9 +502,9 @@ Given('two tabs have filled their shared Outbox byte budget with multibyte event
 When('the first tab observes its old event again and the second tab observes one more event', async (world: CoreWorld) => {
   const s = browser(world);
   s.newest = await signEvent({ kind: 31971, created_at: 2, content: '🟠'.repeat(100) });
-  await s.first.observe(s.oldest, FIRST);
+  await s.first.observe(s.oldest);
   expect(await replayFrom(s.second)).toEqual([s.next!.id]);
-  await s.second.observe(s.newest, FIRST);
+  await s.second.observe(s.newest);
 });
 
 Then('only the least recently observed event is evicted from the shared byte budget', async (world: CoreWorld) => {
@@ -489,7 +522,7 @@ Given('an approved Outbox subscription is waiting for browser cache replay', asy
   const backing: OutboxCacheBacking = {
     visit: (visit) => new Promise<void>((resolve) => {
       pendingReplay.set(world, () => {
-        visit({ event, relays: [FIRST] });
+        visit({ event });
         resolve();
       });
       begin();
@@ -525,46 +558,36 @@ Then('the live Outbox relay opens without cached events', (world: CoreWorld) => 
   expect(results(s)).toEqual([]);
 });
 
-Given('invalid and out-of-plan records sit beside a signed browser Outbox observation', async (world: CoreWorld) => {
+Given('invalid and ephemeral records sit beside a signed browser Outbox event', async (world: CoreWorld) => {
   const event = await signEvent({ kind: 31971, tags: [['A', ROOT]] });
-  const draft = await signEvent({ kind: 31234, tags: [['A', ROOT]] });
+  const ephemeral = await signEvent({ kind: 29999, tags: [['A', ROOT]] });
   const unsigned = { ...event, content: 'changed' };
-  const records = [
-    { event: draft, relays: [FIRST] },
-    { event: unsigned, relays: [FIRST] },
-    { event, relays: [SECOND, 'wss://private.example'] },
-    { event, relays: [FIRST, SECOND, FIRST] },
-  ];
+  const records = [{ event: ephemeral }, { event: unsigned }, { event }];
   const backing: OutboxCacheBacking = {
     async visit(visit) { records.every(visit); },
     async observe() {},
     close() {},
   };
-  worlds.set(world, { current: state(new MemoryStorage(), backing), event, relays: [FIRST], filter: TREE });
+  worlds.set(world, { current: state(new MemoryStorage(), backing), event, relays: [FIRST], filter: { kinds: [31971, 29999] } });
 });
 
-Then('only the signed observation replays with its approved source hint', (world: CoreWorld) => {
+Then('only the signed non-ephemeral event replays without a relay hint', (world: CoreWorld) => {
   const s = fixture(world);
   expect(s.current.timeline).toEqual(['outbox.event', FIRST]);
-  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: [FIRST] }]);
+  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: undefined }]);
 });
 
-Given('the browser Outbox cache observed an oversized record and one event from two relays', async (world: CoreWorld) => {
+Given('the browser Outbox cache observed an oversized record and one event twice', async (world: CoreWorld) => {
   const s = await browserFixture(world, 1_000);
   const oversized = await signEvent({ kind: 31971, content: '🟠'.repeat(300) });
-  await s.first.observe(oversized, FIRST);
-  await s.first.observe(s.oldest, FIRST);
-  await s.first.observe(s.oldest, SECOND);
+  await s.first.observe(oversized);
+  await s.first.observe(s.oldest);
+  await s.first.observe(s.oldest);
 });
 
-Then('only the eligible event remains in the cache with both observed relay hints', async (world: CoreWorld) => {
+Then('only the eligible event remains in the cache', async (world: CoreWorld) => {
   const s = browser(world);
-  const seen = new Map<string, readonly string[]>();
-  await s.first.visit(({ event, relays }) => {
-    seen.set(event.id, relays);
-    return true;
-  });
-  expect(seen).toEqual(new Map([[s.oldest.id, [FIRST, SECOND]]]));
+  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
 });
 
 Then('browser schema changes release the cache connection', async (world: CoreWorld) => {

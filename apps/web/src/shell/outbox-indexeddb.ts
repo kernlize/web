@@ -54,7 +54,7 @@ function visit(db: IDBDatabase, tab: string, visitor: Parameters<OutboxCacheBack
     const request = tx.objectStore(RECORDS).index('creation').openCursor(range);
     request.onsuccess = () => {
       const cursor = request.result;
-      if (cursor && visitor(cursor.value as Row)) cursor.continue();
+      if (cursor && visitor({ event: (cursor.value as Row).event })) cursor.continue();
     };
   });
 }
@@ -78,7 +78,7 @@ function saveUsage(tx: IDBTransaction, usage: Usage, budget: number): void {
   };
 }
 
-function observe(db: IDBDatabase, tab: string, event: Event, relay: string, budget: number): Promise<void> {
+function observe(db: IDBDatabase, tab: string, event: Event, budget: number): Promise<void> {
   return transact(db, 'readwrite', (tx) => {
     const rows = tx.objectStore(RECORDS);
     const lookup = rows.get([tab, event.id]);
@@ -86,8 +86,7 @@ function observe(db: IDBDatabase, tab: string, event: Event, relay: string, budg
     usage.onsuccess = () => {
       const previous = lookup.result as Row | undefined;
       const totals = (usage.result ?? { bytes: 0, seen: 0 }) as Usage;
-      const relays = [...new Set([...(previous?.relays ?? []), relay])];
-      const value = { tab, inverseTime: -event.created_at, seen: totals.seen + 1, relays, event };
+      const value = { tab, inverseTime: -event.created_at, seen: totals.seen + 1, event };
       const bytes = utf8.encode(JSON.stringify(value)).byteLength;
       if (bytes > budget) return;
       totals.seen = value.seen;
@@ -107,8 +106,8 @@ export function createIndexedDbOutboxCache(indexedDB: IDBFactory, tab: string, b
     async visit(visitor) {
       await visit(await database(), tab, visitor);
     },
-    async observe(event, relay) {
-      await observe(await database(), tab, event, relay, budget);
+    async observe(event) {
+      await observe(await database(), tab, event, budget);
     },
     close() {
       closed = true;

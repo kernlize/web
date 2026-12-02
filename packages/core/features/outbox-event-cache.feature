@@ -1,12 +1,12 @@
-Feature: Approved Outbox reads reuse public tree events
-  The shell shares verified public tree observations across applets and identities.
-  Every replay still matches the filter and an observed relay in the approved plan.
+Feature: Approved Outbox reads reuse signed events
+  Queries and subscriptions fill one tab-local cache across applets and identities.
+  An approved read replays matching signed events without claiming they came from its relays.
 
   Scenario: A reopened subscription replays once before its relay opens
     Given a previously observed Outbox tree event on "wss://nos.lol"
     When its applet subscribes to the tree on "wss://nos.lol, wss://relay.routstr.com"
     Then the cached tree event is sent before opening the two approved relays
-    And a live copy from the same relay does not repeat the event
+    And a live copy adds its relay hint once
     And a live copy from another approved relay adds its observed hint
 
   Scenario Outline: Cache replay requires a matching approved read
@@ -16,7 +16,6 @@ Feature: Approved Outbox reads reuse public tree events
 
     Examples:
       | boundary          |
-      | relay plan        |
       | filter author     |
       | routed author     |
       | filter tag        |
@@ -29,10 +28,10 @@ Feature: Approved Outbox reads reuse public tree events
   Scenario: A query still waits for the approved relays and merges cached matches
     Given a previously observed Outbox tree event on "wss://nos.lol"
     And "wss://relay.routstr.com" holds back the end of its stored events
-    When its applet queries the tree on "wss://nos.lol, wss://relay.routstr.com"
+    When its applet queries Outbox on "wss://nos.lol, wss://relay.routstr.com"
     Then the applet has had no answer to its query
     When the held relay ends its stored events
-    Then the one-shot query answers only after the approved relays, with the cached event and its observed hint
+    Then the one-shot query answers only after the approved relays, with the cached event and no relay hint
 
   Scenario Outline: An event outside the cache policy stays live only
     Given an Outbox relay sent <event>
@@ -41,15 +40,24 @@ Feature: Approved Outbox reads reuse public tree events
 
     Examples:
       | event                         |
-      | a private relay's tree event  |
-      | a draft on a public relay     |
+      | an ephemeral event            |
       | an invalid signature          |
       | a nonmatching public event    |
 
-  Scenario: A query merges duplicate relay results without claiming every relay saw the cached event
-    Given a previously observed Outbox tree event on "wss://nos.lol"
-    When its applet queries the two relays with the cached event and a new tree event online
-    Then the query returns both events once and keeps the cached event's observed hint
+  Scenario: A query fills the cache for a later subscription on a different relay
+    Given a previously observed Outbox note on "wss://first.example"
+    When its applet queries the two relays with the cached note and a new note online
+    Then the query returns both live events once and they replay without hints on a different relay
+
+  Scenario: A one-shot query can reuse events from an earlier one-shot query
+    Given an Outbox query returned a signed profile
+    When its applet queries Outbox on "wss://another.example"
+    Then the profile is returned from the cache without a relay hint
+
+  Scenario: A denied Outbox query neither contacts a relay nor replays cached events
+    Given a previously observed Outbox note on "wss://first.example"
+    When a query for the note is denied
+    Then the query fails with no events and no relay contact
 
   Scenario: Unreadable or unwritable storage does not stop live Outbox
     Given Outbox storage cannot be read or written
@@ -91,10 +99,10 @@ Feature: Approved Outbox reads reuse public tree events
     When a different applet subscribes after the shell changes identity
     Then it receives the cached tree event before its relay opens
 
-  Scenario: Deletions are delivered live and do not change cached tree observations
+  Scenario: Deletions can replay and do not remove cached events
     Given a previously observed Outbox tree event on "wss://nos.lol"
     When its applet explicitly subscribes to the author's deletion
-    Then the deletion is delivered live but not cached and the tree event still replays
+    Then the deletion and its target can both replay
 
   Scenario: A filter limit applies once to the merged query
     Given a previously observed Outbox tree event on "wss://nos.lol"
@@ -109,7 +117,7 @@ Feature: Approved Outbox reads reuse public tree events
   Scenario: A tab can replay old observations after reloading
     Given a browser Outbox cache has a public tree observation from weeks ago
     When the same tab reopens its Outbox cache
-    Then the old tree event still replays on its observed relay
+    Then the old event remains in the tab cache
     And another tab cannot replay the observation
 
   Scenario: The browser Outbox cache evicts by observation order across tabs only above the byte budget
@@ -128,12 +136,12 @@ Feature: Approved Outbox reads reuse public tree events
     When its browser cache read does not finish in time
     Then the live Outbox relay opens without cached events
 
-  Scenario: Persisted records still need a valid signature and approved provenance
-    Given invalid and out-of-plan records sit beside a signed browser Outbox observation
+  Scenario: Persisted records must be signed and non-ephemeral
+    Given invalid and ephemeral records sit beside a signed browser Outbox event
     When its applet subscribes to the tree on "wss://nos.lol"
-    Then only the signed observation replays with its approved source hint
+    Then only the signed non-ephemeral event replays without a relay hint
 
-  Scenario: Storing an event from another relay keeps one event body and both source hints
-    Given the browser Outbox cache observed an oversized record and one event from two relays
-    Then only the eligible event remains in the cache with both observed relay hints
+  Scenario: Storing the same event twice keeps one event body
+    Given the browser Outbox cache observed an oversized record and one event twice
+    Then only the eligible event remains in the cache
     And browser schema changes release the cache connection

@@ -71,7 +71,7 @@ export interface KernlServiceDeps {
   readonly pool: ApplesaucePool;
   readonly tiers: RelayTiers;
   readonly eventStore: EventStore;
-  /** Opt into the separate public-tree Outbox observation cache. */
+  /** Opt into the separate shared Outbox event cache. */
   readonly cacheOutboxReads?: boolean;
   /** `getUserPubkey` lets the identity service name a read-only account, which has no signer. */
   readonly auth: Pick<AuthHooks, 'getSigner'> & Partial<Pick<AuthHooks, 'getUserPubkey'>>;

@@ -1156,6 +1156,8 @@ This supersedes D-004's package list.
 
 ## D-069 · Approved Outbox reads can replay shared public tree observations
 
+**Superseded by [D-087](#d-087).**
+
 **Context.** The shell event cache (D-030) accelerates replaceable lookups and the catalogue. An Outbox read has a different authority: kehto plans the relays for an applet and runs the read only after approval (D-056). The event alone does not tell the shell which relay supplied it. kehto’s planned Outbox query attaches the plan’s relay URLs, not the relay that actually supplied each event. Replaying the shell’s event cache or persisting those query hints would erase that distinction.
 
 **Decision.** When the cache module has an opener, the Outbox service keeps a separate, bounded cache of verified tree events observed on a small allowlist of public relays. Public observations are shared across applets and shell identities. Each read still requires its own approval, matching filters and an observed source relay in its plan. Replay never invents relay hints. Drafts and events from other relays do not enter this cache. Applets read deletion events from relays and decide how to apply them; the cache neither stores deletions nor hides their targets.
@@ -1413,3 +1415,14 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** `GuardProfile` is a string. `GuardFacade` gains `profiles`, `initial` and `setting`, its `config` is `null` while off, and `Kernel.guard` is nullable. `GuardPipeline.setProfile` is `setConfig(config | null)`, and its `profile$` moved to the facade. `describeMitigations` takes `null` for off. `KernelOptions.guard.profile` is now `initial`. Scenarios that count strict's limits say the person chose strict. The guard features run with a guard; `guard-setting.feature` covers the choice, its memory, host profiles and a shell without a guard.
 
 **Reversal cost.** Low in code: the setting is one module (`packages/kernel/src/guard/setting.ts`) and the pipeline's bypass is a null check per layer. Making the guard floor again would mean amending `SOUL.md`.
+
+
+## D-087 · Queries and subscriptions fill one shared Outbox event cache
+
+**Context.** D-069 cached a small set of tree kinds from three relays. A one-shot query could read that cache but could not fill it because its hints name the relay plan, not each event’s observed source. General feed reads could not reuse it.
+
+**Decision.** Both live Outbox queries and subscriptions save verified signed events by ID, without relay metadata. Only kinds 20000–29999 are excluded by kind. Existing record-size, replay and storage bounds still apply. Replay requires approval, matching filters and author hints, but not a relay match. The cache stays tab-local and shared across identities and applets. The live reply keeps its own hints and status; a cached event never claims a relay. Kind 5 is eligible, without applying deletions. The browser backing keeps its existing tab and byte accounting; old IndexedDB records can still be read without their relay metadata.
+
+**Consequences.** A cache hit can reflect an earlier read under a different identity, even when the present relays would not serve it. Queries still wait for live results before merging. Subscriptions can replay first. There are no new applet grants or changes to the protocol envelopes. Host backings now implement `observe(event)`.
+
+**Reversal cost.** Restoring relay-scoped replay would require discarding source-less entries and observing actual relay provenance again.

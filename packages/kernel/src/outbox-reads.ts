@@ -23,7 +23,7 @@ function stop(read: PendingRead): void {
   delete read.active;
 }
 
-function replayedSubscription(options: OutboxReads, pending: PendingRead, observation: ReturnType<OutboxEventCache['open']>, args: Parameters<PlannedSubscribe>, cached: RelayEventResult[]): Subscription | undefined {
+function replayedSubscription(options: OutboxReads, pending: PendingRead, args: Parameters<PlannedSubscribe>, cached: RelayEventResult[]): Subscription | undefined {
   const [filters, plan, sink] = args;
   const isCurrent = () => !pending.closed;
   const seen = new Map<string, ReadonlySet<string>>();
@@ -37,11 +37,7 @@ function replayedSubscription(options: OutboxReads, pending: PendingRead, observ
     ...sink,
     event(result) {
       if (!isCurrent()) return;
-      observation?.observe(result);
-      if (!observation) {
-        sink.event(result);
-        return;
-      }
+      options.cache.observe(result.event);
       const oldHints = seen.get(result.event.id);
       if (!oldHints) {
         if (seen.size < MAX_DEDUP_IDS) seen.set(result.event.id, new Set(result.sidecar?.relayHints?.map((hint) => hint.replace(/\/$/, ''))));
@@ -68,11 +64,11 @@ function subscriptionRouter(options: OutboxReads, pending: PendingRead): Streami
       return router.planRead!(filters, readOptions);
     },
     subscribeWithPlan(filters, plan, sink) {
-      const observation = cache.open(filters, plan, authors);
+      const observation = cache.open(filters, authors);
       const cached = observation?.replay(() => !pending.closed) ?? [];
       const start = (results: RelayEventResult[]) => {
         if (pending.closed) return;
-        const active = replayedSubscription(options, pending, observation, [filters, plan, sink], results);
+        const active = replayedSubscription(options, pending, [filters, plan, sink], results);
         if (!active) return;
         if (pending.closed) active.close();
         else pending.active = active;
@@ -97,16 +93,13 @@ function queryRouter(options: OutboxReads): StreamingOutboxRouter {
     async queryWithPlan(filters, readOptions, plan, signal) {
       const live = await router.queryWithPlan!(filters, readOptions, plan, signal);
       if (signal?.aborted || live.error === 'policy denied') return live;
-      const observation = cache.open(filters, plan, readOptions?.authors);
-      if (!observation?.canMergeQuery) return live;
-      const cached = await observation.replay(() => !signal?.aborted);
+      const observation = cache.open(filters, readOptions?.authors);
+      const cached = observation?.canMergeQuery ? await observation.replay(() => !signal?.aborted) : [];
       if (signal?.aborted) return live;
+      for (const { event } of live.events) cache.observe(event);
+      if (!observation?.canMergeQuery) return live;
       const merged = new Map(live.events.map((result) => [result.event.id, result]));
-      for (const result of cached) {
-        // The installed kehto planned query puts the whole plan in each sidecar, not the actual source.
-        const current = merged.get(result.event.id);
-        merged.set(result.event.id, current ? createRelayEventResult(current.event, { ...current.sidecar, ...result.sidecar }) : result);
-      }
+      for (const result of cached) if (!merged.has(result.event.id)) merged.set(result.event.id, result);
       const events = [...merged.values()];
       if (readOptions?.limit !== undefined || filters.some((filter) => filter.limit !== undefined)) events.sort(newestFirst);
       return { ...live, events: observation.limitQuery(events).slice(0, readOptions?.limit) };

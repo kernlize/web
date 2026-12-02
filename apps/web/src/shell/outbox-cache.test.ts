@@ -77,7 +77,7 @@ it('rejects an observation when browser storage is no longer available', async (
   vi.stubGlobal('navigator', { locks: lockManager() });
   vi.stubGlobal('indexedDB', { open });
   const cache = browserOutboxCache()!;
-  const writing = cache.observe({ id: 'event', pubkey: '', sig: '', kind: 31971, created_at: 1, content: '', tags: [] }, 'wss://nos.lol');
+  const writing = cache.observe({ id: 'event', pubkey: '', sig: '', kind: 31971, created_at: 1, content: '', tags: [] });
   await vi.waitFor(() => expect(open).toHaveBeenCalled());
   Object.defineProperty(request, 'error', { value: new DOMException('denied', 'SecurityError') });
   request.onerror!(new Event('error'));

@@ -1,12 +1,10 @@
-import { createRelayEventResultWithHints, type RelayEventResult } from '@kehto/runtime';
-import type { OutboxRelayPlan, StreamingOutboxRouter } from '@kehto/services';
-import { isEvent, matchFilter, verifyEvent, type NostrEvent } from 'applesauce-core/helpers';
+import { createRelayEventResult, type RelayEventResult } from '@kehto/runtime';
+import type { StreamingOutboxRouter } from '@kehto/services';
+import { isEphemeralKind, isEvent, matchFilter, verifyEvent, type NostrEvent } from 'applesauce-core/helpers';
 import { asFilters } from './applesauce/relay-hooks.js';
 import type { OutboxCacheBacking, OutboxCacheRecord, StorageLike } from './types.js';
 
-const STORAGE_KEY = 'kernl:outbox-tree-events:v2';
-const PUBLIC_TREE_KINDS = new Set([31971, 31969, 31108, 1111]);
-const PUBLIC_TREE_RELAYS = new Set(['wss://nos.lol', 'wss://relay.routstr.com', 'wss://relay.redsh1ft.com']);
+const STORAGE_KEY = 'kernl:outbox-events:v3';
 const MAX_RECORDS = 256;
 const MAX_STORAGE_CHARS = 256_000;
 const MAX_EVENT_CHARS = 16_000;
@@ -20,18 +18,8 @@ type PlannedSubscribe = NonNullable<StreamingOutboxRouter['subscribeWithPlan']>;
 type Filters = Parameters<PlannedSubscribe>[0];
 
 interface Observation {
-  readonly relay: string;
   readonly observed: number;
   readonly event: NostrEvent;
-}
-
-function publicRelay(url: string): string | undefined {
-  const normalized = url.endsWith('/') ? url.slice(0, -1) : url;
-  return PUBLIC_TREE_RELAYS.has(normalized) ? normalized : undefined;
-}
-
-function plannedRelays(plan: OutboxRelayPlan): Set<string> {
-  return new Set(plan.relays.map(publicRelay).filter((url): url is string => url !== undefined));
 }
 
 function supportedFilter(filter: Filters[number]): boolean {
@@ -47,9 +35,8 @@ function supportedFilter(filter: Filters[number]): boolean {
 function isObservation(value: unknown): value is Observation {
   if (!value || typeof value !== 'object') return false;
   const row = value as Partial<Observation>;
-  if (typeof row.relay !== 'string' || !publicRelay(row.relay)) return false;
   if (typeof row.observed !== 'number' || !Number.isSafeInteger(row.observed)) return false;
-  return isEvent(row.event) && PUBLIC_TREE_KINDS.has(row.event.kind) && verifyEvent(row.event);
+  return isEvent(row.event) && !isEphemeralKind(row.event.kind) && verifyEvent(row.event);
 }
 
 function readStorage(storage: StorageLike): Observation[] {
@@ -57,7 +44,7 @@ function readStorage(storage: StorageLike): Observation[] {
     const value = storage.getItem(STORAGE_KEY);
     if (!value || value.length > MAX_STORAGE_CHARS) return [];
     const rows: unknown = JSON.parse(value);
-    return Array.isArray(rows) && rows.length <= MAX_RECORDS ? rows.filter(isObservation).map((row) => ({ relay: publicRelay(row.relay)!, observed: row.observed, event: signedFields(row.event) })) : [];
+    return Array.isArray(rows) && rows.length <= MAX_RECORDS ? rows.filter(isObservation).map((row) => ({ observed: row.observed, event: signedFields(row.event) })) : [];
   } catch {
     return [];
   }
@@ -76,7 +63,7 @@ function compareEvents(a: Observation, b: Observation): number {
   return b.event.created_at - a.event.created_at || a.event.id.localeCompare(b.event.id);
 }
 
-/** D-069: a shared observation is replayable only through an approved read of its source relay. */
+/** Only approved Outbox reads reach this shared cache (D-087). */
 export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCacheBacking) {
   let durable = backing;
   let rows: Observation[] | undefined;
@@ -117,11 +104,27 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
     }
   }
 
-  function open(filters: Filters, plan: OutboxRelayPlan, authors: readonly string[] | undefined) {
-    const relays = plannedRelays(plan);
-    if (relays.size === 0 || filters.length > MAX_FILTERS || (authors?.length ?? 0) > MAX_FILTER_VALUES) return undefined;
-    const understood = filters.filter(supportedFilter);
-    const supported = asFilters(understood.filter((filter) => filter.kinds?.some((kind) => PUBLIC_TREE_KINDS.has(kind))));
+  function remember(event: NostrEvent): void {
+    const row = { observed: Date.now(), event };
+    rows = [row, ...load().filter((old) => old.event.id !== event.id)].slice(0, MAX_RECORDS);
+    if (storage) flush ??= setTimeout(persist, 50);
+  }
+
+  function observe(event: NostrEvent): void {
+    if (isEphemeralKind(event.kind)) return;
+    const signed = signedFields(event);
+    if (JSON.stringify(signed).length > MAX_EVENT_CHARS || !verifyEvent(signed)) return;
+    const record = signedFields(signed);
+    if (!durable) remember(record);
+    else void durable.observe(record).catch(() => {
+      durable = undefined;
+      remember(record);
+    });
+  }
+
+  function open(filters: Filters, authors: readonly string[] | undefined) {
+    if (filters.length > MAX_FILTERS || (authors?.length ?? 0) > MAX_FILTER_VALUES) return undefined;
+    const supported = asFilters(filters.filter(supportedFilter));
     if (supported.length === 0) return undefined;
     const limited = filters.some((filter) => filter.limit !== undefined);
     const matchesAuthor = (event: NostrEvent) => !authors || authors.includes(event.pubkey);
@@ -132,14 +135,12 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
       await backing.visit((record: OutboxCacheRecord) => {
         if (!isCurrent()) return false;
         const event = record?.event;
-        if (!isEvent(event) || !PUBLIC_TREE_KINDS.has(event.kind) || !matchesAuthor(event) || !Array.isArray(record.relays)) return true;
-        const hints = [...new Set(record.relays.filter((relay) => relays.has(relay)))];
-        if (hints.length === 0) return true;
+        if (!isEvent(event) || isEphemeralKind(event.kind) || !matchesAuthor(event)) return true;
         const accepting = matched.filter(({ filter, limit, events }) => events.length < limit && matchesEvent(filter, event));
         if (accepting.length === 0) return true;
         const signed = signedFields(event);
         if (!verifyEvent(signed)) return true;
-        const result = createRelayEventResultWithHints(signedFields(signed), hints);
+        const result = createRelayEventResult(signedFields(signed));
         for (const { events } of accepting) events.push(result);
         return matched.some(({ events, limit }) => events.length < limit);
       });
@@ -154,35 +155,27 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
     }
 
     function replayMemory(): RelayEventResult[] {
-      const events = load().filter((row) => relays.has(row.relay) && matchesAuthor(row.event)).sort(compareEvents);
+      const events = load().filter((row) => matchesAuthor(row.event)).sort(compareEvents);
       const results = new Map<string, RelayEventResult>();
       for (const filter of supported) {
-        const ids = new Set<string>();
-        for (const row of events) {
-          if (!matchesEvent(filter, row.event) || (!ids.has(row.event.id) && ids.size >= (filter.limit ?? MAX_REPLAY))) continue;
-          const existing = results.get(row.event.id);
-          if (!existing && results.size >= MAX_REPLAY) continue;
-          ids.add(row.event.id);
-          const hints = new Set([...(existing?.sidecar?.relayHints ?? []), row.relay]);
-          results.set(row.event.id, createRelayEventResultWithHints(row.event, [...hints]));
+        let matched = 0;
+        for (const { event } of events) {
+          if (matched >= (filter.limit ?? MAX_REPLAY) || results.size >= MAX_REPLAY) break;
+          if (!matchesEvent(filter, event)) continue;
+          matched += 1;
+          results.set(event.id, createRelayEventResult(event));
         }
       }
       return [...results.values()];
     }
 
-    function remember(event: NostrEvent, relay: string): void {
-      const row = { relay, observed: Date.now(), event };
-      rows = [row, ...load().filter((old) => old.relay !== relay || old.event.id !== event.id)].slice(0, MAX_RECORDS);
-      if (storage) flush ??= setTimeout(persist, 50);
-    }
-
     return {
       // A relay-only extension (e.g. search) cannot be evaluated when allocating per-filter limits.
-      canMergeQuery: understood.length === filters.length || !limited,
+      canMergeQuery: supported.length === filters.length || !limited,
       limitQuery(events: RelayEventResult[]): RelayEventResult[] {
         if (!limited) return events;
         const selected = new Set<string>();
-        for (const filter of asFilters(understood)) {
+        for (const filter of supported) {
           const matches = events.filter(({ event }) => matchesEvent(filter, event));
           for (const match of matches.slice(0, filter.limit)) selected.add(match.event.id);
         }
@@ -196,21 +189,8 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
           return replayMemory();
         });
       },
-      observe(result: RelayEventResult): void {
-        const event = signedFields(result.event);
-        const [url, ...extra] = result.sidecar?.relayHints ?? [];
-        const relay = url && publicRelay(url);
-        if (!relay || extra.length !== 0 || !relays.has(relay) || !PUBLIC_TREE_KINDS.has(event.kind)) return;
-        if (!matchesAuthor(event) || !supported.some((filter) => matchesEvent(filter, event))) return;
-        if (JSON.stringify(event).length > MAX_EVENT_CHARS) return;
-        if (!durable) remember(event, relay);
-        else void durable.observe(event, relay).catch(() => {
-          durable = undefined;
-          remember(event, relay);
-        });
-      },
     };
   }
 
-  return { open, persist, close };
+  return { open, observe, persist, close };
 }

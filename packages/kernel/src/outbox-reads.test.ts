@@ -41,7 +41,7 @@ it.each(['unsupported limited filter', 'empty cache', 'policy denied'] as const)
   const tree = { kinds: [31971] };
   const cache = createOutboxEventCache();
   const cached = finalizeEvent({ kind: 31971, content: '', tags: [], created_at: 1 }, new Uint8Array(32).fill(1));
-  if (reason !== 'empty cache') cache.open([tree], plan, undefined)!.observe(createRelayEventResultWithHints(cached, plan.relays));
+  if (reason !== 'empty cache') cache.observe(cached);
   const reply = reason === 'policy denied' ? { events: [], error: 'policy denied' as const } : { events: [], incomplete: true };
   const router = { async planRead() { return plan; }, async queryWithPlan() { return reply; } };
   const service = createCachedOutboxService({ router: router as StreamingOutboxRouter, cache });
@@ -76,7 +76,7 @@ it('discards cached query results if approval is revoked during cache replay', a
   const cache = createOutboxEventCache(undefined, {
     async visit(visit) {
       const event = finalizeEvent({ kind: 31971, created_at: 1, tags: [], content: '' }, new Uint8Array(32).fill(1));
-      visit({ event, relays: plan.relays });
+      visit({ event });
       controller.abort();
     },
     async observe() {},
