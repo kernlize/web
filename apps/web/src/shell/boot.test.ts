@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KernlHost } from './contract';
+import type { SignerModule } from './signers/contract';
 import { MESSAGES_APPLET } from './messages-applet';
 import { SHELL_NOTICE_KINDS } from './shell-notices';
 
@@ -15,6 +16,8 @@ const shipped = [expect.objectContaining({ id: 'messages', sha256: MESSAGES_APPL
 const theme = { colors: { background: '#fcfaf4', text: '#15171b', primary: '#9a5b00' } };
 // The live shell names its modules through kernl's preset, because only the theme module may publish a colour change.
 const modules = vi.fn((options: { theme?: typeof theme; eventCache?: unknown } = {}) => [{ id: 'theme', options }]);
+/** kernl's own signer brings no account manager, so the kernel makes its own. */
+const signer: SignerModule = { id: 'kernl', unlockOf: () => undefined, open: () => { throw new Error('not opened at boot'); } };
 const signers = { NostrConnectSigner: { pool: undefined as unknown } };
 
 async function bootWith(core: Record<string, unknown> | (() => never)): Promise<typeof import('./boot')> {
@@ -45,38 +48,49 @@ const NOTIFIES = { system: expect.objectContaining({ permission: expect.any(Func
 describe('boot', () => {
   it.each([{}, { createKernl: 'not a function' }])('says why, and starts nothing in its place, when the build has no live shell (%o)', async (core) => {
     const { boot } = await bootWith(core);
-    await expect(boot(host, new URLSearchParams())).rejects.toThrow('This build has no live shell.');
+    await expect(boot(host, new URLSearchParams(), undefined, signer)).rejects.toThrow('This build has no live shell.');
+  });
+
+  it("hands the kernel the signer's own account manager when the signer brings one (D-087)", async () => {
+    const createKernl = vi.fn(() => ({ pool: {} }));
+    const { boot } = await bootWith({ createKernl });
+    const accounts = { kind: 'accounts' };
+    const own: SignerModule = { ...signer, id: 'sigport', accounts: vi.fn(() => accounts as never) };
+    const booted = await boot(host, new URLSearchParams(), undefined, own);
+    expect(own.accounts).toHaveBeenCalledWith(host.storage);
+    expect(createKernl).toHaveBeenCalledWith(expect.objectContaining({ accounts }));
+    expect(booted.signer).toBe(own);
   });
 
   it('composes the live shell and lends its pool to remote signers', async () => {
     const live = { pool: { kind: 'pool' } };
     const createKernl = vi.fn(() => live);
     const { boot } = await bootWith({ createKernl });
-    const booted = await boot(host, new URLSearchParams('preview=0'));
+    const booted = await boot(host, new URLSearchParams('preview=0'), undefined, signer);
     const named = modules.mock.results[0]?.value;
     expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, notices: SHELL_NOTICE_KINDS, modules: named });
-    expect(booted).toEqual({ kernl: live, mode: 'live', downloads: booted.downloads });
+    expect(booted).toEqual({ kernl: live, mode: 'live', downloads: booted.downloads, signer });
     expect(signers.NostrConnectSigner.pool).toBe(live.pool);
   });
 
   it('ships the messages applet and tells applets the page colours', async () => {
     const createKernl = vi.fn(() => ({ pool: {} }));
     const { boot } = await bootWith({ createKernl });
-    const live = await boot(host, new URLSearchParams(), theme);
+    const live = await boot(host, new URLSearchParams(), theme, signer);
     expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, theme, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: live.downloads.torrent, notifications: NOTIFIES });
     expect(createKernl).toHaveBeenCalledWith({ host, builtins: shipped, notices: SHELL_NOTICE_KINDS, modules: modules.mock.results[0]?.value });
   });
 
   it('names no theme to the modules when the page has none, and still hands them the event cache', async () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
-    await boot(host, new URLSearchParams());
+    await boot(host, new URLSearchParams(), undefined, signer);
     // Named modules are the only readers of the opener: left on `createKernl` it is ignored and the cache is memory only.
     expect(modules).toHaveBeenCalledWith({ scrolls: { engine: expect.any(Function) }, eventCache: expect.any(Function), shortcuts: { reserved: ['Alt+/'] }, torrent: expect.anything(), notifications: NOTIFIES });
   });
 
   it('notifies outside kernl through the browser, and counts a page it cannot see as on screen', async () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
-    await boot(host, new URLSearchParams());
+    await boot(host, new URLSearchParams(), undefined, signer);
     const { notifications } = modules.mock.calls.at(-1)?.[0] as { notifications: { system: { permission(): string }; isPageVisible(): boolean } };
     expect(notifications.system.permission()).toBe('unsupported');
     expect(notifications.isPageVisible()).toBe(true);
@@ -84,7 +98,7 @@ describe('boot', () => {
 
   it('runs scrolls on the shell’s engine, on this thread where the page has no Worker', async () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
-    await boot(host, new URLSearchParams());
+    await boot(host, new URLSearchParams(), undefined, signer);
     const options = modules.mock.calls.at(-1)?.[0] as { scrolls: { engine: () => { canInterrupt: boolean } } };
     vi.stubGlobal('Worker', undefined);
     expect(options.scrolls.engine().canInterrupt).toBe(false);
@@ -92,14 +106,14 @@ describe('boot', () => {
 
   it('leaves the settings form to the host\'s settings renderer, which the settings module draws through', async () => {
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
-    await boot(host, new URLSearchParams());
+    await boot(host, new URLSearchParams(), undefined, signer);
     expect(modules.mock.calls.at(-1)?.[0]).not.toHaveProperty('presentSettings');
   });
 
   it('hands links to the device in a live shell whose browser cannot reach peers', async () => {
     const opened: string[] = [];
     const { boot } = await bootWith({ createKernl: vi.fn(() => ({ pool: {} })) });
-    const booted = await boot({ ...host, openLink: (uri) => void opened.push(uri) }, new URLSearchParams());
+    const booted = await boot({ ...host, openLink: (uri) => void opened.push(uri) }, new URLSearchParams(), undefined, signer);
     expect(booted.downloads.inKernl).toBe(false);
     expect(booted.downloads.mode()).toBe('device');
     await booted.downloads.torrent.add('ab'.repeat(20), [], { requester: 'shell' });
@@ -114,7 +128,7 @@ describe('boot', () => {
       throw thrown;
     };
     const { boot } = await bootWith({ createKernl });
-    await expect(boot(host, new URLSearchParams())).rejects.toSatisfy((reason) => (reason instanceof Error ? reason.message : reason) === words);
+    await expect(boot(host, new URLSearchParams(), undefined, signer)).rejects.toSatisfy((reason) => (reason instanceof Error ? reason.message : reason) === words);
   });
 
   it('rejects when the core cannot be loaded, and starts nothing in its place', async () => {
@@ -122,7 +136,7 @@ describe('boot', () => {
       throw new Error('chunk missing');
     });
     // vitest wraps a failing module factory in its own words; what matters is that boot rejects rather than inventing a shell.
-    await expect(boot(host, new URLSearchParams())).rejects.toBeInstanceOf(Error);
+    await expect(boot(host, new URLSearchParams(), undefined, signer)).rejects.toBeInstanceOf(Error);
   });
 });
 
@@ -133,7 +147,7 @@ it('uses IndexedDB with a tab session namespace for live Outbox replay', async (
   vi.stubGlobal('sessionStorage', session);
   vi.stubGlobal('indexedDB', {});
   vi.stubGlobal('navigator', { locks: { request: () => Promise.reject(new Error('lock unavailable')) } });
-  await boot(host, new URLSearchParams());
+  await boot(host, new URLSearchParams(), undefined, signer);
   expect(createKernl).toHaveBeenCalledWith(expect.objectContaining({ host: { ...host, outboxCache: expect.objectContaining({ visit: expect.any(Function), observe: expect.any(Function) }) } }));
 });
 
@@ -143,7 +157,7 @@ it('boots live when browser session storage is forbidden', async () => {
   const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
   Object.defineProperty(globalThis, 'sessionStorage', { configurable: true, get() { throw new DOMException('forbidden', 'SecurityError'); } });
   try {
-    await expect(boot(host, new URLSearchParams())).resolves.toMatchObject({ mode: 'live' });
+    await expect(boot(host, new URLSearchParams(), undefined, signer)).resolves.toMatchObject({ mode: 'live' });
     expect(createKernl).toHaveBeenCalledWith(expect.objectContaining({ host }));
   } finally {
     if (original) Object.defineProperty(globalThis, 'sessionStorage', original);

@@ -9,7 +9,7 @@
   import AppletSettings from './AppletSettings.svelte';
   import ConsentDialog from './ConsentDialog.svelte';
   import { ConsentQueue } from './consent-queue.svelte';
-  import { THROWAWAY_IDENTITY_TYPE, needsUnlock } from '@kernlize/core';
+  import { THROWAWAY_IDENTITY_TYPE } from '@kernlize/core';
   import type { Booted, Session } from './contract';
   import Desktop from './Desktop.svelte';
   import FirewallDialog from './FirewallDialog.svelte';
@@ -31,6 +31,7 @@
   import { ReplyQueue } from './reply-queue.svelte';
   import { SettingsQueue } from './settings-queue.svelte';
   import SignIn from './SignIn.svelte';
+  import { loadSigner } from './signers';
   import { WindowStore } from './window-store.svelte';
   import { createShellWindowManager } from './windows';
 
@@ -71,7 +72,7 @@
   function restoreSession(result: Booted): void {
     const account = result.kernl.accounts.active;
     if (!account) return;
-    if (needsUnlock(account)) return result.kernl.accounts.clearActive();
+    if (result.signer.unlockOf(account)) return result.kernl.accounts.clearActive();
     void result.kernl.login(account).catch((reason: unknown) => notifier.raise('shell.sign-in-failed', { title: 'Could not sign in', body: String(reason) }));
   }
 
@@ -99,7 +100,8 @@
   onMount(() => {
     const cleanups: (() => void)[] = [];
     const opened = shellTheme(readToken);
-    void boot(host, new URLSearchParams(location.search), opened).then((result) => {
+    const search = new URLSearchParams(location.search);
+    void loadSigner(search).then((signer) => boot(host, search, opened, signer)).then((result) => {
       booted = result;
       const { kernl } = result;
       notifier.attach(kernl);
@@ -196,7 +198,7 @@
   {:else if phase === 'failed'}
     <div class="booting" role="alert"><p>The shell could not start.</p><p class="shell-muted">{failure}</p></div>
   {:else if booted && phase === 'signin'}
-    <SignIn kernl={booted.kernl} mode={booted.mode} />
+    <SignIn kernl={booted.kernl} mode={booted.mode} signer={booted.signer} />
   {:else if booted && session}
     <Desktop bind:this={desktop} {booted} {session} {storage} {windows} {guardLog} {traffic} {opener} {notifications} onproblem={(title, body) => notifier.raise('shell.problem', { title, body })} onsignout={signOut} />
   {/if}

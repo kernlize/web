@@ -5,6 +5,7 @@ import listing from '@kernlize/applet-samples/samples.json';
 import { createThrowawayIdentity } from '@kernlize/core';
 import type { AppletPointer, AppletStack, AppletSummary, Booted, KernlHost, MountPlan, StorageLike } from '../../src/shell/contract.ts';
 import { boot } from '../../src/shell/boot.ts';
+import { kernlSigner } from '../../src/shell/signers/kernl.ts';
 import { PREVIEW_STORAGE_PREFIX, scopedStorage } from '../../src/shell/host.ts';
 import { installStack, missedWords, openStack as openStackMembers, resolveStack, type StackOpening } from '../../src/shell/stack-opening.ts';
 import { applyStackGrants, stackGrantGroups, changeStackGrant, openReviewedMember, type StackChoices, stackMembers, startingStackChoices, type StackGrantMember } from '../../src/shell/stack-grants.ts';
@@ -47,7 +48,7 @@ Given('the preview, with the stacks its samples ship', async (world: PreviewWorl
     getVisibility: () => ({ visible: true, focused: true }),
     onRevoked: () => undefined,
   };
-  const booted = await boot(host, new URLSearchParams('preview=1'));
+  const booted = await boot(host, new URLSearchParams('preview=1'), undefined, kernlSigner);
   await booted.kernl.login(createThrowawayIdentity('Preview identity'));
   const samples = new Map<string, AppletSummary>();
   for (const { name } of listing.samples) samples.set(name, await booted.kernl.resolve(booted.kernl.decodePointer(`35129:${listing.publisher}:${name}`)));

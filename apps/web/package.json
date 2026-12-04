@@ -23,6 +23,7 @@
     "@kernlize/preset": "workspace:^",
     "@kernlize/scrolls": "workspace:^",
     "@kernlize/ui-model": "workspace:^",
+    "@sigport/core": "file:../../vendor/sigport/sigport-core-0.1.0.tgz",
     "applesauce-accounts": "^7.1.0",
     "applesauce-signers": "^7.1.0",
     "gsap": "^3.15.1",

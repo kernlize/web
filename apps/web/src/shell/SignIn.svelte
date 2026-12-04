@@ -1,27 +1,24 @@
 <script lang="ts">
   import PersonName from './PersonName.svelte';
   import type { IAccount } from 'applesauce-accounts';
-  import { ExtensionAccount, NostrConnectAccount, PasswordAccount, ReadonlyAccount } from 'applesauce-accounts/accounts';
-  import { OkxIdentity, OneKeyIdentity, PasskeyIdentity, SnapIdentity, THROWAWAY_IDENTITY_TYPE, createPasskeyIdentity, createThrowawayIdentity, detectSignIn, needsUnlock, usePasskeyIdentity } from '@kernlize/core';
-  import { planSignIn, type SignInMethod, type SignInPlan } from '@kernlize/ui-model';
+  import { THROWAWAY_IDENTITY_TYPE } from '@kernlize/core';
+  import type { SignInMethod, SignInPlan } from '@kernlize/ui-model';
   import { onMount } from 'svelte';
-  import { NostrConnectSigner, PasswordSigner } from 'applesauce-signers';
-  import { NEVER } from 'rxjs';
   import type { BootMode, ShellKernl } from './contract';
   import { abbreviate } from './contract';
   import { observe } from './observe.svelte';
   import PairingCode from './PairingCode.svelte';
   import SignInOptions from './SignInOptions.svelte';
+  import type { SignerModule } from './signers';
+  import { MIN_PASSWORD } from './signers/shared';
   import { namesProtocol } from './vocabulary';
 
-  const { kernl, mode }: { kernl: ShellKernl; mode: BootMode } = $props();
+  const { kernl, mode, signer }: { kernl: ShellKernl; mode: BootMode; signer: SignerModule } = $props();
 
   type Method = 'remote' | 'readonly' | 'create' | 'unlock' | 'passkey';
-  const MIN_PASSWORD = 12;
-  /** The scheme of a signer-issued pairing code; checked, never shown. */
-  const REMOTE_SCHEME = 'bunker';
-  /** The MetaMask Snap that holds identities; MetaMask stays unavailable until a build names one (D-080). */
-  const SNAP_ID: string | undefined = import.meta.env.PUBLIC_KERNL_IDENTITY_SNAP || undefined;
+
+  // The screen is the shell's; what each row does is the signer module's (D-087).
+  const session = signer.open({ kernl, mode });
 
   const accounts = observe(kernl.accounts.accounts$, kernl.accounts.accounts);
   $effect(() => accounts.stop);
@@ -34,13 +31,13 @@
   let remoteCode = $state('');
   let pairingCode = $state('');
   let readonlyId = $state('');
-  let unlocking = $state.raw<PasswordAccount | null>(null);
+  let unlocking = $state.raw<IAccount | null>(null);
   let passkeyName = $state('kernl');
   let plan = $state.raw<SignInPlan | null>(null);
 
   // Settled once before the list shows, so rows never move under the pointer.
   onMount(() => {
-    void detectSignIn(SNAP_ID ? { snapId: SNAP_ID } : {}).then((found) => (plan = planSignIn(found)));
+    void session.plan().then((found) => (plan = found));
   });
   let pairing: AbortController | null = null;
 
@@ -56,19 +53,27 @@
   };
   const labelOf = (account: IAccount): string => (account.metadata as { name?: string } | undefined)?.name ?? abbreviate(account.pubkey);
 
+  /** The reasons a signer module gives, in the shell's words; one it does not know is said plainly (D-006). */
+  const REASONS: Readonly<Record<string, string>> = {
+    'invalid:person': 'That is not an identity. Paste one as it was shared with you, or as 64 letters and digits.',
+    'invalid:pairing-code': 'That is not a pairing code. Copy the whole code from your signer app and paste it again.',
+    'invalid:password-mismatch': 'The two passwords differ.',
+    'denied:passkey-cancelled': 'The passkey was not used.',
+    'denied:passkey-mismatch': 'That passkey belongs to a different identity.',
+    'unavailable:passkey-secret': 'This passkey cannot sign here. Try another one, or another way to sign in.',
+    'unavailable:wallet-missing': 'The wallet is not in this browser any more.',
+  };
+
   function explain(reason: unknown): string {
     const message = reason instanceof Error ? reason.message : String(reason);
-    if (message === 'invalid:person') return 'That is not an identity. Paste one as it was shared with you, or as 64 letters and digits.';
-    if (message === 'denied:passkey-cancelled') return 'The passkey was not used.';
-    if (message === 'denied:passkey-mismatch') return 'That passkey belongs to a different identity.';
-    if (message === 'unavailable:passkey-secret') return 'This passkey cannot sign here. Try another one, or another way to sign in.';
-    if (message === 'unavailable:wallet-missing') return 'The wallet is not in this browser any more.';
+    const known = REASONS[message];
+    if (known) return known;
     if (message.startsWith('invalid:wallet')) return 'The wallet answered with something that does not check out.';
     const network = /pool|subscription|publish|relay|connect|timeout/i.test(message);
     if (network && mode === 'preview') return 'This needs the network, which the preview never reaches.';
     if (network) return 'The signer did not answer. Check that it is open, then try again.';
-    // Library errors can name the protocol; the user sees plain words (D-006).
-    if (namesProtocol(message)) return 'That did not work. Check what you entered and try again.';
+    // Library errors can name the protocol, and a reason code is not words; the user sees plain words (D-006).
+    if (namesProtocol(message) || /^(denied|invalid|unavailable):/.test(message)) return 'That did not work. Check what you entered and try again.';
     return message;
   }
 
@@ -92,16 +97,19 @@
     await kernl.login(account);
   }
 
+  const signIn = (make: () => Promise<IAccount>): Promise<void> => attempt(async () => adopt(await make()));
+
   function choose(account: IAccount): void {
-    if (account instanceof PasswordAccount && !account.unlocked) {
+    const unlock = signer.unlockOf(account);
+    if (unlock === 'password') {
       unlocking = account;
       method = 'unlock';
       password = '';
       return;
     }
     // A passkey prompt needs the click that asked for it, so it is shown from here and not on reload.
-    if (account instanceof PasskeyIdentity && needsUnlock(account)) {
-      void attempt(async () => (await account.unlock(), adopt(account)));
+    if (unlock === 'prompt') {
+      void attempt(async () => (await session.unlock(account), adopt(account)));
       return;
     }
     void attempt(() => adopt(account));
@@ -110,68 +118,33 @@
   const unlock = (): Promise<void> =>
     attempt(async () => {
       if (!unlocking) return;
-      await unlocking.unlock(password);
+      await session.unlock(unlocking, password);
       await adopt(unlocking);
     });
 
-  const useExtension = (): Promise<void> => attempt(async () => adopt(await ExtensionAccount.fromExtension()));
-  const useSnap = (): Promise<void> => attempt(async () => adopt(await SnapIdentity.connect(SNAP_ID ?? '')));
-  const useNewPasskey = (): Promise<void> => attempt(async () => adopt(await createPasskeyIdentity(passkeyName.trim() || 'kernl')));
-  const useExistingPasskey = (): Promise<void> => attempt(async () => adopt(await usePasskeyIdentity()));
+  const useNewPasskey = (): Promise<void> => signIn(() => session.createPasskey(passkeyName.trim() || 'kernl'));
+  const useExistingPasskey = (): Promise<void> => signIn(() => session.usePasskey());
 
   /** What each row of the list does. */
   function start(choice: SignInMethod): void {
-    if (choice === 'extension') void useExtension();
-    else if (choice === 'metamask') void useSnap();
-    else if (choice === 'onekey') void attempt(async () => adopt(await OneKeyIdentity.connect()));
-    else if (choice === 'okx') void attempt(async () => adopt(await OkxIdentity.connect()));
-    else if (choice === 'look') void tryIt();
+    if (choice === 'extension' || choice === 'metamask' || choice === 'onekey' || choice === 'okx' || choice === 'look') void signIn(() => session.connect(choice));
     else pick(choice);
   }
 
-  const connectRemote = (): Promise<void> =>
-    attempt(async () => {
-      const code = remoteCode.trim();
-      if (!code.startsWith(`${REMOTE_SCHEME}://`)) throw new Error('That is not a pairing code. Copy the whole code from your signer app and paste it again.');
-      const signer = await NostrConnectSigner.fromBunkerURI(code, {});
-      await adopt(new NostrConnectAccount(await signer.getPublicKey(), signer));
-    });
+  const connectRemote = (): Promise<void> => signIn(() => session.connectRemote(remoteCode.trim()));
 
   const pair = (): Promise<void> =>
     attempt(async () => {
       pairing?.abort();
       const controller = new AbortController();
       pairing = controller;
-      const tiers = kernl.relays.get();
-      const relays = tiers.outbox.length ? tiers.outbox : tiers.discovery;
-      // The preview has no network: its signer listens on nothing, so the code shows but nobody answers.
-      const offline = mode === 'preview' ? { subscriptionMethod: () => NEVER, publishMethod: async () => undefined } : {};
-      const signer = new NostrConnectSigner({ relays, ...offline });
-      pairingCode = signer.getNostrConnectURI({ name: 'kernl', url: location.origin });
-      try {
-        await signer.waitForSigner(controller.signal);
-      } catch (reason) {
-        // Back was pressed: the person stopped waiting, which is not an error.
-        if (controller.signal.aborted) return;
-        throw reason;
-      }
-      await adopt(new NostrConnectAccount(await signer.getPublicKey(), signer));
+      const account = await session.pairRemote((code) => (pairingCode = code), controller.signal);
+      if (account) await adopt(account);
     });
 
-  const useReadonly = (): Promise<void> => attempt(async () => adopt(ReadonlyAccount.fromPubkey(await kernl.people.locate(readonlyId))));
+  const useReadonly = (): Promise<void> => signIn(() => session.readonly(readonlyId));
 
-  const create = (): Promise<void> =>
-    attempt(async () => {
-      if (password.length < MIN_PASSWORD) throw new Error(`Use at least ${MIN_PASSWORD} characters.`);
-      if (password !== confirm) throw new Error('The two passwords differ.');
-      const signer = new PasswordSigner();
-      signer.key = crypto.getRandomValues(new Uint8Array(32));
-      await signer.setPassword(password);
-      await adopt(new PasswordAccount(await signer.getPublicKey(), signer));
-    });
-
-  /** A key that is never written down: gone on reload, and never offered again once signed out (D-044). */
-  const tryIt = (): Promise<void> => attempt(() => adopt(createThrowawayIdentity(mode === 'preview' ? 'Preview identity' : 'Just looking')));
+  const create = (): Promise<void> => signIn(() => session.createLocal(password, confirm));
 
   function pick(next: Method): void {
     method = next;
@@ -190,7 +163,7 @@
   const remembered = $derived(accounts.value.filter((account) => account.type !== THROWAWAY_IDENTITY_TYPE));
 </script>
 
-<section class="signin" aria-labelledby="signin-title">
+<section class="signin" aria-labelledby="signin-title" data-signer={signer.id}>
   <div class="card">
     <p class="label">kernl</p>
     <h2 id="signin-title">Who is at the keyboard?</h2>

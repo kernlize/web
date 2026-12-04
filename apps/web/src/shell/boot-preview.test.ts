@@ -6,6 +6,7 @@ import { boot } from './boot';
 import type { Booted, KernlHost, StorageLike } from './contract';
 import { PREVIEW_STORAGE_PREFIX, scopedStorage } from './host';
 import { samplePage } from './sample-applets';
+import { kernlSigner } from './signers/kernl';
 
 // The preview runs the real kernel and modules over parts in the page (D-068), so these boot it as the page does: nothing here is mocked.
 // The samples are signed with a key made at build time, so every address and key is read from what the build shipped.
@@ -37,7 +38,7 @@ afterEach(() => {
 });
 
 async function preview(withTheme = false): Promise<Booted> {
-  booted = await boot(host, new URLSearchParams('preview=1'), withTheme ? theme : undefined);
+  booted = await boot(host, new URLSearchParams('preview=1'), withTheme ? theme : undefined, kernlSigner);
   return booted;
 }
 
