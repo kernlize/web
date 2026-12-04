@@ -1,14 +1,8 @@
 import { expect, test } from './fixtures';
-
-const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
+import { startNotesFromStack } from './intent-review';
 
 test('a review queued behind consent takes focus when active and preserves edits across another prompt', async ({ page }) => {
-  await page.goto(`${base}/app/?preview=1`);
-  await page.getByRole('button', { name: 'Try the preview' }).click();
-  await page.getByRole('button', { name: 'Open an applet' }).click();
-  await page.getByRole('tab', { name: 'Stacks' }).click();
-  await page.getByRole('button', { name: /^Open 1 of the 2 in Basics/ }).click();
-  await page.getByRole('button', { name: 'Open this applet' }).click();
+  await startNotesFromStack(page);
 
   const notes = page.frameLocator('iframe[title="Notes applet"]');
   const update = notes.getByRole('button', { name: 'Update your profile' });

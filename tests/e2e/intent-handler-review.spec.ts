@@ -1,22 +1,6 @@
-import type { Page } from '@playwright/test';
 import shipped from '../../applets/samples/shipped/samples.json' with { type: 'json' };
 import { expect, test } from './fixtures';
-
-const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
-
-async function startNotesFromStack(page: Page): Promise<void> {
-  await page.goto(`${base}/app/?preview=1`);
-  await page.getByRole('button', { name: 'Try the preview' }).click();
-  await page.getByRole('button', { name: 'Open an applet' }).click();
-  await page.getByRole('tab', { name: 'Stacks' }).click();
-  // The stack's accessible name carries the exact split; match the part both wordings share.
-  await page.getByRole('button', { name: /^Open 1 of the 2 in Basics/ }).click();
-  await page.getByRole('button', { name: 'Open this applet' }).click();
-}
-
-async function requestProfile(page: Page): Promise<void> {
-  await page.frameLocator('iframe[title="Notes applet"]').getByRole('button', { name: 'Open a profile' }).click();
-}
+import { requestProfile, startNotesFromStack } from './intent-review';
 
 test('an intent opens a never-opened stack member only after review and delivers the original request', async ({ page }) => {
   await startNotesFromStack(page);

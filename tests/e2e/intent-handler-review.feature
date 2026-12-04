@@ -21,3 +21,9 @@ Feature: Grant review for installed intent handlers
     Then the review explains why Profiles did not open
     When the person cancels the review and Notes asks again
     Then the request fails without opening Profiles or asking for grants again
+
+  Scenario: the grant review can be read and answered at every shell size in the reachability walk
+    Given the person opened only Notes from the Basics stack
+    When Notes asks Profiles to open a profile
+    Then the review does not cut off content at short laptop, narrow or phone sizes
+    And the person can reach the approval button and Remember grants checkbox by scrolling
