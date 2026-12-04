@@ -19,6 +19,8 @@ export interface TrafficEntry {
   readonly mark?: TrafficMark;
   /** One line about the mark: what failed, or what the guard did. */
   readonly note?: string;
+  /** The shell’s explanation, separate from the wire payload. */
+  readonly detail?: string;
   /** Set when the same message repeated: how many of them this row stands for, and when the first came. */
   readonly repeat?: TrafficRepeat;
   /** The envelope itself; kept in memory only. */
@@ -48,8 +50,8 @@ export type { TrafficMarks } from '@kernlize/ui-model';
  * ```
  */
 export function entryOfMessage(message: AppletMessage, id: number): TrafficEntry {
-  const { windowId, at, direction, via, type, error } = message;
-  return { id, windowId, at, direction, via, type, payload: trimPayload(message.message), ...(error ? { mark: 'error', note: error } : {}) };
+  const { windowId, at, direction, via, type, error, detail } = message;
+  return { id, windowId, at, direction, via, type, payload: trimPayload(message.message), ...(error ? { mark: 'error', note: error } : {}), ...(detail === undefined ? {} : { detail }) };
 }
 
 /** Longest string kept whole; a fetched file arrives as one base64 string of all its bytes. */
