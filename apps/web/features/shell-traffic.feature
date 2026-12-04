@@ -14,6 +14,11 @@ Feature: An applet's messages, as the inspector shows them
       | to-applet   | shell.init              |                    |       | shell → applet |
       | from-applet | shell.ready             |                    |       | applet → shell |
 
+  Scenario: a shell diagnostic does not change the inspected payload
+    When the inspector reads an Outbox reply with the shell detail "The firewall denied the Outbox query’s relay plan."
+    Then the inspector row is marked "error" with the note "policy denied"
+    And the inspector shows the shell detail "The firewall denied the Outbox query’s relay plan." separately from the reply
+
   Scenario Outline: what the guard did is a warning, except holding a hidden window's requests
     When the inspector reads a guard "<disposition>" for "<reason>" on "<op>" described as "<words>"
     Then the inspector row is marked "<mark>" with the note "<words>"

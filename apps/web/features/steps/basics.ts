@@ -12,6 +12,7 @@ import { bridgeName, bridgeRows } from '../../src/shell/bridge-names.ts';
 import { REPLY_RULES, alwaysMeans, moved, peerName, rememberChoices, replyQuestion, settledWords } from '../../src/shell/reply-words.ts';
 import type { ReplyPrompt } from '@kernlize/messaging';
 import { followShellTheme, shellTheme, type ThemeSignal } from '../../src/shell/shell-theme.ts';
+import { stackInstallLabel, stackInstallWords, stackOpenLabel, stackOpenWords } from '../../src/shell/stack-words.ts';
 import './shell-windows.ts';
 
 type ShellRecord = ConsentSummary['event'];
@@ -20,6 +21,8 @@ interface WordsScratch {
   record: ShellRecord;
   details: readonly EventDetail[];
   bridge?: Bridge;
+  /** The stack whose buttons a scenario is reading, between one Then and the next. */
+  stack?: { title: string; opens: number; total: number };
 }
 
 interface WordsWorld {
@@ -309,6 +312,24 @@ Then('the shell explains a tool search that threw something other than an error 
 
 Then('the shell stores the helper {string} named {string} with {string} as {string}', (_world: WordsWorld, address: string, username: string, credential: string, json: string) => {
   expect(helperFrom(address, username, credential)).toEqual(JSON.parse(json));
+});
+
+Then('a stack of {int} applets in {string} opening {int} reads {string}', (world: WordsWorld, total: number, title: string, opens: number, text: string) => {
+  words(world).stack = { title, opens, total };
+  expect(stackOpenWords(opens, total)).toBe(text);
+});
+
+Then('its button is labelled {string}', (world: WordsWorld, label: string) => {
+  const stack = words(world).stack;
+  if (!stack) throw new Error('read a stack button first');
+  expect(stackOpenLabel(stack.title, stack.opens, stack.total)).toBe(label);
+});
+
+Then('its install button reads {string} labelled {string}', (world: WordsWorld, text: string, label: string) => {
+  const stack = words(world).stack;
+  if (!stack) throw new Error('read a stack button first');
+  expect(stackInstallWords(stack.total)).toBe(text);
+  expect(stackInstallLabel(stack.title, stack.total)).toBe(label);
 });
 
 
