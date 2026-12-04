@@ -1,4 +1,5 @@
 import type { Kernl } from '@kernlize/core';
+import type { SignerModule } from './signers/contract';
 import type { ShellDownloads } from './downloads';
 import type { ShellTheme } from './shell-theme';
 
@@ -66,6 +67,8 @@ export interface Booted {
   readonly mode: BootMode;
   /** Downloads from peers: the in-page engine and the user's choice of where links go. */
   readonly downloads: ShellDownloads;
+  /** How people sign in: kernl's own signer, or another a build or the page chose (D-089). */
+  readonly signer: SignerModule;
 }
 
 /** Fits most applets without clipping; the window manager clamps it to the desktop. */

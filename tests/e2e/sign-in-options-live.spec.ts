@@ -10,6 +10,9 @@ const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
  * A wallet that cannot be used waits behind "Other sign-in options" with a link to get it. The
  * wallets here are stand-ins injected into the page the way the real ones inject themselves;
  * OneKey's is the test signer under OneKey's own name, so signing in with it runs the real path.
+ *
+ * Every test runs through each signer module the shell can sign in through (D-089), chosen by
+ * the page's `?signer=`: what a person sees and does is the same whichever one a build picks.
  */
 
 const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</title></head><body></body></html>';
@@ -50,84 +53,102 @@ async function passkeys(page: Page): Promise<void> {
 const rows = (page: Page) => page.getByRole('list', { name: 'Ways to sign in' }).locator(':scope > li > button[data-method]');
 const methods = async (page: Page): Promise<string[]> => rows(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-method') ?? ''));
 
-test('a signing extension puts itself and the remote signer first', async ({ page }) => {
-  await live(page);
-  await installSignerExtension(page);
-  await page.goto(`${base}/app/`);
-  await expect(rows(page).first()).toHaveAttribute('data-method', 'extension');
-  expect(await methods(page)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
-  await expect(rows(page).first()).toHaveClass(/top/);
-});
-
-test('a wallet without an extension puts the wallet first and signs in through it', async ({ page }) => {
-  await live(page);
-  const pubkey = await installOneKey(page);
-  await installMetaMask(page);
-  await page.goto(`${base}/app/`);
-  await expect(rows(page).first()).toHaveAttribute('data-method', 'onekey');
-  expect(await methods(page)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
-  await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeDisabled();
-  await expect(page.getByRole('link', { name: 'About Browser extension' })).toHaveAttribute('href', /07\.md$/);
-
-  await page.getByRole('button', { name: /Other sign-in options \(2\)/ }).click();
-  await expect(page.getByRole('button', { name: /^MetaMask Not ready yet/ })).toBeDisabled();
-  await expect(page.getByRole('link', { name: 'Get OKX Wallet' })).toHaveAttribute('href', 'https://web3.okx.com/download');
-
-  await page.getByRole('button', { name: /^OneKey/ }).click();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]'))).toEqual([expect.objectContaining({ type: 'onekey', pubkey })]);
-});
-
 /** WebAuthn refuses an IP address as the site a passkey belongs to, so the shell is opened by name. */
-function byName(baseURL: string | undefined): string {
-  const url = new URL(`${base}/app/`, baseURL);
+function byName(baseURL: string | undefined, signer: string): string {
+  const url = new URL(`${base}/app/?signer=${signer}`, baseURL);
   if (url.hostname === '127.0.0.1') url.hostname = 'localhost';
   return url.href;
 }
 
-test('a newcomer starts with a passkey, which brings the same identity back after a reload', async ({ page, baseURL }) => {
-  await live(page);
-  await passkeys(page);
-  await page.goto(byName(baseURL));
-  await expect(rows(page).first()).toHaveAttribute('data-method', 'passkey');
-  expect(await methods(page)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+for (const signer of ['kernl', 'sigport'] as const) {
+  test.describe(`through the ${signer} signer`, () => {
+    test('the preview offers itself and pairs with nobody', async ({ page }) => {
+      await page.goto(`${base}/app/?preview=1&signer=${signer}`);
+      await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
+      await expect(page.getByRole('button', { name: /^Try the preview/ })).toBeVisible();
+      await page.getByRole('button', { name: /^Remote signer/ }).click();
+      await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+      await expect(page.getByRole('img', { name: 'Pairing code as a QR code' })).toBeVisible();
+      await expect(page.getByText('The preview never reaches the network, so no signer can answer here.')).toBeVisible();
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^Try the preview/ }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+    });
 
-  await page.getByRole('button', { name: /^Passkey/ }).click();
-  await page.getByRole('button', { name: 'Make a new passkey' }).click();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ type: string; pubkey: string; signer: unknown }>);
-  expect(stored).toEqual([expect.objectContaining({ type: 'passkey', signer: { credentialId: expect.any(String) } })]);
+    test('a signing extension puts itself and the remote signer first', async ({ page }) => {
+      await live(page);
+      await installSignerExtension(page);
+      await page.goto(`${base}/app/?signer=${signer}`);
+      await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
+      await expect(rows(page).first()).toHaveAttribute('data-method', 'extension');
+      expect(await methods(page)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
+      await expect(rows(page).first()).toHaveClass(/top/);
+    });
 
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
-  const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
-  expect(after.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+    test('a wallet without an extension puts the wallet first and signs in through it', async ({ page }) => {
+      await live(page);
+      const pubkey = await installOneKey(page);
+      await installMetaMask(page);
+      await page.goto(`${base}/app/?signer=${signer}`);
+      await expect(rows(page).first()).toHaveAttribute('data-method', 'onekey');
+      expect(await methods(page)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+      await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'About Browser extension' })).toHaveAttribute('href', /07\.md$/);
 
-  // Using the passkey again from its row, not from the remembered identity, still leaves one identity.
-  await page.reload();
-  await page.getByRole('button', { name: /^Passkey/ }).click();
-  await page.getByRole('button', { name: 'Use my passkey' }).click();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
-  const again = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
-  expect(again.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
-});
+      await page.getByRole('button', { name: /Other sign-in options \(2\)/ }).click();
+      await expect(page.getByRole('button', { name: /^MetaMask Not ready yet/ })).toBeDisabled();
+      await expect(page.getByRole('link', { name: 'Get OKX Wallet' })).toHaveAttribute('href', 'https://web3.okx.com/download');
 
-test('a password identity restored on reload waits for its password instead of opening a desktop that cannot sign', async ({ page }) => {
-  await live(page);
-  await page.goto(`${base}/app/`);
-  await page.getByRole('button', { name: /^Create a local identity/ }).click();
-  await page.getByLabel(/^Password/).fill('correct horse battery');
-  await page.getByLabel('Repeat the password').fill('correct horse battery');
-  await page.getByRole('button', { name: 'Create and sign in' }).click();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+      await page.getByRole('button', { name: /^OneKey/ }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+      expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]'))).toEqual([expect.objectContaining({ type: 'onekey', pubkey })]);
+    });
 
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByLabel('Password').fill('correct horse battery');
-  await page.getByRole('button', { name: 'Unlock' }).click();
-  await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
-});
+    test('a newcomer starts with a passkey, which brings the same identity back after a reload', async ({ page, baseURL }) => {
+      await live(page);
+      await passkeys(page);
+      await page.goto(byName(baseURL, signer));
+      await expect(rows(page).first()).toHaveAttribute('data-method', 'passkey');
+      expect(await methods(page)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+
+      await page.getByRole('button', { name: /^Passkey/ }).click();
+      await page.getByRole('button', { name: 'Make a new passkey' }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ type: string; pubkey: string; signer: unknown }>);
+      expect(stored).toEqual([expect.objectContaining({ type: 'passkey', signer: { credentialId: expect.any(String) } })]);
+
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+      const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
+      expect(after.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+
+      // Using the passkey again from its row, not from the remembered identity, still leaves one identity.
+      await page.reload();
+      await page.getByRole('button', { name: /^Passkey/ }).click();
+      await page.getByRole('button', { name: 'Use my passkey' }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+      const again = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
+      expect(again.map((entry) => entry.pubkey)).toEqual([stored[0]!.pubkey]);
+    });
+
+    test('a password identity restored on reload waits for its password instead of opening a desktop that cannot sign', async ({ page }) => {
+      await live(page);
+      await page.goto(`${base}/app/?signer=${signer}`);
+      await page.getByRole('button', { name: /^Create a local identity/ }).click();
+      await page.getByLabel(/^Password/).fill('correct horse battery');
+      await page.getByLabel('Repeat the password').fill('correct horse battery');
+      await page.getByRole('button', { name: 'Create and sign in' }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.getByLabel('Password').fill('correct horse battery');
+      await page.getByRole('button', { name: 'Unlock' }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+    });
+  });
+}

@@ -1,5 +1,6 @@
 import { NostrConnectSigner } from 'applesauce-signers';
 import type { Booted, KernlHost } from './contract';
+import type { SignerModule } from './signers/contract';
 import { openShellEventCache } from './event-cache';
 import { canReachPeers, createShellDownloads } from './downloads';
 import { MESSAGES_APPLET } from './messages-applet';
@@ -24,15 +25,20 @@ async function browserNotifications(): Promise<NotificationsOptions> {
  * preset and the sample applets load on demand, as the live shell's do. Its downloads reach
  * nobody, so they work in every browser.
  */
-async function preview(host: KernlHost, theme: ShellTheme | undefined): Promise<Booted> {
+/** The signer's own account manager, when it restores identity types of its own; else the kernel makes one (D-089). */
+function signerAccounts(signer: SignerModule, host: KernlHost): { accounts?: ReturnType<NonNullable<SignerModule['accounts']>> } {
+  return signer.accounts ? { accounts: signer.accounts(host.storage) } : {};
+}
+
+async function preview(host: KernlHost, theme: ShellTheme | undefined, signer: SignerModule): Promise<Booted> {
   const [preset, samples, notifications] = await Promise.all([import('@kernlize/preset'), import('./sample-applets').then((module) => module.loadSampleApplets()), browserNotifications()]);
   const downloads = createShellDownloads({ storage: host.storage, client: createPreviewTorrentClient(), open: (uri) => host.openLink(uri), inKernl: true });
   const parts = preset.previewPreset({ ...samples, torrent: downloads.torrent, scrolls: { engine: () => createShellScrollEngine() }, notifications, ...(theme ? { theme } : {}) });
-  const kernl = preset.createKernl({ ...parts.options(host), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS });
-  return { kernl, mode: 'preview', downloads };
+  const kernl = preset.createKernl({ ...parts.options(host), ...signerAccounts(signer, host), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS });
+  return { kernl, mode: 'preview', downloads, signer };
 }
 
-async function live(host: KernlHost, theme: ShellTheme | undefined): Promise<Booted> {
+async function live(host: KernlHost, theme: ShellTheme | undefined, signer: SignerModule): Promise<Booted> {
   const [core, preset, notifications] = await Promise.all([import('@kernlize/core'), import('@kernlize/preset'), browserNotifications()]);
   if (!('createKernl' in core) || typeof core.createKernl !== 'function') throw new Error('This build has no live shell.');
   // The library loads on the first download, never with the page (D-017).
@@ -42,9 +48,9 @@ async function live(host: KernlHost, theme: ShellTheme | undefined): Promise<Boo
   // The settings form is the host's `settings.present` renderer, which the settings module draws through (D-067).
   const modules = preset.kernlPreset({ scrolls: { engine: () => createShellScrollEngine() }, eventCache: openShellEventCache, shortcuts: { reserved: SHELL_CHORDS }, torrent: downloads.torrent, notifications, ...(theme ? { theme } : {}) });
   const sessionCache = browserOutboxCache();
-  const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCache: sessionCache } : host, builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS, modules });
+  const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCache: sessionCache } : host, ...signerAccounts(signer, host), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS, modules });
   NostrConnectSigner.pool = kernl.pool;
-  return { kernl, mode: 'live', downloads };
+  return { kernl, mode: 'live', downloads, signer };
 }
 
 /**
@@ -58,12 +64,14 @@ async function live(host: KernlHost, theme: ShellTheme | undefined): Promise<Boo
  * @param host - The UI's side of the contract; the preview's storage is already scoped apart.
  * @param search - The page's query, where `preview=1` asks for the preview.
  * @param theme - The page's colours when the shell starts.
- * @returns The composed shell, its mode and its downloads.
+ * @param signer - How people sign in, from `loadSigner`.
+ * @returns The composed shell, its mode, its downloads and its signer.
  * @example
  * ```ts
- * const booted = await boot(host, new URLSearchParams(location.search), theme);
+ * const search = new URLSearchParams(location.search);
+ * const booted = await boot(host, search, theme, await loadSigner(search));
  * ```
  */
-export function boot(host: KernlHost, search: URLSearchParams, theme?: ShellTheme): Promise<Booted> {
-  return search.get('preview') === '1' ? preview(host, theme) : live(host, theme);
+export function boot(host: KernlHost, search: URLSearchParams, theme: ShellTheme | undefined, signer: SignerModule): Promise<Booted> {
+  return search.get('preview') === '1' ? preview(host, theme, signer) : live(host, theme, signer);
 }
