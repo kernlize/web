@@ -1,14 +1,16 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 import { After, Given, Then, When } from 'quickpickle';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { RelayPool } from 'applesauce-relay';
+import { SHELL_RELAY_OPTIONS } from '@kernlize/kernel';
 import { naddrEncode } from 'applesauce-core/helpers';
-import type { NostrEvent, NostrFilter } from '@napplet/core';
+import type { NappletMessage, NostrEvent, NostrFilter } from '@napplet/core';
 import { createKernl, createRelayTiers, fetchManifestEvent, publishAccepted, subscribeWithEose, type AppletSummary, type Kernl, type ManifestTiming } from '@kernlize/core';
-import { MemoryStorage, attempt, scratch, signEvent, signManifest, splitList, type CoreWorld, type ManifestVector } from './world.js';
+import { MemoryStorage, attempt, author, scratch, signEvent, signManifest, splitList, type CoreWorld, type ManifestVector } from './world.js';
 import { consentAsks } from './prompt-asks.js';
+import { plannedOutbox, subscribeToTree, treeEvents } from './outbox-planning.js';
 
 /** A relay on a loopback port: it answers a REQ with what it holds, after a delay, or never. */
 interface LocalRelay {
@@ -19,7 +21,8 @@ interface LocalRelay {
 interface LocalRelayOptions {
   readonly events: readonly NostrEvent[];
   /** Called once per REQ the relay receives. */
-  readonly onRequest?: () => void;
+  readonly onRequest?: (filters: NostrFilter[]) => void;
+  readonly ignoreKinds?: readonly number[];
   readonly delayMs?: number;
   readonly silent?: boolean;
   /** Accept the connection, then close it: a relay behind a failing proxy, or one that is shedding load. */
@@ -70,8 +73,8 @@ function serve(socket: WebSocket, options: LocalRelayOptions): void {
     // A publish is accepted at once; `subId` is the event here.
     if (verb === 'EVENT') return void socket.send(JSON.stringify(['OK', (subId as unknown as NostrEvent).id, true, '']));
     if (verb !== 'REQ') return;
-    options.onRequest?.();
-    if (options.silent) return;
+    options.onRequest?.(filters);
+    if (options.silent || filters.some((filter) => filter.kinds?.some((kind) => options.ignoreKinds?.includes(kind)))) return;
     const held = options.events.filter((event) => filters.some((filter) => matches(filter, event)));
     setTimeout(() => {
       for (const event of held) socket.send(JSON.stringify(['EVENT', subId, event]));
@@ -360,3 +363,53 @@ Then('it settled within {int} ms', (world: CoreWorld, bound: number) => {
   expect(scratch(world).elapsed as number).toBeLessThan(bound);
 });
 
+
+interface LiveTree {
+  readonly tree: NostrEvent;
+  readonly relay: string;
+  readonly requests: NostrFilter[][];
+  readonly messages: NappletMessage[];
+  started?: number;
+  receivedAt?: number;
+}
+
+const liveTree = (world: CoreWorld) => scratch(world).liveTree as LiveTree;
+
+Given("a loopback write relay that holds an author's tree but ignores their relay-list request", async (world: CoreWorld) => {
+  const pubkey = await author.getPublicKey();
+  const tree = await signEvent({ kind: 31971, tags: [['A', `31971:${pubkey}:problem`], ['d', 'problem']] });
+  const requests: NostrFilter[][] = [];
+  const relay = await startRelay({ events: [tree], ignoreKinds: [10002], onRequest: (filters) => requests.push(filters) });
+  live(world).closers.push(() => relay.close());
+  scratch(world).liveTree = { tree, relay: relay.url, requests, messages: [] } satisfies LiveTree;
+});
+
+When("the applet opens a live Outbox subscription to the author's tree", (world: CoreWorld) => {
+  const state = liveTree(world);
+  const { tree, relay, messages } = state;
+  const tiers = createRelayTiers(new MemoryStorage(), { super: [relay], discovery: [], apps: [], outbox: [] });
+  const pool = new RelayPool(SHELL_RELAY_OPTIONS);
+  const service = plannedOutbox({ pool, tiers, outboxRelayLookupMs: 500 });
+  live(world).closers.unshift(() => service.onUnregistered?.(), () => pool.close());
+  state.started = performance.now();
+  subscribeToTree(service, tree, [tree.pubkey], (message) => {
+    if (message.type === 'outbox.event') state.receivedAt = performance.now();
+    messages.push(message);
+  });
+});
+
+Then('the relay received the list request before the tree subscription', async (world: CoreWorld) => {
+  const { tree, requests } = liveTree(world);
+  await vi.waitFor(() => {
+    const list = requests.findIndex((filters) => filters.some((filter) => filter.kinds?.includes(10002) && filter.authors?.includes(tree.pubkey)));
+    const read = requests.findIndex((filters) => filters.some((filter) => filter.kinds?.includes(tree.kind)));
+    expect(list).toBeGreaterThanOrEqual(0);
+    expect(read).toBeGreaterThan(list);
+  }, { interval: 10, timeout: 2_500 });
+});
+
+Then('the applet received the signed tree within {int} ms', async (world: CoreWorld, bound: number) => {
+  const { tree, messages, started } = liveTree(world);
+  await vi.waitFor(() => expect(treeEvents(messages)).toEqual([tree]), { interval: 10, timeout: bound });
+  expect((liveTree(world).receivedAt ?? Infinity) - (started ?? 0)).toBeLessThan(bound);
+});
