@@ -65,7 +65,9 @@ The kernel keeps NAP-NOTIFY and hands each notification, attributed to its windo
 
 ## Reviewed grants and intent focus
 
-`withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it. A host receives the optional focus choice when opening an applet for an intent; `focus: false` keeps the current window in front.
+`withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it.
+
+When intents are enabled, `KernlHost.openApplet` receives the handler address and foreground preference (`focus: false` keeps the current window in front), plus the selected `intent` contract (`handler`, `convention`) and the originating `sourceWindowId` when known. A host can use these to check the verified release and review missing grants before it opens the handler. Return the new window id or `undefined` if it did not open. Choosing a handler is not permission to grant it new domains.
 
 ## Wallet and passkey identities
 
