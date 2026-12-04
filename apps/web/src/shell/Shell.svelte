@@ -19,7 +19,7 @@
   import HandlerChooser from './HandlerChooser.svelte';
   import { HandlerQueue } from './handler-queue.svelte';
   import IntentHandlerReview from './IntentHandlerReview.svelte';
-  import { IntentReviewQueue } from './intent-review-queue.svelte';
+  import { IntentReviewQueue } from './intent-review-queue';
   import { createHost, pickStorage, PREVIEW_STORAGE_PREFIX, scopedStorage, type AppletOpener } from './host';
   import Notices from './Notices.svelte';
   import { NoticeStore } from './notice-store.svelte';

@@ -1,7 +1,7 @@
 <script lang="ts">
   import AppletReview from './AppletReview.svelte';
   import type { ShellKernl, StorageLike } from './contract';
-  import type { IntentReviewQueue } from './intent-review-queue.svelte';
+  import type { IntentReviewQueue } from './intent-review-queue';
   import Overlay from './Overlay.svelte';
 
   const { kernl, queue, storage, source, active }: { kernl: ShellKernl; queue: IntentReviewQueue; storage: StorageLike; source: string; active: boolean } = $props();

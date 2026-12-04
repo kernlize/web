@@ -13,7 +13,7 @@
   import type { GuardLog } from './guard-log.svelte';
   import type { AppletOpener } from './host';
   import type { ShellNotifications } from './notifications.svelte';
-  import type { IntentReviewQueue } from './intent-review-queue.svelte';
+  import type { IntentReviewQueue } from './intent-review-queue';
   import GuardPanel from './GuardPanel.svelte';
   import IframeLayer from './IframeLayer.svelte';
   import DownloadsPanel from './DownloadsPanel.svelte';
