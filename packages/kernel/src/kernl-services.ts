@@ -73,6 +73,8 @@ export interface KernlServiceDeps {
   readonly eventStore: EventStore;
   /** Opt into the separate public-tree Outbox observation cache. */
   readonly cacheOutboxReads?: boolean;
+  /** Per-author wait when planning an Outbox read or publish; defaults to {@link OUTBOX_RELAY_LOOKUP_MS}. */
+  readonly outboxRelayLookupMs?: number;
   /** `getUserPubkey` lets the identity service name a read-only account, which has no signer. */
   readonly auth: Pick<AuthHooks, 'getSigner'> & Partial<Pick<AuthHooks, 'getUserPubkey'>>;
   /** Gates the outbox service's publishes, which kehto signs without naming the window. */
@@ -125,7 +127,7 @@ function withShellWrites(entry: RelayListEntry, tiers: KernlServiceDeps['tiers']
  * How long an Outbox read waits for an author's NIP-65 relay list.
  *
  * kehto plans a subscription completely before it opens any relay, so the
- * answer to this lookup stands in front of every author-routed read (D-087).
+ * answer to this lookup stands in front of every author-routed read (D-088).
  * On a cold store the lookup runs applesauce's address loader, which gives
  * each stage ten seconds: a relay that is down, or that does not index the
  * list, spends all of it, and the read then opens after the applet asking for
@@ -140,14 +142,14 @@ function withShellWrites(entry: RelayListEntry, tiers: KernlServiceDeps['tiers']
 export const OUTBOX_RELAY_LOOKUP_MS = 5_000;
 
 /**
- * Settle with `undefined` when `work` has not answered within `ms`.
+ * Settle with `undefined` when `work` fails or has not answered within `ms`.
  *
  * The timer is cleared either way, so a lookup that answered does not leave a
  * shell timer holding the page open.
  *
  * @param work - The lookup to bound.
  * @param ms - How long to wait for it.
- * @returns The lookup's value, or `undefined` when the budget ran out.
+ * @returns The lookup's value, or `undefined` on failure or timeout.
  * @example
  * ```ts
  * await withinBudget(identity.getRelays(pubkey), OUTBOX_RELAY_LOOKUP_MS);
@@ -157,7 +159,7 @@ async function withinBudget<T>(work: Promise<T>, ms: number): Promise<T | undefi
   let timer!: ReturnType<typeof setTimeout>;
   const budget = new Promise<undefined>((resolve) => { timer = setTimeout(() => resolve(undefined), ms); });
   try {
-    return await Promise.race([work, budget]);
+    return await Promise.race([work.catch(() => undefined), budget]);
   } finally {
     clearTimeout(timer);
   }
@@ -333,7 +335,7 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
     async loadRelayLists(pubkeys) {
       // Every author is asked at once: one slow list must not add its budget to the next.
       const resolved = await Promise.all(pubkeys.map(async (pubkey) => {
-        const relays = await withinBudget(Promise.resolve().then(() => identity.getRelays(pubkey)), OUTBOX_RELAY_LOOKUP_MS);
+        const relays = await withinBudget(Promise.resolve().then(() => identity.getRelays(pubkey)), deps.outboxRelayLookupMs ?? OUTBOX_RELAY_LOOKUP_MS);
         return [pubkey, toRelayListEntry(relays ?? {})] as const;
       }));
       return new Map(resolved.map(([pubkey, entry]) => [

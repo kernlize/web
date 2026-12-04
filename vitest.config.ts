@@ -5,7 +5,7 @@ import { quickpickle } from 'quickpickle';
 const pkg = (name: string, file = 'index.ts') => resolve(import.meta.dirname, 'packages', name, 'src', file);
 
 export default defineConfig({
-  plugins: [quickpickle({ stepTimeout: 8_000 })],
+  plugins: [quickpickle({ stepTimeout: 5000 })],
   resolve: {
     alias: {
       '@kernlize/guard': pkg('guard'),
