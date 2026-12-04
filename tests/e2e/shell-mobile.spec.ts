@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, SETTINGS_SECTIONS, test } from './fixtures';
+import { expect, expectReachable, openSettings, SETTINGS_SECTIONS, test } from './fixtures';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
@@ -39,6 +39,8 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
   await expect(launch).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.empty p')).toBeHidden();
   await expect(page.locator('.status-bar').getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
+  await expect(page.locator('.status-bar').getByRole('button', { name: /^Menu/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.locator('.status-bar').getByText('preview', { exact: true })).toBeInViewport({ ratio: 1 });
   await noHorizontalOverflow(page, 'empty desktop');
 
   await launch.click();
@@ -94,6 +96,7 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await bar.getByRole('button', { name: /^Menu/ }).click();
   const sheet = bar.getByRole('navigation', { name: 'Shell menu' });
   await expect(sheet.getByText('Workspace 1 · 0 windows')).toBeVisible();
+  await expectReachable(page, 'folded menu in landscape');
   await sheet.getByRole('button', { name: 'Layout: floating' }).click();
   await expect(sheet).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -101,4 +104,27 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Layout: tiled/ })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
+});
+
+test('a folded bar restores Settings from the menu dock', async ({ page }) => {
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  const menu = page.getByRole('button', { name: /^Menu/ });
+  await expect(menu).toBeVisible();
+  const settings = await openSettings(page);
+  await settings.getByRole('button', { name: 'Minimise Settings' }).click();
+  await expect(settings).toBeHidden();
+  const dock = page.getByRole('list', { name: 'Minimised windows' });
+  await expect(dock).toHaveCount(0);
+
+  await menu.click();
+  const sheet = page.getByRole('navigation', { name: 'Shell menu' });
+  await expect(sheet.getByText('Minimised windows', { exact: true })).toBeVisible();
+  await expectReachable(page, 'folded menu with a minimised window');
+  const restore = sheet.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Settings', exact: true });
+  await expect(restore).toBeInViewport({ ratio: 1 });
+  await restore.click();
+  await expect(settings).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await expect(menu).toHaveAttribute('aria-expanded', 'false');
 });

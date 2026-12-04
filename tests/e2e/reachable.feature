@@ -23,6 +23,10 @@ Feature: Everything on screen is reachable
     Then the bar folds its controls into one menu
     And Settings and Sign out are reachable from it
 
+  Scenario: Preview stays labelled when the bar folds
+    Given the preview is open in a window too narrow for the full bar
+    Then the preview badge is visible in the bar with Menu closed
+
   Scenario: Every test checks the screen it ends on
     Given any end-to-end test
     When it finishes on a screen where a box hides content nothing can scroll to
