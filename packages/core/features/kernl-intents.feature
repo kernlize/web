@@ -98,6 +98,7 @@ Feature: Intents in the composed shell
     And "chat" is running with "intent" granted
     When "chat" invokes "napplet:profile/open?pubkey=abc"
     Then the host was asked to open "profiles"
+    And the host got the convention "napplet:profile/open" from the window running "chat"
     And "profiles" received "profile/open" from "chat" with pubkey "abc"
 
   Scenario: waking an installed handler is not a grant

@@ -1,4 +1,5 @@
 import type { IntentDelivery, IntentDispatchParams } from '@kehto/services';
+import type { KernlHost } from '@kernlize/kernel';
 import type { NappletMessage } from '@napplet/core';
 import type { InstalledApplets } from './installed.js';
 
@@ -19,7 +20,7 @@ export interface IntentDeliveryOptions {
   /** A window already running this catalogue id and able to receive this convention, for reuse. */
   readonly findWindow: (catalogId: string, convention: string) => string | undefined;
   /** Ask the host to open this address, behind existing windows when focus is false. Resolves to the window id or undefined. */
-  readonly openApplet: (address: string, options?: { readonly focus?: boolean }) => Promise<string | undefined>;
+  readonly openApplet: NonNullable<KernlHost['openApplet']>;
   readonly focus?: (windowId: string) => void;
   /** The runtime's recipient-checked send; false while the target is not eligible yet. */
   readonly send: (windowId: string, message: NappletMessage, target: Pick<IntentDispatchParams, 'handler' | 'convention'>) => boolean;
@@ -58,7 +59,9 @@ export function createIntentDelivery(options: IntentDeliveryOptions): (params: I
     if (running && focus) {
       options.focus?.(running);
     }
-    const windowId = running ?? (await options.openApplet(applet.address, { focus }));
+    const { handler, convention, sourceWindowId } = params;
+    const intent = { handler, convention, ...(sourceWindowId === undefined ? {} : { sourceWindowId }) };
+    const windowId = running ?? (await options.openApplet(applet.address, { focus, intent }));
     if (!windowId) throw new Error('unavailable:window');
     const delivery: IntentDelivery = {
       sender: params.sender,

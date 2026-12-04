@@ -75,7 +75,7 @@
 {#if target}
   {@const summary = target}
   <Overlay title={request.defaultText.title} onclose={cancel} closeDisabled={busy}>
-    <AppletReview {kernl} summary={summary} {storage} action={alreadyGranted(kernl, summary) ? 'Open' : 'Install and open'} onback={cancel} linked={{ source, start: (apply) => start(summary, apply) }} />
+    <AppletReview {kernl} summary={summary} {storage} action={alreadyGranted(kernl, summary) ? 'Open' : 'Install and open'} onback={cancel} requested={{ heading: `${source} wants to ${alreadyGranted(kernl, summary) ? 'open' : 'install and open'} ${summary.title}`, start: (apply) => start(summary, apply) }} />
   </Overlay>
 {:else}
   <Overlay title={request.defaultText.title} onclose={cancel}>

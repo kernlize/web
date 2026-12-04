@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectReachable, openSettings, SETTINGS_SECTIONS, test } from './fixtures';
+import { requestProfile, startNotesFromStack } from './intent-review';
 import { fakeNetwork, generalRelays, signApplet } from './live-network';
 
 /**
@@ -43,13 +44,23 @@ async function createIdentity(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
 }
 
-/** Wheel to the far end and back; whatever is first and last on the surface comes fully into view. */
+function fullyInView(locator: ReturnType<Page['locator']>): Promise<boolean> {
+  return locator.evaluate((node) => new Promise<boolean>((resolve) => {
+    const observer = new IntersectionObserver(([entry]) => {
+      observer.disconnect();
+      resolve(entry?.intersectionRatio === 1);
+    }, { threshold: 1 });
+    observer.observe(node);
+  }));
+}
+
+/** Wheel to the far end and back, counting scrollport clipping as well as the viewport edge. */
 async function wheelReaches(page: Page, first: ReturnType<Page['locator']>, last: ReturnType<Page['locator']>): Promise<void> {
   const { width, height } = page.viewportSize()!;
   await page.mouse.move(width / 2, height / 2);
-  for (let step = 0; step < 30 && !(await last.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight)); step++) await page.mouse.wheel(0, 400);
+  for (let step = 0; step < 30 && !(await fullyInView(last)); step++) await page.mouse.wheel(0, 400);
   await expect(last, 'the last thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
-  for (let step = 0; step < 30 && !(await first.evaluate((node) => node.getBoundingClientRect().top >= 0)); step++) await page.mouse.wheel(0, -400);
+  for (let step = 0; step < 30 && !(await fullyInView(first)); step++) await page.mouse.wheel(0, -400);
   await expect(first, 'the first thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
 }
 
@@ -110,6 +121,19 @@ for (const size of WINDOWS) {
         await expect(settings.getByRole('tabpanel', { name: section })).toBeVisible();
         await expectReachable(page, `Settings, ${section}`);
       }
+    });
+
+    test('the handler grant review and both grant controls are reachable', async ({ page }) => {
+      await startNotesFromStack(page);
+      await requestProfile(page);
+      const review = page.getByRole('dialog', { name: 'Review handler grants' });
+      const heading = review.getByRole('heading', { name: 'Notes wants to use Profiles' });
+      await expect(review).toBeVisible();
+      await review.getByRole('button', { name: 'Close Review handler grants' }).click({ trial: true });
+      await expectReachable(page, 'handler grant review');
+      await wheelReaches(page, heading, review.getByRole('button', { name: 'Open and deliver request' }));
+      await wheelReaches(page, heading, review.getByRole('checkbox', { name: 'Remember grants' }));
+      await proof(page, `handler-grants-${size.width}x${size.height}`);
     });
   });
 }

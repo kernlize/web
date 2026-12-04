@@ -18,6 +18,8 @@
   import { TrafficLog } from './traffic-log.svelte';
   import HandlerChooser from './HandlerChooser.svelte';
   import { HandlerQueue } from './handler-queue.svelte';
+  import IntentHandlerReview from './IntentHandlerReview.svelte';
+  import { IntentReviewQueue } from './intent-review-queue';
   import { createHost, pickStorage, PREVIEW_STORAGE_PREFIX, scopedStorage, type AppletOpener } from './host';
   import Notices from './Notices.svelte';
   import { NoticeStore } from './notice-store.svelte';
@@ -44,6 +46,7 @@
   const guardLog = new GuardLog();
   const traffic = new TrafficLog();
   const handlers = new HandlerQueue();
+  const intentReviews = new IntentReviewQueue();
   const replies = new ReplyQueue();
   const settings = new SettingsQueue();
   const permissions = new NotifyPermissionQueue();
@@ -61,6 +64,14 @@
   let desktop = $state<Desktop | null>(null);
   let root = $state<HTMLElement | null>(null);
 
+  // While an intent review is up, no iframe may hold DOM focus: the frames layer focuses whichever
+  // iframe the DOM focused, so closing the review would hand the new handler's place back to the
+  // applet that asked. The root holds it instead until the handler's window is the one on top.
+  $effect.pre(() => {
+    if (intentReviews.current && !intentReviews.busy && document.activeElement instanceof HTMLIFrameElement) root?.focus();
+  });
+
+  const reviewPaused = $derived(!!(consent.current || permissions.current || notifications?.open || firewall.current || replies.current || settings.current || appletLinks.current));
   const phase = $derived(failure !== null ? 'failed' : booted === null ? 'boot' : session === null ? 'signin' : 'desktop');
   const consentTitle = $derived(consent.current ? windows.windows.find((win) => win.plan.summary.identity.hash === consent.current?.summary.applet.hash)?.plan.summary.title ?? 'An applet' : '');
 
@@ -138,6 +149,7 @@
     });
     return () => {
       cleanups.forEach((cleanup) => cleanup());
+      intentReviews.clear();
       windows.manager.destroy();
     };
   });
@@ -151,6 +163,7 @@
     else if (replies.current) replies.answer(undefined);
     else if (settings.current) settings.close();
     else if (appletLinks.current) appletLinks.cancel();
+    else if (intentReviews.current) intentReviews.cancel();
     else if (handlers.current) handlers.answer(undefined);
     else if (desktop?.closeTopOverlay()) root?.focus();
     else return false;
@@ -168,7 +181,7 @@
   // A key an applet had no shortcut for comes back through the core, so these work while an applet has focus.
   // A dialog holds the keyboard while it is open, so a key an applet sends then was not typed by the person (D-054).
   shortcuts.run = (key) => {
-    if (!(consent.current || permissions.current || firewall.current || replies.current || settings.current || appletLinks.current || handlers.current)) runShortcut(key);
+    if (!(consent.current || permissions.current || firewall.current || replies.current || settings.current || appletLinks.current || intentReviews.current || handlers.current)) runShortcut(key);
   };
 
   function onKeydown(event: KeyboardEvent): void {
@@ -179,6 +192,7 @@
     for (const win of [...windows.windows, ...windows.panels]) windows.close(win.id);
     while (firewall.current) firewall.answer(undefined);
     while (appletLinks.model.current()) appletLinks.model.answer(false);
+    intentReviews.clear();
     while (handlers.current) handlers.answer(undefined);
     while (replies.current) replies.answer(undefined);
     while (settings.current) settings.close();
@@ -198,13 +212,18 @@
   {:else if booted && phase === 'signin'}
     <SignIn kernl={booted.kernl} mode={booted.mode} />
   {:else if booted && session}
-    <Desktop bind:this={desktop} {booted} {session} {storage} {windows} {guardLog} {traffic} {opener} {notifications} onproblem={(title, body) => notifier.raise('shell.problem', { title, body })} onsignout={signOut} />
+    <Desktop bind:this={desktop} {booted} {session} {storage} {windows} {guardLog} {traffic} {opener} {notifications} {intentReviews} onproblem={(title, body) => notifier.raise('shell.problem', { title, body })} onsignout={signOut} />
   {/if}
 
-  {#if booted && session && handlers.current}
+  {#if booted && session && handlers.current && !intentReviews.current}
     {#key handlers.current}
       <HandlerChooser kernl={booted.kernl} prompt={handlers.current} onanswer={(choice) => handlers.answer(choice)} />
     {/key}
+  {/if}
+
+  {#if booted && session && intentReviews.current}
+    {@const source = intentReviews.current.sourceWindowId}
+    <IntentHandlerReview kernl={booted.kernl} queue={intentReviews} {storage} active={!reviewPaused} source={(source && windows.get(source)?.plan.summary.title) || 'An applet'} />
   {/if}
 
   {#if booted && session && replies.current}

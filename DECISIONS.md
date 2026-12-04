@@ -1248,6 +1248,8 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** A different policy must still ask the person before writing grants for the verified handler.
 
+**Superseded by D-087.**
+
 ## D-075 · Controllers reach an applet through the shell, live only in the window being used
 
 **Context.** NAP-GAMEPAD ([napplet/naps PR #130](https://github.com/napplet/naps/pull/130)) defines `window.napplet.gamepad`: `getGamepads()`, `available`, `focused` and `onChange()`, backed by pushed `gamepad.state` snapshots. A controller is a device at the person's desk, not an applet's, and the native API is a shared one: read directly, every frame on the page sees the same presses, so two applets running side by side both react. The proposal's isolation guarantee only holds if the runtime denies the native API, which kernl has always done (security posture rule 4, `denyNappletControllerAccess`). kehto 0.35 ships both halves: `@kehto/services` exports `createGamepadService` and `browserGamepadOptions`, `@kehto/runtime` dispatches the `gamepad` domain, and the prelude builds `napplet.gamepad` from the environment it is handed. `@napplet/core` 0.41 publishes the wire types.
@@ -1414,3 +1416,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** `GuardProfile` is a string. `GuardFacade` gains `profiles`, `initial` and `setting`, its `config` is `null` while off, and `Kernel.guard` is nullable. `GuardPipeline.setProfile` is `setConfig(config | null)`, and its `profile$` moved to the facade. `describeMitigations` takes `null` for off. `KernelOptions.guard.profile` is now `initial`. Scenarios that count strict's limits say the person chose strict. The guard features run with a guard; `guard-setting.feature` covers the choice, its memory, host profiles and a shell without a guard.
 
 **Reversal cost.** Low in code: the setting is one module (`packages/kernel/src/guard/setting.ts`) and the pipeline's bypass is a null check per layer. Making the guard floor again would mean amending `SOUL.md`.
+
+## D-087 · A handler missing its receiving grant is reviewed before it opens
+
+**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened. Under D-074, the handler opened with only existing grants, so the shell could not deliver the request if the person had not already granted the handler permission to receive it.
+
+**Decision.** When an accepted intent needs a new window, resolve and verify the handler and check that it still takes the requested convention. If it lacks the receiving grant, pause delivery and ask the person to review grants for that exact release. Only approval can write grants. On approval, mount under those grants and deliver the original request; on cancellation or source closure, drop the pending review. A handler that already has the receiving grant opens without this review. An updated artifact has its own identity and does not inherit the old artifact's grants.
+
+**Consequences.** A remembered handler choice does not grant permissions. The person can open a stack's entry point and use a support applet on demand without opening it separately and retrying the request.
+
+**Reversal cost.** Remove the pending grant review from the host opener and ask the person to open and grant the handler separately before retrying. Any replacement policy must still ask the person before writing grants for the verified handler.
