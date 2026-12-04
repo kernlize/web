@@ -27,6 +27,13 @@ Feature: What an applet sends and receives
     Then the watched "inc.channel.open.result" reports the failure "denied: relay:read"
     And the watched "shell.init" reports no failure
 
+  Scenario: a refused Outbox query explains the authorization failure only in Inspect
+    Given a mounted applet granted "outbox" that has said hello
+    And the firewall rule for '{"operation":"outbox.query"}' is set to "deny"
+    When the applet queries Outbox for profiles
+    Then the watched Outbox reply reports "policy denied" and explains "The firewall denied the Outbox query’s relay plan."
+    And the applet receives the Outbox error "policy denied" without the diagnostic
+
   Scenario: a message on the window after the hello is reported before kehto stops the applet
     When the applet sends its hello through the shell
     And the applet posts "debug.log" to the parent window

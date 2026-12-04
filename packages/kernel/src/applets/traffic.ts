@@ -1,5 +1,6 @@
 import { Subject, type Observable } from 'rxjs';
 import { originRegistry } from '@kehto/shell';
+import { trafficDetail } from './traffic-details.js';
 
 /** Which way a message went, from the applet's side. */
 export type AppletMessageDirection = 'from-applet' | 'to-applet';
@@ -16,6 +17,8 @@ export interface AppletMessage {
   readonly type: string;
   /** What failed, when the envelope reports a failure; see {@link appletMessageFailure}. */
   readonly error?: string;
+  /** Shell-only explanation, when the service can report more than its reply says. */
+  readonly detail?: string;
   /** The message itself. It can hold private messages, signed events and stored values: keep it in memory only. */
   readonly message: unknown;
   readonly at: number;
@@ -131,7 +134,10 @@ export interface AppletTraffic {
 export function createAppletTraffic(owns: (windowId: string) => boolean): AppletTraffic {
   const traffic$ = new Subject<AppletMessage>();
   const stop = hearOutgoing((windowId, message) => {
-    if (owns(windowId)) traffic$.next(describeAppletMessage(windowId, 'to-applet', 'port', message));
+    if (!owns(windowId)) return;
+    const report = describeAppletMessage(windowId, 'to-applet', 'port', message);
+    const detail = trafficDetail(message);
+    traffic$.next(detail ? { ...report, detail } : report);
   });
   return {
     traffic$: traffic$.asObservable(),

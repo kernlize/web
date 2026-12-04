@@ -123,9 +123,9 @@ What a browser downloads for three hosts, each bundled for the browser and minif
 <!-- bundle-sizes:start -->
 | Host | What it composes | Minified | Gzipped |
 | --- | --- | ---: | ---: |
-| The kernel alone | `createKernel` with no modules | 674.8 KB | 222.4 KB |
-| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 752.5 KB | 247.3 KB |
-| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1878.5 KB | 586.5 KB |
+| The kernel alone | `createKernel` with no modules | 675.5 KB | 222.7 KB |
+| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 753.3 KB | 247.5 KB |
+| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1879.3 KB | 586.7 KB |
 <!-- bundle-sizes:end -->
 
 ## Related

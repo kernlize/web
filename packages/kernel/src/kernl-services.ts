@@ -8,7 +8,6 @@ import {
   createBrowserMediaPlayback,
   createLinkService,
   createNotifyService,
-  createOutboxService,
   createRelayPoolOutboxRouter,
   createResourceService,
   ResourceServiceError,
@@ -35,6 +34,7 @@ import type { ApplesaucePool } from './applesauce/relay-hooks.js';
 import { createAppletRelayService, createOutboxRelayPool } from './applesauce/relay-backend.js';
 import { createIdentityProviders, type IdentityProviders, type RelayPermissions } from './applesauce/identity-providers.js';
 import { createOutboxEventCache } from './outbox-event-cache.js';
+import { createInspectedOutboxService } from './outbox-diagnostics.js';
 import { createCachedOutboxService } from './outbox-reads.js';
 import type { SigningConsent, SigningTemplate } from './consent/handler.js';
 
@@ -352,7 +352,7 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
     verifyEvent: (event) => verifyEvent(event),
   });
   const accepting = acceptAnyRelay(router) as typeof router;
-  if (!deps.cacheOutboxReads) return createOutboxService({ router: accepting });
+  if (!deps.cacheOutboxReads) return createInspectedOutboxService({ router: accepting });
   return createCachedOutboxService({
     router: accepting,
     cache: createOutboxEventCache(deps.host.outboxCacheStorage, deps.host.outboxCache),
