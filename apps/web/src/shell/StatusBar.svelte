@@ -81,6 +81,9 @@
   }
 </script>
 
+{#snippet previewBadge()}
+  {#if mode === 'preview'}<span class="shell-badge warn" title="Nothing here reaches the network">preview</span>{/if}
+{/snippet}
 {#snippet guardButton()}
   {#if profile}
     <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">{guardLabel}</button>
@@ -100,6 +103,7 @@
 {/snippet}
 {#snippet dock()}
   {#if minimised.length}
+    {#if compact}<p class="shell-muted who">Minimised windows</p>{/if}
     <ul class="dock" aria-label="Minimised windows">
       {#each minimised as win (win.id)}
         <li><button type="button" class="shell-button quiet" onclick={() => choose(() => windows.focus(win.id))}>{win.title}{#if windows.badgeOf(win.id)} <span class="count">{windows.badgeOf(win.id)}</span>{/if}</button></li>
@@ -112,6 +116,7 @@
   <span class="wordmark" aria-hidden="true">kernl</span>
   {#if compact}
     <span class="spacer"></span>
+    {@render previewBadge()}
     {@render bell()}
     <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}><span aria-hidden="true">☰</span> Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
     {#if menuOpen}
@@ -131,7 +136,7 @@
         {@render firewallButton()}
         {@render messagesButton()}
         {@render downloadsButton()}
-        <p class="shell-muted who">{session.label}{#if session.readOnly} · read-only{/if}{#if mode === 'preview'} · preview{/if}</p>
+        <p class="shell-muted who">{session.label}{#if session.readOnly} · read-only{/if}</p>
         <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('settings'))}>Settings</button>
         <button type="button" class="shell-button quiet" onclick={() => choose(onsignout)}>Sign out</button>
       </nav>
@@ -146,7 +151,7 @@
       {@render dock()}
     </div>
     <div class="right">
-      {#if mode === 'preview'}<span class="shell-badge warn" title="Nothing here reaches the network">preview</span>{/if}
+      {@render previewBadge()}
       {@render guardButton()}
       {@render firewallButton()}
       {@render messagesButton()}
