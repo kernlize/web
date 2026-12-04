@@ -117,6 +117,26 @@ Then('unlocking it through the {string} signer with {string} lets it sign', asyn
   await signs(account);
 });
 
+Given('a {string} identity kept by the {string} signer', (world: SignerWorld, type: string, from: string) => {
+  const storage = memoryStorage();
+  const saved = { id: 'kept', type, pubkey: 'cd'.repeat(32), signer: type === 'metamask-snap' ? { snapId: 'npm:@example/identity-snap' } : undefined, metadata: { name: 'Wallet' } };
+  storage.setItem('kernl:accounts:v1', JSON.stringify([saved]));
+  // Read back and written again by the signer that keeps it, so what is stored is that signer's own form.
+  const accounts = restart(from, storage);
+  const kept = accounts.getAccount('kept');
+  if (!kept) throw new Error(`the ${from} signer could not read a ${type} identity`);
+  accounts.removeAccount(kept);
+  accounts.addAccount(kept);
+  world.signerStorage = storage;
+  world.signerMade = kept;
+});
+
+Then('the {string} identity is remembered as it was kept', (world: SignerWorld, type: string) => {
+  const account = world.signerAccounts?.getAccount('kept');
+  expect(account).toMatchObject({ type, pubkey: world.signerMade?.pubkey, metadata: { name: 'Wallet' } });
+  expect(account?.toJSON()).toEqual(world.signerMade?.toJSON());
+});
+
 const bytes = (value: unknown): Buffer => Buffer.from(ArrayBuffer.isView(value) ? new Uint8Array(value.buffer, value.byteOffset, value.byteLength) : new Uint8Array(value as ArrayBuffer));
 const base64url = (value: Buffer): string => value.toString('base64url');
 

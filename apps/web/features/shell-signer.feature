@@ -52,3 +52,17 @@ Feature: The shell's signer
       | a password of 11 characters           | Use at least 12 characters.  |
       | two passwords that differ             | invalid:password-mismatch    |
       | a pairing code without its scheme     | invalid:pairing-code         |
+
+  Scenario Outline: a wallet identity kept through one signer is restored by the other
+    Given a "<type>" identity kept by the "<from>" signer
+    When the shell restarts with the "<to>" signer
+    Then the "<type>" identity is remembered as it was kept
+
+    Examples:
+      | type          | from    | to      |
+      | onekey        | kernl   | sigport |
+      | onekey        | sigport | kernl   |
+      | okx           | kernl   | sigport |
+      | okx           | sigport | kernl   |
+      | metamask-snap | kernl   | sigport |
+      | metamask-snap | sigport | kernl   |

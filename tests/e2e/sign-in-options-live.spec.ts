@@ -62,6 +62,19 @@ function byName(baseURL: string | undefined, signer: string): string {
 
 for (const signer of ['kernl', 'sigport'] as const) {
   test.describe(`through the ${signer} signer`, () => {
+    test('the preview offers itself and pairs with nobody', async ({ page }) => {
+      await page.goto(`${base}/app/?preview=1&signer=${signer}`);
+      await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
+      await expect(page.getByRole('button', { name: /^Try the preview/ })).toBeVisible();
+      await page.getByRole('button', { name: /^Remote signer/ }).click();
+      await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+      await expect(page.getByRole('img', { name: 'Pairing code as a QR code' })).toBeVisible();
+      await expect(page.getByText('The preview never reaches the network, so no signer can answer here.')).toBeVisible();
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^Try the preview/ }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+    });
+
     test('a signing extension puts itself and the remote signer first', async ({ page }) => {
       await live(page);
       await installSignerExtension(page);

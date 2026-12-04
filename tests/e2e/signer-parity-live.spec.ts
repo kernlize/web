@@ -17,8 +17,7 @@ const proofs = process.env.SIGNER_PROOFS;
 const SIGNERS = ['kernl', 'sigport'] as const;
 const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</title></head><body></body></html>';
 
-// Rasterised the same way every time, so two pictures differ only where the page does.
-test.use({ viewport: { width: 1280, height: 900 }, launchOptions: { args: ['--disable-gpu', '--disable-lcd-text', '--font-render-hinting=none', '--force-color-profile=srgb', '--disable-partial-raster', '--disable-skia-runtime-opts', '--deterministic-mode'] } });
+test.use({ viewport: { width: 1280, height: 900 } });
 
 async function live(page: Page): Promise<void> {
   const applet = signApplet({ servers: ['https://blobs.test'], requires: [], optional: [], html: BLANK });
@@ -191,7 +190,11 @@ for (const screen of SCREENS) {
     test(`${screen.name} (${theme}) is the same picture through every signer`, async ({ browser, baseURL, page: judge }) => {
       const shoot = async (signer: string, round: string): Promise<Buffer> => {
         const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-        const shot = await picture(await context.newPage(), baseURL, screen, signer, theme, round);
+        const page = await context.newPage();
+        const errors: string[] = [];
+        page.on('pageerror', (error) => errors.push(error.message));
+        const shot = await picture(page, baseURL, screen, signer, theme, round);
+        expect(errors, `page errors through ${signer}`).toEqual([]);
         await context.close();
         return shot;
       };
@@ -200,13 +203,13 @@ for (const screen of SCREENS) {
       const sigport: Buffer[] = [];
       let apart = Number.POSITIVE_INFINITY;
       let noise = 0;
-      for (let round = 0; round < 4 && apart > noise; round++) {
+      for (let round = 0; round < 4 && apart > 0; round++) {
         kernl.push(await shoot('kernl', round ? `-${round}` : ''));
         sigport.push(await shoot('sigport', round ? `-${round}` : ''));
         for (const theirs of sigport) for (const ours of kernl) apart = Math.min(apart, await differing(judge, ours, theirs));
         for (const [index, ours] of kernl.entries()) for (const other of kernl.slice(index + 1)) noise = Math.max(noise, await differing(judge, ours, other));
       }
-      expect(apart, `${screen.name}: sigport differs from kernl in ${apart} pixels at the closest; kernl differs from itself in up to ${noise}`).toBeLessThanOrEqual(noise);
+      expect(apart, `${screen.name}: sigport differs from kernl in ${apart} pixels at the closest; kernl differs from itself in up to ${noise}`).toBe(0);
     });
   }
 }
