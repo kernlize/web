@@ -25,7 +25,7 @@ async function browserNotifications(): Promise<NotificationsOptions> {
  * preset and the sample applets load on demand, as the live shell's do. Its downloads reach
  * nobody, so they work in every browser.
  */
-/** The signer's own account manager, when it restores identity types of its own; else the kernel makes one (D-087). */
+/** The signer's own account manager, when it restores identity types of its own; else the kernel makes one (D-089). */
 function signerAccounts(signer: SignerModule, host: KernlHost): { accounts?: ReturnType<NonNullable<SignerModule['accounts']>> } {
   return signer.accounts ? { accounts: signer.accounts(host.storage) } : {};
 }

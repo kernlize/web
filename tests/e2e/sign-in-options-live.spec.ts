@@ -11,7 +11,7 @@ const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
  * wallets here are stand-ins injected into the page the way the real ones inject themselves;
  * OneKey's is the test signer under OneKey's own name, so signing in with it runs the real path.
  *
- * Every test runs through each signer module the shell can sign in through (D-087), chosen by
+ * Every test runs through each signer module the shell can sign in through (D-089), chosen by
  * the page's `?signer=`: what a person sees and does is the same whichever one a build picks.
  */
 

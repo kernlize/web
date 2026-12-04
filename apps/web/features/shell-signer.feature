@@ -1,5 +1,5 @@
 Feature: The shell's signer
-  How people sign in is a module the shell swaps whole (D-087): kernl's own
+  How people sign in is a module the shell swaps whole (D-089): kernl's own
   signer, or sigport. The sign-in screen is the shell's either way, so a person
   sees the same list, makes the same identities and keeps the ones they had.
 

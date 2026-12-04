@@ -3,7 +3,7 @@
   import { NEVER } from 'rxjs';
   import { openReviewedMember, type StackGrantMember } from './stack-grants';
   import type { GrantChoices } from '@kernlize/ui-model';
-  import type { Booted, MountPlan, Session, StorageLike } from './contract';
+  import type { AppletSummary, Booted, MountPlan, Session, StorageLike } from './contract';
   import FirewallPanel from './FirewallPanel.svelte';
   import AppletInfo from './AppletInfo.svelte';
   import GrantsPanel from './GrantsPanel.svelte';
@@ -13,6 +13,7 @@
   import type { GuardLog } from './guard-log.svelte';
   import type { AppletOpener } from './host';
   import type { ShellNotifications } from './notifications.svelte';
+  import type { IntentReviewQueue } from './intent-review-queue';
   import GuardPanel from './GuardPanel.svelte';
   import IframeLayer from './IframeLayer.svelte';
   import DownloadsPanel from './DownloadsPanel.svelte';
@@ -39,6 +40,7 @@
     guardLog: GuardLog;
     traffic: TrafficLog;
     opener: AppletOpener;
+    intentReviews: IntentReviewQueue;
     /** Tell the user something went wrong, in the shell's notices. */
     onproblem: (title: string, body: string) => void;
     onsignout: () => void;
@@ -46,7 +48,7 @@
     notifications?: ShellNotifications | undefined;
   }
 
-  const { booted, session, storage, windows, guardLog, traffic, opener, onproblem, onsignout, notifications }: Props = $props();
+  const { booted, session, storage, windows, guardLog, traffic, opener, intentReviews, onproblem, onsignout, notifications }: Props = $props();
   const kernl = $derived(booted.kernl);
 
   type Overlay = { kind: 'grants'; windowId: string } | { kind: 'inspect'; windowId: string } | { kind: 'info'; windowId: string } | { kind: 'guard' } | { kind: 'firewall' } | { kind: 'downloads' };
@@ -218,21 +220,60 @@
     if (reading) unread.clear();
   });
 
-  // An applet asked another to do something and the user picked who: open it under the grants it already has.
+  function sourceIsOpen(id: string): boolean {
+    return windows.get(id)?.status === 'running';
+  }
+
+  $effect(() => intentReviews.retain(sourceIsOpen));
+
+  type OpenOptions = Parameters<NonNullable<AppletOpener['open']>>[1];
+
+  async function startIntentHandler(target: AppletSummary, options: OpenOptions, active: () => boolean, apply?: () => void): Promise<string> {
+    let windowId = '';
+    await kernl.withGrantReview(target, async (review) => {
+      if (!active()) throw new Error('denied:request-withdrawn');
+      apply?.();
+      const plan = await review.plan();
+      if (!active()) throw new Error('denied:request-withdrawn');
+      if (plan.missingRequired.length || !plan.environment.capabilities.domains.includes('intent')) throw new Error('denied:required-permissions');
+      await windows.openAndMount(plan, undefined, options);
+      if (options?.focus !== false) overlay = null;
+      windowId = plan.windowId;
+    });
+    return windowId;
+  }
+
+  async function openHandler(address: string, options: OpenOptions): Promise<string | undefined> {
+    const target = await kernl.resolve(kernl.decodePointer(address));
+    const intent = options?.intent;
+    const source = intent?.sourceWindowId;
+    if (source !== undefined && !sourceIsOpen(source)) return undefined;
+    if (intent && (target.manifest.catalogId !== intent.handler || !target.manifest.archetypes.some((entry) => entry.convention === intent.convention))) {
+      throw new Error('unavailable:convention');
+    }
+    const record = kernl.grants.get(target.identity);
+    if (record?.blocked) return undefined;
+    if (intent) {
+      const sourceActive = () => source === undefined || sourceIsOpen(source);
+      if (record?.capabilities.includes('intent:read')) return startIntentHandler(target, options, sourceActive);
+      return intentReviews.ask({ target, sourceWindowId: source, start: (apply, active) => startIntentHandler(target, options, () => active() && sourceActive(), apply) });
+    }
+    const plan = await kernl.plan(target);
+    if (options?.focus !== false) overlay = null;
+    windows.open(plan, options);
+    return plan.windowId;
+  }
+
   $effect(() => {
     opener.open = async (address, options) => {
       try {
-        const plan = await kernl.plan(await kernl.resolve(kernl.decodePointer(address)));
-        if (options?.focus !== false) overlay = null;
-        windows.open(plan, options);
-        return plan.windowId;
-      } catch {
+        return await openHandler(address, options);
+      } catch (reason) {
+        if (reason instanceof Error && reason.message === 'unavailable:convention') throw reason;
         return undefined;
       }
     };
-    return () => {
-      opener.open = undefined;
-    };
+    return () => { opener.open = undefined; };
   });
 
   $effect(() => {

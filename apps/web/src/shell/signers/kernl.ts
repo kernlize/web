@@ -57,7 +57,7 @@ function open(context: SignerContext): SignerSession {
 
 /**
  * kernl's own signer: the kernel's identity types and kernl's detection. The shell signs in
- * through it unless a build or the page asks for another (D-087).
+ * through it unless a build or the page asks for another (D-089).
  *
  * @example
  * ```ts

@@ -5,7 +5,7 @@ import { expect, test } from './fixtures';
 import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from './live-network';
 
 /**
- * The shell signs in through one signer module or another (D-087), and a person cannot tell which:
+ * The shell signs in through one signer module or another (D-089), and a person cannot tell which:
  * every sign-in screen, in both palettes and on a phone, is the same picture pixel for pixel. The
  * pairing code and a new identity's key are the only things that differ, because each is new
  * every time; they are masked. Set

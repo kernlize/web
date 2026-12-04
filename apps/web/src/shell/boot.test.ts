@@ -51,7 +51,7 @@ describe('boot', () => {
     await expect(boot(host, new URLSearchParams(), undefined, signer)).rejects.toThrow('This build has no live shell.');
   });
 
-  it("hands the kernel the signer's own account manager when the signer brings one (D-087)", async () => {
+  it("hands the kernel the signer's own account manager when the signer brings one (D-089)", async () => {
     const createKernl = vi.fn(() => ({ pool: {} }));
     const { boot } = await bootWith({ createKernl });
     const accounts = { kind: 'accounts' };

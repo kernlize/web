@@ -35,7 +35,7 @@ const LOADERS: Readonly<Record<SignerId, () => Promise<SignerModule>>> = {
 };
 
 /**
- * Load the signer module the page and the build ask for (D-087).
+ * Load the signer module the page and the build ask for (D-089).
  *
  * @param search - The page's query.
  * @returns The signer module.

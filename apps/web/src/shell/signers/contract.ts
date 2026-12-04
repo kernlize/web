@@ -2,7 +2,7 @@ import type { AccountManager, IAccount } from 'applesauce-accounts';
 import type { SignInPlan } from '@kernlize/ui-model';
 import type { BootMode, ShellKernl, StorageLike } from '../contract';
 
-/** The signer modules the shell can sign in through (D-087). */
+/** The signer modules the shell can sign in through (D-089). */
 export const SIGNER_IDS = ['kernl', 'sigport'] as const;
 
 /** A signer module's name. */

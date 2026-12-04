@@ -6,7 +6,7 @@ kernl's floor: what every kernl shell runs, whatever modules it names. It holds 
 | --- | --- |
 | npm | `@kernlize/kernel` |
 | JSR | `@kernl/kernel` |
-| Version | `0.9.0` |
+| Version | `0.9.3` |
 | Entry | `./dist/index.js`, types `./dist/index.d.ts`; also `./crypto`, `./seal` and `./asks` |
 | Dependencies | `@kernlize/guard`, `@kernlize/messaging`, `@kernlize/bridges` (`workspace:^`), `@kehto/*`, `@noble/*`, `applesauce-*`, `rxjs` |
 | Peer dependencies | `@napplet/core`, `@napplet/nap` |
@@ -39,6 +39,8 @@ kernl's own module list is `kernlPreset`, and `createKernl` from `@kernlize/core
 
 ## Outbox reads
 
+When planning an author-routed read, the kernel looks up all named authors’ relay lists in parallel. `OUTBOX_RELAY_LOOKUP_MS` (5,000 ms) caps the wait for each list. If a list has not arrived or its lookup fails, the plan uses the shell’s write relays for that author instead. A late list can still inform a later plan. Publish planning uses the same lookup budget ([D-088](../decisions.md#d-088)). A host composing the services directly may override the budget in `KernlServiceDeps.outboxRelayLookupMs`.
+
 With the cache module and an event cache opener, the kernel replays [shared public tree observations](../concepts/persistence.md#outbox-replay) after an Outbox read is approved. `outbox.subscribe` delivers cached events before opening the approved relays. `outbox.query` merges cached matches with the relay results. The kernel waits up to 250 ms for persistent cache reads. No applet changes or additional grants are needed. Without an opener the Outbox service uses the relay router directly.
 
 | Host hook or type | Contract |
@@ -63,7 +65,9 @@ The kernel keeps NAP-NOTIFY and hands each notification, attributed to its windo
 
 ## Reviewed grants and intent focus
 
-`withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it. A host receives the optional focus choice when opening an applet for an intent; `focus: false` keeps the current window in front.
+`withGrantReview(summary, open)` keeps temporary grants in force while a verified applet is being replaced. The callback can reuse a mounted plan with matching startup domains, or plan and mount a replacement before returning. The module host’s `focusChanges$` reports window focus after the guard records it.
+
+When intents are enabled, `KernlHost.openApplet` receives the handler address and foreground preference (`focus: false` keeps the current window in front), plus the selected `intent` contract (`handler`, `convention`) and the originating `sourceWindowId` when known. A host can use these to check the verified release and review missing grants before it opens the handler. Return the new window id or `undefined` if it did not open. Choosing a handler is not permission to grant it new domains.
 
 ## Wallet and passkey identities
 

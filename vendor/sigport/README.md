@@ -1,6 +1,6 @@
 # sigport, packed
 
-The sigport signer (`apps/web/src/shell/signers/sigport.ts`, D-087) runs on
+The sigport signer (`apps/web/src/shell/signers/sigport.ts`, D-089) runs on
 [sigport](https://sigport.dev)'s `@sigport/core`, and on `@sigport/apps` for its
 lists of extensions and signer apps. Neither is on npm yet
 (sigport/sigport#16), so both are kept here as the tarballs `pnpm pack` makes.

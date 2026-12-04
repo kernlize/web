@@ -1,5 +1,23 @@
 # @kernlize/kernel
 
+## 0.9.3
+
+### Patch Changes
+
+- 7e74c53: Plan an Outbox read without waiting on a relay list. `loadRelayLists` asks every author at once and gives the lookup `OUTBOX_RELAY_LOOKUP_MS` (5 s) before falling back to the shell's write relays, so a cold, unreachable or failed NIP-65 lookup no longer keeps a subscription from opening. A planned subscription starts no timer of its own, so an applet's read deadline was the only bound on that wait.
+
+## 0.9.2
+
+### Patch Changes
+
+- bbd5491: Pass the selected intent contract and source window to the host opener. The web shell uses them to review grants for a verified handler before delivering a request when the handler was installed but never granted permission to receive it.
+
+## 0.9.1
+
+### Patch Changes
+
+- b24d33a: Report Outbox query authorization details in applet traffic without changing the protocol reply.
+
 ## 0.9.0
 
 ### Minor Changes

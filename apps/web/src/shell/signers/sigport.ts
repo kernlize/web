@@ -185,7 +185,7 @@ function open(screen: SignerContext): SignerSession {
 /**
  * sigport as the shell's signer: sigport's adapters, planner and identity types, drawn on kernl's
  * own sign-in screen. Identities are kept where kernl keeps them, so switching either way keeps
- * every remembered one (D-087).
+ * every remembered one (D-089).
  *
  * @example
  * ```ts

@@ -17,7 +17,7 @@
 
   type Method = 'remote' | 'readonly' | 'create' | 'unlock' | 'passkey';
 
-  // The screen is the shell's; what each row does is the signer module's (D-087).
+  // The screen is the shell's; what each row does is the signer module's (D-089).
   const session = signer.open({ kernl, mode });
 
   const accounts = observe(kernl.accounts.accounts$, kernl.accounts.accounts);
