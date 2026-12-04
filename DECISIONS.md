@@ -1238,13 +1238,17 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** Low. Ignoring `start` tags puts the launcher back to ticking everything; the install/open split is two calls in one place.
 
-## D-074 · A handler missing its receiving grant is reviewed before it opens
+## D-074 · An applet woken by a request opens visibly, with its existing grants
 
-**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened. An earlier port opened it with only existing grants, which meant the request could not reach it.
+**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened.
 
-**Decision.** When an accepted intent needs a new window, resolve and verify the handler and check that it still takes the requested convention. If it lacks the receiving grant, pause delivery and ask the person to review grants for that exact release. Only approval can write grants. On approval, mount under those grants and deliver the original request; on cancellation or source closure, drop the pending review. A handler that already has the receiving grant opens without this review. An updated artifact has its own identity and does not inherit the old artifact's grants.
+**Decision.** Resolve and verify the handler, plan it with its existing grants and open a normal window. Neither installation nor another applet's request authorizes new grants. An updated artifact has its own identity and does not inherit the old artifact's grants.
 
-**Consequences.** A remembered handler choice does not grant permissions. The person can open a stack's entry point and use a support applet on demand without opening it separately and retrying the request.
+**Consequences.** A handler without the receiving grant cannot take a request. The shell reports that failure; the person can open the handler through the review to grant what it needs, then retry.
+
+**Reversal cost.** A different policy must still ask the person before writing grants for the verified handler.
+
+**Superseded by D-087.**
 
 ## D-075 · Controllers reach an applet through the shell, live only in the window being used
 
@@ -1412,3 +1416,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** `GuardProfile` is a string. `GuardFacade` gains `profiles`, `initial` and `setting`, its `config` is `null` while off, and `Kernel.guard` is nullable. `GuardPipeline.setProfile` is `setConfig(config | null)`, and its `profile$` moved to the facade. `describeMitigations` takes `null` for off. `KernelOptions.guard.profile` is now `initial`. Scenarios that count strict's limits say the person chose strict. The guard features run with a guard; `guard-setting.feature` covers the choice, its memory, host profiles and a shell without a guard.
 
 **Reversal cost.** Low in code: the setting is one module (`packages/kernel/src/guard/setting.ts`) and the pipeline's bypass is a null check per layer. Making the guard floor again would mean amending `SOUL.md`.
+
+## D-087 · A handler missing its receiving grant is reviewed before it opens
+
+**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened. Under D-074, the handler opened with only existing grants, so the shell could not deliver the request if the person had not already granted the handler permission to receive it.
+
+**Decision.** When an accepted intent needs a new window, resolve and verify the handler and check that it still takes the requested convention. If it lacks the receiving grant, pause delivery and ask the person to review grants for that exact release. Only approval can write grants. On approval, mount under those grants and deliver the original request; on cancellation or source closure, drop the pending review. A handler that already has the receiving grant opens without this review. An updated artifact has its own identity and does not inherit the old artifact's grants.
+
+**Consequences.** A remembered handler choice does not grant permissions. The person can open a stack's entry point and use a support applet on demand without opening it separately and retrying the request.
+
+**Reversal cost.** Remove the pending grant review from the host opener and ask the person to open and grant the handler separately before retrying. Any replacement policy must still ask the person before writing grants for the verified handler.

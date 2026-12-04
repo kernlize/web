@@ -47,7 +47,7 @@ export function stackOpenLabel(title: string, opens: number, total: number): str
 
 /**
  * The words of the button that installs a whole stack and opens nothing, so its
- * applets wait in **Yours** until something asks them for work (D-073, D-074).
+ * applets wait in **Yours** until something asks them for work (D-073, D-087).
  *
  * @param total - Applets in the stack.
  * @returns The button's words, such as `Install all 7`.
