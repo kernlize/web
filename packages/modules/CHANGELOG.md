@@ -1,5 +1,13 @@
 # @kernlize/modules
 
+## 0.7.1
+
+### Patch Changes
+
+- bbd5491: Pass the selected intent contract and source window to the host opener. The web shell uses them to review grants for a verified handler before delivering a request when the handler was installed but never granted permission to receive it.
+- Updated dependencies [bbd5491]
+  - @kernlize/kernel@0.9.2
+
 ## 0.7.0
 
 ### Minor Changes
