@@ -1,5 +1,11 @@
 # @kernlize/kernel
 
+## 0.9.1
+
+### Patch Changes
+
+- b24d33a: Report Outbox query authorization details in applet traffic without changing the protocol reply.
+
 ## 0.9.0
 
 ### Minor Changes
