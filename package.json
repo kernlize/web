@@ -39,8 +39,8 @@
   },
   "devDependencies": {
     "@changesets/cli": "^2.30.0",
-    "@napplet/core": "^0.41.0",
-    "@napplet/nap": "^0.40.0",
+    "@napplet/core": "^0.45.0",
+    "@napplet/nap": "^0.45.0",
     "@napplet/shim": "^0.38.1",
     "@playwright/test": "^1.64.1",
     "@roamhq/wrtc": "0.10.0",

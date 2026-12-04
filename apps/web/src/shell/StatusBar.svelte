@@ -8,7 +8,8 @@
     windows: WindowStore;
     session: Session;
     mode: BootMode;
-    profile: string;
+    /** The guard setting, or `null` for a shell built without a guard. */
+    profile: string | null;
     guardEvents: number;
     unread: number;
     onlauncher: () => void;
@@ -20,6 +21,8 @@
   }
 
   const { windows, session, mode, profile, guardEvents, unread, onlauncher, onpanel, onsignout, notifications, onnotificationsettings = () => undefined }: Props = $props();
+  // Off counts nothing, so the bar shows no count beside it.
+  const guardLabel = $derived(profile === 'off' ? 'Guard · off' : `Guard · ${profile} · ${guardEvents}`);
 
   /** Below this width the bar leaves the launcher to the workspace. */
   const COMPACT_QUERY = '(max-width: 720px)';
@@ -79,7 +82,9 @@
 </script>
 
 {#snippet guardButton()}
-  <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">Guard · {profile} · {guardEvents}</button>
+  {#if profile}
+    <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('guard'))} aria-label="Guard: {profile}, {guardEvents} events">{guardLabel}</button>
+  {/if}
 {/snippet}
 {#snippet firewallButton()}
   <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('firewall'))}>Firewall</button>

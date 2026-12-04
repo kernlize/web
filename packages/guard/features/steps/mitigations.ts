@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { Then, When, type DataTable } from 'quickpickle';
-import { createGuardConfig, describeMitigations, type GuardProfile } from '@kernlize/guard';
+import { createGuardConfig, describeMitigations, type DefaultGuardProfile, type MitigationDescription } from '@kernlize/guard';
 import { scratch, type GuardWorld } from './world.js';
 
 const PROTOCOL_WORDS = /nostr|nip|relay|napplet|pubkey|npub/i;
@@ -17,7 +17,7 @@ function mitigation(world: GuardWorld, id: string) {
   return found;
 }
 
-When('the guard describes the mitigations for the {string} profile', (world: GuardWorld, profile: GuardProfile) => {
+When('the guard describes the mitigations for the {string} profile', (world: GuardWorld, profile: DefaultGuardProfile) => {
   scratch(world).mitigations = describeMitigations(createGuardConfig(profile));
 });
 
@@ -69,4 +69,35 @@ Then('the guard mitigation {string} is titled {string}', (world: GuardWorld, id:
 
 Then('the guard mitigation {string} says {string}', (world: GuardWorld, id: string, summary: string) => {
   expect(mitigation(world, id).summary).toBe(summary);
+});
+
+When('the guard describes the mitigations with the guard off', (world: GuardWorld) => {
+  scratch(world).mitigations = describeMitigations(null);
+});
+
+function scoped(world: GuardWorld, scope: MitigationDescription['scope']): readonly MitigationDescription[] {
+  return mitigations(world).filter((entry) => entry.scope === scope);
+}
+
+Then('the guard mitigations of scope {string} are {string}', (world: GuardWorld, scope: MitigationDescription['scope'], list: string) => {
+  expect(scoped(world, scope).map(({ id }) => id)).toEqual(list.split(',').map((id) => id.trim()));
+});
+
+Then('every guard mitigation of scope {string} states its limit', (world: GuardWorld, scope: MitigationDescription['scope']) => {
+  for (const entry of scoped(world, scope)) expect(entry.limit).toBeTruthy();
+});
+
+Then('no guard mitigation of scope {string} states a limit', (world: GuardWorld, scope: MitigationDescription['scope']) => {
+  for (const entry of scoped(world, scope)) expect(entry.limit).toBeUndefined();
+});
+
+Then('no guard mitigation of scope {string} is enabled or states a limit', (world: GuardWorld, scope: MitigationDescription['scope']) => {
+  for (const entry of scoped(world, scope)) {
+    expect(entry.enabled).toBe(false);
+    expect(entry).not.toHaveProperty('limit');
+  }
+});
+
+Then('every guard mitigation of scope {string} is enabled', (world: GuardWorld, scope: MitigationDescription['scope']) => {
+  expect(scoped(world, scope).every((entry) => entry.enabled)).toBe(true);
 });

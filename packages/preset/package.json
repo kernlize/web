@@ -1,6 +1,6 @@
 {
   "name": "@kernlize/preset",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "kernl's preset: the module list kernl.run runs over the kernel, and createKernl",
   "type": "module",
   "main": "./dist/index.js",
@@ -33,7 +33,7 @@
     "applesauce-relay": "^7.1.1"
   },
   "peerDependencies": {
-    "@napplet/nap": ">=0.37.0 <0.41.0"
+    "@napplet/nap": ">=0.37.0 <0.46.0"
   },
   "devDependencies": {
     "applesauce-signers": "^7.1.0",

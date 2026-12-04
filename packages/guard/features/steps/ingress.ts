@@ -1,6 +1,6 @@
 import { expect } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
-import { createGuardConfig, createIngressGuard, type GuardEnvelope, type GuardProfile } from '@kernlize/guard';
+import { createGuardConfig, createIngressGuard, type GuardEnvelope, type DefaultGuardProfile } from '@kernlize/guard';
 import { last, scratch, type GuardWorld } from './world.js';
 
 const NAPPLET = 'chat';
@@ -18,7 +18,7 @@ function admit(world: GuardWorld, windowId: string, envelope: GuardEnvelope, tim
   }
 }
 
-Given('a guard ingress guard using the {string} profile with a drain batch of {int}', (world: GuardWorld, profile: GuardProfile, drainBatch: number) => {
+Given('a guard ingress guard using the {string} profile with a drain batch of {int}', (world: GuardWorld, profile: DefaultGuardProfile, drainBatch: number) => {
   const state = scratch(world);
   state.ingress = createIngressGuard({
     config: createGuardConfig(profile),
@@ -28,12 +28,12 @@ Given('a guard ingress guard using the {string} profile with a drain batch of {i
   });
 });
 
-Given('a guard ingress guard using the {string} profile with an injected clock only', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard ingress guard using the {string} profile with an injected clock only', (world: GuardWorld, profile: DefaultGuardProfile) => {
   const state = scratch(world);
   state.ingress = createIngressGuard({ config: createGuardConfig(profile), now: () => state.clock });
 });
 
-Given('a guard ingress guard using the {string} profile with default options', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard ingress guard using the {string} profile with default options', (world: GuardWorld, profile: DefaultGuardProfile) => {
   scratch(world).ingress = createIngressGuard({ config: createGuardConfig(profile) });
 });
 

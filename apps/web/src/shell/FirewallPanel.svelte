@@ -31,7 +31,6 @@
     void decisions.value;
     return firewall.available;
   });
-  const given = $derived(decisions.value.filter((decision) => !decision.byRule));
   const titleOf = (hash: string): string => windows.windows.find((win) => win.plan.summary.identity.hash === hash)?.plan.summary.title ?? 'An applet that is not open';
 
   function set(target: FirewallRuleTarget, choice: string): void {
@@ -111,9 +110,9 @@
 
   <section class="shell-section">
     <h3>Answers you gave</h3>
-    {#if given.length}
+    {#if decisions.value.length}
       <ul class="shell-list" data-testid="firewall-answers">
-        {#each given as decision (decision.id)}
+        {#each decisions.value as decision (decision.id)}
           <li class="shell-card answer">
             <p><strong>{titleOf(decision.hash)}</strong> · {decisionWords(decision)}</p>
             <button type="button" class="shell-button" onclick={() => takeBack(decision.id)}>Take back</button>

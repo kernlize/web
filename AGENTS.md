@@ -16,7 +16,7 @@ Finish interrupted work before starting new work. Never discard changes you did 
 
 | Path | Workspace | Purpose |
 |---|---|---|
-| `packages/guard` | `@kernlize/guard` | Ingress flood control, visibility gate, focus-aware rate limiter, CSP profile, mitigation descriptions |
+| `packages/guard` | `@kernlize/guard` | Guard profiles a host may override or extend, ingress flood control, visibility gate, focus-aware rate limiter, CSP profile, mitigation descriptions |
 | `packages/messaging` | `@kernlize/messaging` | Messaging provider contract, registry, composite NAP-DM adapter |
 | `packages/bridges` | `@kernlize/bridges` | Locator parsing, bridge contract, registry, HTTP bridge with SSRF policy |
 | `packages/core` | `@kernlize/core` | Composition root over kehto and applesauce: adapters, applet resolution, mount plan, consent summaries, persistence; the firewall's rules, questions and admission over kehto's `permissions` (`src/firewall/`, D-056); layouts and the window manager, also at `@kernlize/core/wm`; the event cache, also at `@kernlize/core/cache` |
@@ -71,6 +71,7 @@ Code, features, step definitions and docs change in the same PR.
 - Mount order is register → set environment → observe frame → assign `srcdoc`. Remove the iframe on every revocation reason.
 - Keys live only inside applesauce signer instances. kernl never serialises a private key outside `PasswordAccount`.
 - Secrets never appear in logs, guard events or consent summaries.
+- The guard's limits are the person's setting, `off` included, and remembered (D-086). A host may choose the profiles or build without a guard; nothing else (the sandbox, the CSP, the frame lock, the firewall, consent) may depend on the guard setting.
 
 ## Commands
 

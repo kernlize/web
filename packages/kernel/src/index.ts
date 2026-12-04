@@ -77,6 +77,7 @@ export {
   type WindowResolution,
 } from './guard/pipeline.js';
 export { createRuntimeRateLimiter, runtimeOpClass, toGuardEvent } from './guard/runtime-rate-limit.js';
+export { createGuardFacade, GUARD_SETTING_KEY, startGuard, type GuardFacadeParts, type GuardStart } from './guard/setting.js';
 export { FIREWALL_RULES_STORAGE_KEY, createFirewallRules, defaultFirewallRules, type FirewallRules } from './firewall/rules.js';
 export { answerFor, describeApproval } from './firewall/describe.js';
 export {

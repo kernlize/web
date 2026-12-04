@@ -6,7 +6,7 @@ kernl is a first draft. This page says what runs, what is a contract without an 
 
 | Area | Package | State |
 | --- | --- | --- |
-| Guard | `@kernlize/guard` | Three profiles (`createGuardConfig`), envelope classification, ingress flood control with quarantine, visibility gate, focus-aware rate limiter over `@kehto/rate-limit`'s `evaluateRateLimit`, the fixed zero-network CSP, an insertion lock on top of kehto's nested-context lock ([D-014](./decisions.md#d-014)), twelve mitigation descriptions for the UI. Pure, fully specified in `packages/guard/features/`. |
+| Guard | `@kernlize/guard` | Three profiles a host may override or add to (`DEFAULT_GUARD_PROFILES`, `defineGuardProfiles`, `createGuardConfig`), an `off` setting, envelope classification, ingress flood control with quarantine, visibility gate, focus-aware rate limiter over `@kehto/rate-limit`'s `evaluateRateLimit`, the fixed zero-network CSP, an insertion lock on top of kehto's nested-context lock ([D-014](./decisions.md#d-014)), twelve mitigation descriptions for the UI, five of them limits the setting turns off ([D-086](./decisions.md#d-086)). Pure, fully specified in `packages/guard/features/`. |
 | Messaging | `@kernlize/messaging` | `MessagingProvider`, `MessagingBackend`, `MessagingRegistry` with saved-preference restore, the composite backend with `provider:innerId` namespacing, `describeProvider` rows, a complete in-memory backend (`createMemoryBackend`) used by the preview and the tests, and three providers (`private`, `legacy`, `ratchet`) built with `defineProvider` from backends the shell injects. The network backends for `private` and `legacy` are in `@kernlize/core` (`createPrivateMessagesBackend`, `createLegacyMessagesBackend`) and are wired in the live shell ([below](#messaging-providers-in-the-live-shell)). |
 | Bridges | `@kernlize/bridges` | `Locator` parsing for the web schemes, `magnet:`, `nzb:`, `slsk:` and `mailto:`, the `Bridge` contract, the registry with its `authorize` hook and outcome events, a complete HTTP bridge with SSRF policy, the four backend-driven bridges up to their backend interface, `createHandoffBackends`, which serves all four by opening the locator in an app on the user's device, `createWebTorrentBackend`, which downloads magnet links inside the shell page over WebRTC, `createBridgeResourceResolver` for kehto's resource service, `describeBridge` rows, and adapters that drive Transmission, uTorrent, NZBGet, SABnzbd and slskd through each program's own HTTP API, with the address check they share ([D-050](./decisions.md#d-050)). Transmission 4.1.4, NZBGet 26.3, SABnzbd 5.1.3 and slskd 0.26.2 were run against the adapters; uTorrent was not, and slskd's search results and transfers were not observed. |
 | Composition | `@kernlize/core` | `createKernl` over one applesauce `EventStore`, `RelayPool` and `AccountManager`, with kehto's real `createShellBridge` exercised end to end in `kernl.feature`: an applet is decoded, resolved, planned and mounted, binds its port through the guarded `handleWindowMessage`, completes `shell.ready`, is answered by the theme, identity and resource services, and is quarantined and revoked when it floods. Relay tiers, the applesauce adapters, the guard pipeline and the runtime's rate limiter, the firewall (`firewall.feature`, `firewall-adapters.feature`), grants over `bridge.runtime.aclState`, consent summaries, the default registries and the layouts each have their own feature file. The `torrent`, `nzb` and `soulseek` services, the download program settings and the secrets providers have theirs too; the services are exercised through kehto's runtime in `kernl-downloads.feature` with `downloads.offer` set, because the installed prelude does not bind them yet (see below). |
@@ -39,7 +39,7 @@ Known gaps in messages: the applet cannot say which provider carried a message, 
 - **Web fetch from the browser shell, beyond the simple case.** The HTTP bridge runs in the page, so it is subject to CORS, and an opaque redirect it cannot inspect is refused with `denied:redirect-unverifiable`. Web fetch works from the shell for `https` origins that permit cross-origin reads and answer without a redirect. Hostnames are checked as literals only; no resolver is wired. See [Bridges](./concepts/bridges.md#the-http-bridge).
 - **Per-host bridge consent.** `createKernl` builds the bridge registry with `createDefaultBridges()` and no `authorize` hook, so a `resource` request from a granted applet is checked by the HTTP bridge's SSRF policy and nothing else. A host that wants a prompt per host or scheme passes its own registry in `KernlOptions.bridges`.
 - **The firewall, beyond the first rules.** kehto's firewall decides every request ([D-056](./decisions.md#d-056)), with three known gaps. Only a download's first origin reaches the firewall, because the bridge registry follows redirects under its own address policy. The relay plan for messages and social actions names every relay in the shell's tiers, not the recipient's inboxes. An upload's plan names the first file server, not its mirrors. The firewall panel sets rules for everything, by kind, and per open applet for links only; other per-applet rules need `kernl.firewall.setRule`. See [Guard](./concepts/guard.md#the-firewall).
-- **Per-applet guard profiles.** `GuardFacade.setProfile` rebuilds the pipeline for the whole shell and is not persisted. The per-applet, remembered override [D-003](./decisions.md#d-003) describes is not in this draft.
+- **Per-applet guard settings.** `GuardFacade.setProfile` changes the setting for the whole shell, and remembers it ([D-086](./decisions.md#d-086)). A setting per applet, which [D-003](./decisions.md#d-003) describes, is not in this draft.
 - **Mobile layouts beyond the basics.** The layouts are desktop tilings over `@kehto/wm` ([Layouts](./concepts/layouts.md)). At 720 px wide and below the shell switches to a compact layout: every window fills the desktop, and the bar keeps **Open** and moves the guard, messages, layout, minimised windows, settings and sign-out into a **Menu** sheet; panels open as full-width sheets. There are no gestures. Every open window is reported to the guard as visible there, although only the front one can be seen: kernl's window manager does not yet treat a window wholly covered by another as hidden ([Layouts](./concepts/layouts.md#what-the-guard-is-told)).
 - **Multi-account switching.** `AccountManager` holds several accounts and the sign-in panel lists them, but switching means signing out and in.
 - **Grant persistence across devices.** Grants, relay tiers and messaging preferences persist in the host's storage only. There is no sync. Every key is listed in [Persistence](./concepts/persistence.md).
@@ -62,7 +62,7 @@ kernl's own layers stay in front of kehto where kehto cannot see what they see: 
 
 The intent gap is closed. `@kehto/acl` 0.20.6 maps `intent.deliver` to `intent:read`, so kernl delivers through the runtime's `sendToEligibleNapplet` ([D-037](./decisions.md#d-037)).
 
-One gap is open for the download domains ([D-050](./decisions.md#d-050)). kehto's runtime dispatches a domain it does not build in to a service that lists its message types, but the prelude it injects into an applet builds such a domain as an empty object, and the port the applet talks through is private to that prelude. [kehto/web#413](https://github.com/kehto/web/pull/413) lets a host pass the prelude a binding table per domain; it is not in a release as of `@kehto/shell` 0.35. kernl declares the table's shape locally (`DomainBinding`), asks the installed prelude whether it renders one (`supportsDomainBindings`), and offers the three domains only when it does. No second channel into the applet is built in the meantime.
+One gap is open for the download domains ([D-050](./decisions.md#d-050)). kehto's runtime dispatches a domain it does not build in to a service that lists its message types, but the prelude it injects into an applet builds such a domain as an empty object, and the port the applet talks through is private to that prelude. [kehto/web#413](https://github.com/kehto/web/pull/413) lets a host pass the prelude a binding table per domain; it is not in a release as of `@kehto/shell` 0.36. kernl declares the table's shape locally (`DomainBinding`), asks the installed prelude whether it renders one (`supportsDomainBindings`), and offers the three domains only when it does. No second channel into the applet is built in the meantime.
 
 A fifth observation, not a gap kernl needs closed: the transport internals `createNip5dTransport` and `createShellReadyState` are not exported, so kernl uses `createShellBridge` unchanged.
 
@@ -80,16 +80,16 @@ One mitigation goes beyond kehto: `@kehto/shell` 0.30.0 ships `experimental.nest
 
 | Dependency | Range |
 | --- | --- |
-| `@kehto/acl` | `^0.20.6` |
-| `@kehto/firewall` | `^0.10.0` |
+| `@kehto/acl` | `^0.20.7` (through `@kehto/shell`) |
+| `@kehto/firewall` | `^0.11.0` |
 | `@kehto/rate-limit` | `^0.2.0` |
-| `@kehto/runtime` | `^0.30.1` |
-| `@kehto/shell` | `^0.35.0` |
-| `@kehto/services` | `^0.34.0` |
-| `@kehto/nip` | `^0.8.0` |
+| `@kehto/runtime` | `^0.31.1` |
+| `@kehto/shell` | `^0.36.0` |
+| `@kehto/services` | `^0.36.0` |
+| `@kehto/nip` | `^0.8.1` |
 | `@kehto/wm` | `^0.0.2` |
 | `applesauce-*` | `^7.1.x` (`applesauce-loaders` `^7.2.0`) |
-| `@napplet/core` | `>=0.41.0 <0.42.0` (`@kernlize/core`); `>=0.37.0 <0.42.0` (`@kernlize/guard`, `@kernlize/messaging`) |
-| `@napplet/nap` | `>=0.37.0 <0.41.0` |
+| `@napplet/core` | `>=0.45.0 <0.46.0` (`@kernlize/core`, `@kernlize/kernel`, `@kernlize/modules`); `>=0.37.0 <0.46.0` (`@kernlize/guard`, `@kernlize/messaging`) |
+| `@napplet/nap` | `>=0.37.0 <0.46.0` |
 
 The protocol itself is a draft. NIP-5D is [nostr-protocol/nips PR #2303](https://github.com/nostr-protocol/nips/pull/2303) and the NAP documents live at [napplet/naps](https://github.com/napplet/naps). kernl keeps no local copy of either; see [Spec conformance](./policies/spec-conformance.md).

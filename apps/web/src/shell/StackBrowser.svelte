@@ -2,6 +2,7 @@
   import type { AppletStack, ShellKernl, StackMember } from './contract';
   import PersonName from './PersonName.svelte';
   import { abbreviate } from './contract';
+  import { stackInstallLabel, stackInstallWords, stackOpenLabel, stackOpenWords } from './stack-words';
 
   interface Props {
     kernl: ShellKernl;
@@ -10,11 +11,15 @@
     opening?: string | null;
     /** Open the applets this stack has ticked; the rest are installed, not opened. */
     onopenstack: (stack: AppletStack, chosen: readonly StackMember[]) => void;
+    /** Install every applet of a stack and open none of them. */
+    oninstallstack: (stack: AppletStack) => void;
     /** Open one applet of a stack on its own, through the review that single applets get. */
     onopenmember: (stack: AppletStack, member: StackMember) => void;
+    /** Install one applet of a stack on its own, opening nothing. */
+    oninstallmember: (stack: AppletStack, member: StackMember) => void;
   }
 
-  const { kernl, busy = false, opening = null, onopenstack, onopenmember }: Props = $props();
+  const { kernl, busy = false, opening = null, onopenstack, oninstallstack, onopenmember, oninstallmember }: Props = $props();
 
   let stacks = $state.raw<readonly AppletStack[] | null>(null);
   let failed = $state(false);
@@ -62,20 +67,7 @@
     return stack.members.filter((member) => chosen.includes(member.ref));
   }
 
-  /** What the stack's button says: how many windows it will open, or that it only installs. */
-  function openWords(stack: AppletStack): string {
-    const chosen = chosenOf(stack).length;
-    if (chosen === 0) return 'Install only';
-    if (chosen === stack.members.length) return 'Open all';
-    return `Open ${chosen}`;
-  }
-
   const stackWords = (stack: AppletStack): string => `${stack.members.length} ${stack.members.length === 1 ? 'applet' : 'applets'}`;
-  const installWords = (stack: AppletStack): string => {
-    const chosen = chosenOf(stack).length;
-    if (chosen === 0) return `Install every applet in ${stack.title}`;
-    return `Open ${chosen} of the ${stack.members.length} in ${stack.title}, installing the rest`;
-  };
 </script>
 
 <div class="stacks">
@@ -90,6 +82,7 @@
     <ul class="shell-list" aria-label="Stacks">
       {#each stacks as stack (stack.id)}
         {@const shown = open.includes(stack.id)}
+        {@const chosen = chosenOf(stack)}
         <li class="shell-card stack">
           <div class="head">
             <div class="text">
@@ -98,9 +91,26 @@
               {#if stack.description}<p class="description">{stack.description}</p>{/if}
             </div>
             <div class="shell-actions">
-              <button type="button" class="shell-button primary" onclick={() => onopenstack(stack, chosenMembers(stack))} disabled={busy} aria-label={installWords(stack)}>
-                {opening === stack.id ? 'Opening…' : openWords(stack)}
+              <button
+                type="button"
+                class="shell-button primary"
+                onclick={() => onopenstack(stack, chosenMembers(stack))}
+                disabled={busy}
+                aria-label={stackOpenLabel(stack.title, chosen.length, stack.members.length)}
+              >
+                {opening === stack.id ? 'Opening…' : stackOpenWords(chosen.length, stack.members.length)}
               </button>
+              {#if chosen.length > 0}
+                <button
+                  type="button"
+                  class="shell-button"
+                  onclick={() => oninstallstack(stack)}
+                  disabled={busy}
+                  aria-label={stackInstallLabel(stack.title, stack.members.length)}
+                >
+                  {stackInstallWords(stack.members.length)}
+                </button>
+              {/if}
               <button type="button" class="shell-button quiet disclosure" aria-expanded={shown} aria-controls="members-{stack.id}" onclick={() => toggle(stack.id)}>
                 <span class="caret" class:shown aria-hidden="true">▾</span> Show applets
               </button>
@@ -109,14 +119,17 @@
           {#if shown}
             <ul class="members" id="members-{stack.id}" aria-label="Applets in {stack.title}">
               {#each stack.members as member (member.ref)}
-                {@const on = chosenOf(stack).includes(member.ref)}
+                {@const on = chosen.includes(member.ref)}
                 <li>
                   <label class="pick">
                     <input type="checkbox" checked={on} onchange={(event) => tick(stack, member, event.currentTarget.checked)} />
                     <span class="mono">{memberWords(member)}</span>
                     {#if member.start}<span class="entry">starts</span>{/if}
                   </label>
-                  <button type="button" class="shell-button quiet open-one" onclick={() => onopenmember(stack, member)} disabled={busy} aria-label="Open {memberWords(member)} on its own">Open</button>
+                  <div class="shell-actions">
+                    <button type="button" class="shell-button quiet open-one" onclick={() => onopenmember(stack, member)} disabled={busy} aria-label="Open {memberWords(member)} on its own">Open</button>
+                    <button type="button" class="shell-button quiet open-one" onclick={() => oninstallmember(stack, member)} disabled={busy} aria-label="Install {memberWords(member)} without opening it">Install</button>
+                  </div>
                 </li>
               {/each}
             </ul>

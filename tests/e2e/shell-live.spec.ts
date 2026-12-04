@@ -267,3 +267,18 @@ test('what the live shell ran is not listed in the preview, which never reaches 
   await page.getByRole('tab', { name: 'Yours' }).click();
   await expect(page.getByText('Feed applet')).toHaveCount(0);
 });
+
+test('the person turns the guard off, and the live shell still has it off after a reload (D-086)', async ({ page }) => {
+  const applet = signApplet({ servers: ['https://blobs.test'] });
+  await fakeNetwork(page, applet, generalRelays('holds'), { 'blobs.test': 'has' });
+  await signInFresh(page);
+  const guard = page.getByRole('button', { name: /^Guard/ });
+  await expect(guard).toHaveText('Guard · balanced · 0');
+  await guard.click();
+  await page.getByRole('radio', { name: /^off/ }).check();
+  await expect(guard).toHaveText('Guard · off');
+  expect(await page.evaluate(() => localStorage.getItem('kernl:guard:v1'))).toBe('{"profile":"off"}');
+  await page.reload();
+  await page.getByRole('button', { name: 'Just look around' }).click();
+  await expect(page.getByRole('button', { name: /^Guard/ })).toHaveText('Guard · off');
+});

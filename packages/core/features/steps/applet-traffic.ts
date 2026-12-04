@@ -103,3 +103,17 @@ Then('a new shell started now hears kehto\'s replies once', (world: CoreWorld) =
   const { beneath } = scratch(world).outerSend as { beneath: typeof originRegistry.postToNapplet };
   originRegistry.postToNapplet = beneath;
 });
+
+When('the applet queries Outbox for profiles', (world: CoreWorld) => {
+  k(world).channel?.port1.postMessage({ type: 'outbox.query', id: 'profiles-query', filters: [{ kinds: [0] }], options: { timeoutMs: 20 } });
+});
+
+Then('the watched Outbox reply reports {string} and explains {string}', async (world: CoreWorld, error: string, detail: string) => {
+  await expect.poll(() => watched(world).find((message) => message.type === 'outbox.query.result')).toMatchObject({ error, detail });
+});
+
+Then('the applet receives the Outbox error {string} without the diagnostic', async (world: CoreWorld, error: string) => {
+  await expect.poll(() => k(world).received.find((message) => message.type === 'outbox.query.result')).toEqual({
+    type: 'outbox.query.result', id: 'profiles-query', events: [], error,
+  });
+});

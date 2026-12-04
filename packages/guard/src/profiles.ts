@@ -1,11 +1,11 @@
 import type { RateLimitConfig } from '@kehto/rate-limit';
-import type { GuardConfig, GuardLimits, GuardProfile, OpClass } from './types.js';
+import type { DefaultGuardProfile, GuardConfig, GuardLimits, GuardProfileDefinition, OpClass } from './types.js';
 
 const KIB = 1024;
 
 /**
- * Every profile, tightest first. `strict` is the shell default (D-003); the
- * other two let a user loosen the whole shell from the guard panel.
+ * kernl's own profiles, tightest first. A host may replace or extend them
+ * (`defineGuardProfiles`); the person picks one of them, or `off` (D-086).
  *
  * @example
  * ```ts
@@ -13,7 +13,29 @@ const KIB = 1024;
  * const configs = GUARD_PROFILES.map((profile) => createGuardConfig(profile));
  * ```
  */
-export const GUARD_PROFILES: readonly GuardProfile[] = ['strict', 'balanced', 'relaxed'];
+export const GUARD_PROFILES: readonly DefaultGuardProfile[] = ['strict', 'balanced', 'relaxed'];
+
+/**
+ * The setting that turns the guard's limits off. It is not a profile: no host
+ * may name a profile `off`, and every shell with a guard offers it (D-086).
+ *
+ * @example
+ * ```ts
+ * kernl.guard?.setProfile(GUARD_OFF);
+ * ```
+ */
+export const GUARD_OFF = 'off';
+
+/**
+ * The profile a fresh shell starts in when the host lists no profiles of its
+ * own and names none to start in. A choice the person made always wins (D-086).
+ *
+ * @example
+ * ```ts
+ * DEFAULT_GUARD_START; // 'balanced'
+ * ```
+ */
+export const DEFAULT_GUARD_START: DefaultGuardProfile = 'balanced';
 
 /** Exceed action for every budget kernl builds. kehto's own suggestion is `flag`. */
 const RATE_EXCEED_ACTION = 'block' as const;
@@ -54,7 +76,35 @@ function scaleRates(rates: Rates, factor: number): Rates {
   return scaled as Rates;
 }
 
-const PROFILE_LIMITS: Readonly<Record<GuardProfile, GuardLimits>> = {
+/**
+ * Limits with every count, size and rate capacity multiplied by `factor` and
+ * rounded; windows and the unfocused multiplier are kept. For a host profile
+ * built from one of kernl's.
+ *
+ * @param limits - The limits to start from.
+ * @param factor - What to multiply by.
+ * @returns The scaled limits.
+ * @example
+ * ```ts
+ * scaleGuardLimits(DEFAULT_GUARD_PROFILES.strict.limits, 5).ingressBurst; // 40
+ * ```
+ */
+export function scaleGuardLimits(limits: GuardLimits, factor: number): GuardLimits {
+  const scale = (value: number): number => Math.round(value * factor);
+  return {
+    ingressBurst: scale(limits.ingressBurst),
+    ingressQueue: scale(limits.ingressQueue),
+    quarantineThreshold: scale(limits.quarantineThreshold),
+    hiddenResourceAllowance: scale(limits.hiddenResourceAllowance),
+    deferQueue: scale(limits.deferQueue),
+    maxResourceEnvelopeBytes: scale(limits.maxResourceEnvelopeBytes),
+    maxSubscribeEnvelopeBytes: scale(limits.maxSubscribeEnvelopeBytes),
+    rates: scaleRates(limits.rates, factor),
+    unfocusedMultiplier: limits.unfocusedMultiplier,
+  };
+}
+
+const PROFILE_LIMITS: Readonly<Record<DefaultGuardProfile, GuardLimits>> = {
   strict: STRICT_LIMITS,
   balanced: {
     ingressBurst: 12,
@@ -79,6 +129,51 @@ const PROFILE_LIMITS: Readonly<Record<GuardProfile, GuardLimits>> = {
     unfocusedMultiplier: 0.75,
   },
 };
+
+const PROFILE_SUMMARIES: Readonly<Record<DefaultGuardProfile, string>> = {
+  strict: 'Tightest budgets.',
+  balanced: 'Twice the strict budgets.',
+  relaxed: 'Three times the strict budgets.',
+};
+
+/**
+ * kernl's three profiles as definitions, for a host that keeps, overrides or
+ * adds to them.
+ *
+ * @example
+ * ```ts
+ * const balanced = DEFAULT_GUARD_PROFILES.balanced;
+ * defineGuardProfiles([DEFAULT_GUARD_PROFILES.strict, { ...balanced, limits: { ...balanced.limits, ingressBurst: 16 } }]);
+ * ```
+ */
+export const DEFAULT_GUARD_PROFILES: Readonly<Record<DefaultGuardProfile, GuardProfileDefinition>> = Object.freeze({
+  strict: Object.freeze({ id: 'strict', summary: PROFILE_SUMMARIES.strict, limits: PROFILE_LIMITS.strict }),
+  balanced: Object.freeze({ id: 'balanced', summary: PROFILE_SUMMARIES.balanced, limits: PROFILE_LIMITS.balanced }),
+  relaxed: Object.freeze({ id: 'relaxed', summary: PROFILE_SUMMARIES.relaxed, limits: PROFILE_LIMITS.relaxed }),
+});
+
+/**
+ * Check a host's profiles: at least one, each id once, and none named `off`.
+ *
+ * @param profiles - The profiles, in the order the person sees them.
+ * @returns The same profiles, frozen.
+ * @throws `invalid:guard-profiles-empty`, `invalid:guard-profile-duplicate:<id>` or `invalid:guard-profile-reserved:off`.
+ * @example
+ * ```ts
+ * const d = DEFAULT_GUARD_PROFILES;
+ * defineGuardProfiles([d.strict, { id: 'party', summary: 'Games on a shared screen.', limits: scaleGuardLimits(d.strict.limits, 5) }]);
+ * ```
+ */
+export function defineGuardProfiles(profiles: readonly GuardProfileDefinition[]): readonly [GuardProfileDefinition, ...GuardProfileDefinition[]] {
+  if (profiles.length === 0) throw new Error('invalid:guard-profiles-empty');
+  const seen = new Set<string>();
+  for (const { id } of profiles) {
+    if (id === GUARD_OFF) throw new Error(`invalid:guard-profile-reserved:${GUARD_OFF}`);
+    if (seen.has(id)) throw new Error(`invalid:guard-profile-duplicate:${id}`);
+    seen.add(id);
+  }
+  return Object.freeze([...profiles]) as readonly [GuardProfileDefinition, ...GuardProfileDefinition[]];
+}
 
 /** The ingress guard counts every second of a window's life, so the class budgets carry no startup burst of their own. */
 const NO_STARTUP_BURST: RateLimitConfig['burst'] = Object.freeze({ windowMs: 0, maxOperations: 0, action: 'ignore' });
@@ -112,7 +207,7 @@ function deriveRateLimits(limits: GuardLimits): Readonly<Record<OpClass, RateLim
  * - `@kernlize/core` hands the same budgets to kehto's runtime, which charges
  *   what it actually carries out.
  *
- * @param profile - Which profile to build.
+ * @param profile - One of kernl's profiles by id, or a profile definition.
  * @returns The profile's limits and the budgets derived from them.
  * @example
  * ```ts
@@ -121,7 +216,7 @@ function deriveRateLimits(limits: GuardLimits): Readonly<Record<OpClass, RateLim
  * config.rateLimits['relay:publish'].capacity; // 20
  * ```
  */
-export function createGuardConfig(profile: GuardProfile): GuardConfig {
-  const limits = PROFILE_LIMITS[profile];
-  return { profile, limits, rateLimits: deriveRateLimits(limits) };
+export function createGuardConfig(profile: DefaultGuardProfile | GuardProfileDefinition): GuardConfig {
+  const { id, limits } = typeof profile === 'string' ? DEFAULT_GUARD_PROFILES[profile] : profile;
+  return { profile: id, limits, rateLimits: deriveRateLimits(limits) };
 }

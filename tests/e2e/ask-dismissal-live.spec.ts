@@ -16,7 +16,7 @@ const ASKING_APPLET = `<!doctype html><html><head><meta charset="utf-8"><title>A
 document.getElementById('ask').addEventListener('click', () => {
   window.napplet.relay.publish({ kind: 0, content: '{"name":"asker"}', tags: [], created_at: Math.floor(Date.now() / 1000) }).catch(() => undefined);
   setTimeout(() => {
-    for (let i = 0; i < 320; i += 1) window.napplet.storage.getItem('k').catch(() => undefined);
+    for (let i = 0; i < 480; i += 1) window.napplet.storage.getItem('k').catch(() => undefined);
   }, 6000);
 });
 </script></body></html>`;

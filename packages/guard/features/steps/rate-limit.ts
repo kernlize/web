@@ -6,7 +6,7 @@ import {
   type GuardConfig,
   type GuardEnvelope,
   type OpClass,
-  type GuardProfile,
+  type DefaultGuardProfile,
   type WindowVisibility,
 } from '@kernlize/guard';
 import { scratch, type GuardWorld } from './world.js';
@@ -39,11 +39,11 @@ function focus(name: string): WindowVisibility {
   return found;
 }
 
-Given('a guard rate limiter using the {string} profile', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard rate limiter using the {string} profile', (world: GuardWorld, profile: DefaultGuardProfile) => {
   install(world, createGuardConfig(profile));
 });
 
-Given('a guard rate limiter using the {string} profile with default options', (world: GuardWorld, profile: GuardProfile) => {
+Given('a guard rate limiter using the {string} profile with default options', (world: GuardWorld, profile: DefaultGuardProfile) => {
   scratch(world).limiter = createFocusRateLimiter({ config: createGuardConfig(profile) });
 });
 

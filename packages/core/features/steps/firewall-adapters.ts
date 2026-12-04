@@ -206,9 +206,9 @@ Given('a firewall over a grant store holding a used-once answer, a development a
 
 Then('the firewall lists a {string} answer and a {string} answer and nothing else', (world: CoreWorld, first: string, second: string) => {
   const firewall = scratch(world).listedFirewall as ReturnType<typeof createFirewall>;
-  expect(firewall.decisions().map((decision) => [decision.id, decision.request.kind, decision.lifetime, decision.effect, decision.byRule])).toEqual([
-    ['net-1', first, 'session', 'allow', false],
-    ['res-1', second, 'always', 'deny', false],
+  expect(firewall.decisions().map((decision) => [decision.id, decision.request.kind, decision.lifetime, decision.effect])).toEqual([
+    ['net-1', first, 'session', 'allow'],
+    ['res-1', second, 'always', 'deny'],
   ]);
 });
 

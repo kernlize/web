@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import { NEVER } from 'rxjs';
   import { openReviewedMember, type StackGrantMember } from './stack-grants';
   import type { GrantChoices } from '@kernlize/ui-model';
   import type { Booted, MountPlan, Session, StorageLike } from './contract';
@@ -63,7 +64,9 @@
   // Messages are read only once the user has asked for them: watching from sign-in would have a signer asked to open mail nobody looked for.
   let asked = $state(false);
   let desk = $state<HTMLElement | null>(null);
-  const profile = observe(kernl.guard.profile$, kernl.guard.config.profile);
+  // A host may build the shell with no guard; it then shows no guard button or panel (D-086).
+  const guard = kernl.guard;
+  const profile = observe(guard?.profile$ ?? NEVER, guard?.setting ?? null);
   $effect(() => profile.stop);
   const media = observe(kernl.media.sessions$, []);
   $effect(() => media.stop);
@@ -292,8 +295,8 @@
       <InspectorPanel win={inspectedWindow} {traffic} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'info' && infoWindow}
       <AppletInfo {kernl} summary={infoWindow.plan.summary} onperson={showPerson} onopen={openLauncher} onclose={() => (overlay = null)} />
-    {:else if overlay?.kind === 'guard'}
-      <GuardPanel {kernl} {guardLog} {windows} onclose={() => (overlay = null)} />
+    {:else if overlay?.kind === 'guard' && guard}
+      <GuardPanel {guard} {guardLog} {windows} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'firewall'}
       <FirewallPanel {kernl} {windows} {onproblem} onclose={() => (overlay = null)} />
     {:else if overlay?.kind === 'downloads'}
