@@ -2,9 +2,10 @@ import type { Page } from '@playwright/test';
 import { matchFilters, type Filter } from 'nostr-tools';
 import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
 import { expect, test } from './fixtures';
-import { installSignerExtension, signApplet } from './live-network';
+import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from './live-network';
 
 const RELAY = 'wss://relay.napplet.soy';
+const RELAY_HOST = new URL(RELAY).hostname;
 const BLOBS = 'https://blobs.test';
 const proofs = process.env.KERNL_PROOFS_DIR;
 
@@ -42,7 +43,7 @@ test('a live stack larger than the admission queue opens every selected applet',
   await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
-  await page.getByRole('button', { name: 'Open 17 of the 17 in Large stack, installing the rest' }).click();
+  await page.getByRole('button', { name: 'Open all 17 applets in Large stack' }).click();
   await page.getByRole('button', { name: 'Open all 17' }).click();
   await expect(page.locator('section.window[data-status="running"]')).toHaveCount(17);
   await expect(page.locator('iframe[data-window-id]')).toHaveCount(17);
@@ -83,14 +84,14 @@ test('only the live stack being opened says it is opening, and the others keep t
   await page.getByRole('button', { name: /^Browser extension/ }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('tab', { name: 'Stacks' }).click();
-  const alpha = page.getByRole('button', { name: 'Open 1 of the 1 in Alpha, installing the rest' });
-  const beta = page.getByRole('button', { name: 'Open 2 of the 2 in Beta, installing the rest' });
-  await expect(alpha).toHaveText('Open all');
-  await expect(beta).toHaveText('Open all');
+  const alpha = page.getByRole('button', { name: 'Open the applet in Alpha' });
+  const beta = page.getByRole('button', { name: 'Open all 2 applets in Beta' });
+  await expect(alpha).toHaveText('Open it');
+  await expect(beta).toHaveText('Open all 2');
 
   await beta.click();
   await expect(beta).toHaveText('Opening…');
-  await expect(alpha).toHaveText('Open all');
+  await expect(alpha).toHaveText('Open it');
   await expect(alpha).toBeDisabled();
   await proof(page, '01-one-stack-opening');
 
@@ -98,7 +99,55 @@ test('only the live stack being opened says it is opening, and the others keep t
   const review = page.getByRole('article');
   await expect(review).toContainText('Beta');
   await review.getByRole('button', { name: 'Back' }).click();
-  await expect(alpha).toHaveText('Open all');
-  await expect(beta).toHaveText('Open all');
+  await expect(alpha).toHaveText('Open it');
+  await expect(beta).toHaveText('Open all 2');
   await expect(beta).toBeEnabled();
+});
+
+async function openInstallableStack(page: Page) {
+  const notes = signApplet({ servers: [BLOBS], title: 'Notes', requires: [], optional: [] });
+  const profiles = signApplet({ servers: [BLOBS], title: 'Profiles', requires: [], optional: [], html: '<!doctype html><title>Profiles</title>' });
+  const members = [notes, profiles].map(({ pubkey }) => `35129:${pubkey}:feed`);
+  const stack = finalizeEvent({
+    kind: 30267,
+    created_at: 1_790_000_000,
+    content: '',
+    tags: [['d', 'basics'], ['title', 'Basics'], ...members.map((address) => ['a', address, RELAY]), ['start', members[0]!]],
+  }, generateSecretKey());
+  const relays = { ...generalRelays('empty'), [RELAY_HOST]: 'holds', 'relay.ditto.pub': 'empty', 'relay.nostr.com': 'empty' } as const;
+  const network = await fakeNetwork(page, [notes, profiles], relays, { [new URL(BLOBS).hostname]: 'has' }, [stack]);
+  await installSignerExtension(page);
+  await page.goto('/app/');
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await page.getByRole('tab', { name: 'Stacks' }).click();
+  return { notes, profiles, network };
+}
+
+async function installedInYours(page: Page) {
+  await page.getByRole('tab', { name: 'Yours' }).click();
+  return page.locator('section.shell-section', { has: page.getByRole('heading', { name: 'Installed' }) }).getByRole('heading', { level: 4 });
+}
+
+test('installing a live stack puts every member in Yours without opening a window', async ({ page }) => {
+  const { notes, profiles, network } = await openInstallableStack(page);
+  await page.getByRole('button', { name: 'Install all 2 applets in Basics without opening any' }).click();
+  await expect(page.getByRole('status')).toContainText('2 applets are installed.');
+  expect(network.lookups).toContain(RELAY_HOST);
+  expect([...network.blobRequests].sort()).toEqual([`${BLOBS}/${notes.hash}`, `${BLOBS}/${profiles.hash}`].sort());
+  await expect(await installedInYours(page)).toHaveText(['Notes', 'Profiles']);
+  await expect(page.locator('section.window[data-status]')).toHaveCount(0);
+});
+
+test('installing one live stack member puts only that member in Yours without opening a window', async ({ page }) => {
+  const { profiles, network } = await openInstallableStack(page);
+  await page.getByRole('button', { name: 'Show applets' }).click();
+  const members = page.getByRole('list', { name: 'Applets in Basics' });
+  const support = members.getByRole('listitem').filter({ has: page.getByRole('checkbox', { checked: false }) });
+  await support.getByRole('button', { name: 'Install feed without opening it' }).click();
+  await expect(page.getByRole('status')).toContainText('Profiles is installed.');
+  expect(network.lookups).toContain(RELAY_HOST);
+  expect(network.blobRequests).toEqual([`${BLOBS}/${profiles.hash}`]);
+  await expect(await installedInYours(page)).toHaveText(['Profiles']);
+  await expect(page.locator('section.window[data-status]')).toHaveCount(0);
 });

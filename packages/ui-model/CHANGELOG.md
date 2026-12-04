@@ -1,5 +1,16 @@
 # @kernlize/ui-model
 
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [c84bf12]
+- Updated dependencies [35aaaa8]
+  - @kernlize/guard@0.5.0
+  - @kernlize/kernel@0.9.0
+  - @kernlize/modules@0.7.0
+  - @kernlize/messaging@0.4.2
+
 ## 0.6.0
 
 ### Minor Changes

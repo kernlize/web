@@ -1,5 +1,6 @@
 import { createRelayEventResult, type RelayEventResult, type ServiceHandler } from '@kehto/runtime';
-import { createOutboxService, type StreamingOutboxRouter } from '@kehto/services';
+import type { StreamingOutboxRouter } from '@kehto/services';
+import { createInspectedOutboxService } from './outbox-diagnostics.js';
 import type { createOutboxEventCache } from './outbox-event-cache.js';
 
 type OutboxEventCache = ReturnType<typeof createOutboxEventCache>;
@@ -116,7 +117,7 @@ export function createCachedOutboxService(options: OutboxReads): ServiceHandler 
     pending.delete(windowId);
   }
 
-  const service = createOutboxService({
+  const service = createInspectedOutboxService({
     router: options.router,
     getReadRouter: () => dispatching ? subscriptionRouter(options, dispatching) : options.router,
     getQueryRouter: () => queryRouter(options),

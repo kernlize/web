@@ -132,3 +132,13 @@ Then('the inspector keeps {} as {}', (_world: TrafficWorld, payload: string) => 
   const [given, kept] = KEPT[payload] ?? [];
   expect(trimPayload(given)).toEqual(kept);
 });
+
+When('the inspector reads an Outbox reply with the shell detail {string}', (world: TrafficWorld, detail: string) => {
+  const message = { type: 'outbox.query.result', id: 'q', events: [], error: 'policy denied' };
+  world.row = entryOfMessage({ windowId: 'w1', direction: 'to-applet', via: 'port', at: 1, type: message.type, error: message.error, message, detail }, 1);
+});
+
+Then('the inspector shows the shell detail {string} separately from the reply', (world: TrafficWorld, detail: string) => {
+  expect(world.row?.detail).toBe(detail);
+  expect(world.row?.payload).toEqual({ type: 'outbox.query.result', id: 'q', events: [], error: 'policy denied' });
+});
