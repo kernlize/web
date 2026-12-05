@@ -3,7 +3,7 @@ import { createSigport, type Sigport } from '@sigport/core';
 import type { StorageLike } from '../contract';
 import type { SignerModule } from './contract';
 import { ADAPTERS, APP, sigportSigner } from './sigport';
-import { KERNL_STRINGS, KERNL_SKIN } from './sigport-skin';
+import { KERNL_PARTS, KERNL_STRINGS } from './sigport-skin';
 
 let shared: { storage: StorageLike; sigport: Sigport } | undefined;
 
@@ -36,7 +36,8 @@ export const sigportPanelSigner: SignerModule = {
         manualPairing: true,
         motion: 'none',
       });
-      panel.setAttribute('style', KERNL_SKIN);
+      panel.className = 'kernl';
+      if (!document.getElementById('sigport-kernl-skin')) document.head.append(Object.assign(document.createElement('style'), { id: 'sigport-kernl-skin', textContent: KERNL_PARTS }));
       panel.addEventListener('sigport-signin', signedIn);
       target.append(panel);
       void context;
