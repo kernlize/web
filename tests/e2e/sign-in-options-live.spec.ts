@@ -60,7 +60,7 @@ function byName(baseURL: string | undefined, signer: string): string {
   return url.href;
 }
 
-for (const signer of ['kernl', 'sigport'] as const) {
+for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 'sigport-panel']) as const) {
   test.describe(`through the ${signer} signer`, () => {
     test('the preview offers itself and pairs with nobody', async ({ page }) => {
       await page.goto(`${base}/app/?preview=1&signer=${signer}`);

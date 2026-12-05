@@ -163,6 +163,11 @@
   const remembered = $derived(accounts.value.filter((account) => account.type !== THROWAWAY_IDENTITY_TYPE));
 </script>
 
+{#if signer.screen}
+  <section class="signin" data-signer={signer.id}>
+    <div class="signer-screen" {@attach (target) => signer.screen?.(target, { kernl, mode }, adopt)}></div>
+  </section>
+{:else}
 <section class="signin" aria-labelledby="signin-title" data-signer={signer.id}>
   <div class="card">
     <p class="label">kernl</p>
@@ -244,6 +249,7 @@
     {#if error}<p class="shell-error" role="alert">{error}</p>{/if}
   </div>
 </section>
+{/if}
 
 <style>
   /* The shell root hides overflow, so the screen is exactly its height and scrolls itself (D-084). */

@@ -55,7 +55,7 @@ export const okx = (): Adapter =>
     connect: () => OkxIdentity.connect(),
   });
 
-const ADAPTERS: readonly Adapter[] = [
+export const ADAPTERS: readonly Adapter[] = [
   extension({ apps: false }),
   remote({ apps: false }),
   metamask(SNAP_OPTIONS),
@@ -70,7 +70,7 @@ const ADAPTERS: readonly Adapter[] = [
 type RemotePool = NonNullable<RemoteOptions['pool']>;
 
 /** How kernl introduces itself to a signer app, as kernl's own pairing code does. */
-const APP = (): AppInfo => {
+export const APP = (): AppInfo => {
   const url = (globalThis as { location?: Location }).location?.origin;
   return { name: 'kernl', ...(url ? { url } : {}) };
 };
