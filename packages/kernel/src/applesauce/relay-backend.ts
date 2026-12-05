@@ -1,10 +1,10 @@
-import { lastValueFrom, toArray } from 'rxjs';
+import { lastValueFrom, map, toArray } from 'rxjs';
 import { normalizeURL } from 'applesauce-core/helpers';
 import { createRelayPoolService, type DmRelayPool, type RelayPoolServiceOptions } from '@kehto/services';
 import type { RelayOperationPlan, RelayPlanningServiceHandler } from '@kehto/runtime';
 import type { NappletMessage, NostrEvent, NostrFilter } from '@napplet/core';
 import type { RelayTiers } from '../types.js';
-import { asFilters, selectRelayTier, subscribeWithEose, type ApplesaucePool } from './relay-hooks.js';
+import { asFilters, readRelayMessages, selectRelayTier, subscribeWithEose, type ApplesaucePool } from './relay-hooks.js';
 
 /** The relay-pool shape kehto's outbox router consumes. Declared structurally so core needs no extra import. */
 export interface OutboxRelayPoolLike {
@@ -171,4 +171,38 @@ export function createOutboxRelayPool(pool: ApplesaucePool): OutboxRelayPoolLike
     publish: (event, relayUrls) => publishTo(pool, relayUrls, event),
     isAvailable: () => true,
   };
+}
+
+/** Retain connection evidence on a delivery, not on a relay URL or signed event ID (D-090). */
+export function createObservedOutboxRelayPool(pool: ApplesaucePool) {
+  const sources = new WeakMap<NostrEvent, string>();
+  const fallback = createOutboxRelayPool(pool);
+  const relayPool: OutboxRelayPoolLike = {
+    ...fallback,
+    subscribe(filters, relays, callback) {
+      // The ordinary pool's liveness path may replace the connection after opening the read.
+      if (pool.liveness?.length || !pool.group) return fallback.subscribe(filters, relays, callback);
+      const group = pool.group(relays);
+      const connections = new Map(group.relays.map((relay) => [relay.url.replace(/\/$/, ''), relay]));
+      const messages = group.req(asFilters(filters)).pipe(map((message) => {
+        if (message.type !== 'EVENT') return message;
+        const source = message.from.replace(/\/$/, '');
+        if (!isUnauthenticated(connections.get(source))) return message;
+        const event = { ...message.event };
+        sources.set(event, source);
+        return { ...message, event };
+      }));
+      return readRelayMessages(messages, relays, callback);
+    },
+  };
+  return { relayPool, sourceOf: (event: NostrEvent) => sources.get(event) };
+}
+
+function isUnauthenticated(connection: { readonly authentications$?: { readonly value: unknown } } | undefined): boolean {
+  try {
+    const state = connection?.authentications$?.value;
+    return !!state && Object.getPrototypeOf(state) === Object.prototype && Object.keys(state).length === 0;
+  } catch {
+    return false;
+  }
 }

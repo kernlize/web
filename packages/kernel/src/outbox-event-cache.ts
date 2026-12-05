@@ -31,9 +31,11 @@ function publicRelay(url: string): string | undefined {
   return PUBLIC_RELAYS.has(normalized) ? normalized : undefined;
 }
 
-function matchesPublicFilter(filter: Filters[number], event: NostrEvent): boolean {
-  // Reads always match locally. A live subscription has already applied its relay-only extensions.
-  return filter.kinds!.includes(event.kind) && (!supportedFilter(filter) || matchesEvent(asFilters([filter])[0]!, event));
+function livePredicate(filter: Filters[number]): Filters[number] | undefined {
+  if (supportedFilter(filter)) return filter;
+  // Search is evaluated by the relay. Unknown extensions or unbounded local predicates cannot vouch for admission.
+  const { search, ...local } = filter as Filters[number] & { search?: unknown };
+  return typeof search === 'string' && supportedFilter(local) ? local : undefined;
 }
 
 function plannedRelays(plan: OutboxRelayPlan): Set<string> {
@@ -128,6 +130,7 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
     if (relays.size === 0 || filters.length > MAX_FILTERS || (authors?.length ?? 0) > MAX_FILTER_VALUES) return undefined;
     const publicFilters = filters.filter((filter) => Array.isArray(filter.kinds) && filter.kinds.some((kind) => PUBLIC_KINDS.has(kind)));
     if (publicFilters.length === 0) return undefined;
+    const predicates = asFilters(publicFilters.flatMap((filter) => livePredicate(filter) ?? []));
     const understood = filters.filter(supportedFilter);
     const supported = asFilters(publicFilters.filter((filter) => understood.includes(filter)));
     const limited = filters.some((filter) => filter.limit !== undefined);
@@ -203,13 +206,13 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
           return replayMemory();
         });
       },
-      observe(result: RelayEventResult, canObserve: (relay: string) => boolean): void {
+      observe(result: RelayEventResult, source: string | undefined): void {
         const event = signedFields(result.event);
         const [url, ...extra] = result.sidecar?.relayHints ?? [];
         const relay = url && publicRelay(url);
         if (!relay || extra.length !== 0 || !relays.has(relay) || !PUBLIC_KINDS.has(event.kind)) return;
-        if (!canObserve(relay) || !matchesAuthor(event)) return;
-        if (!publicFilters.some((filter) => matchesPublicFilter(filter, event))) return;
+        if (!source || publicRelay(source) !== relay || !matchesAuthor(event)) return;
+        if (!predicates.some((filter) => filter.kinds!.includes(event.kind) && matchesEvent(filter, event))) return;
         if (JSON.stringify(event).length > MAX_EVENT_CHARS || !verifyEvent(event)) return;
         if (!durable) remember(signedFields(event), relay);
         else void durable.observe(signedFields(event), relay, identity).catch(() => {

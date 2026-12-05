@@ -177,3 +177,23 @@ Feature: Approved Outbox reads reuse public events
     Given the old browser Outbox cache has an observation without an identity
     When the same tab reopens its Outbox cache
     Then the unscoped observation is not available
+
+  Scenario Outline: Missing or private connection evidence does not stop live delivery
+    Given an open Outbox subscription with <connection>
+    When its subscribed connection sends a public note
+    Then the live note arrives but is not replayed by a later read
+
+    Examples:
+      | connection                                  |
+      | an authenticated connection replaced in the pool |
+      | a connection without authentication telemetry |
+
+  Scenario: An identity change retires an already open Outbox subscription
+    Given an open Outbox subscription with an unauthenticated connection
+    When the identity changes after the live relay opens
+    Then the live relay is released and the subscription closes exactly once
+
+  Scenario: A relay-only filter does not bypass its local bounds or borrow them from another filter
+    Given a public note delivered on a mixed subscription matches no single filter's local bounds
+    When its applet subscribes to notes on "wss://nos.lol"
+    Then no cached Outbox event is sent

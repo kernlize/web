@@ -1,5 +1,6 @@
 import type { EventStore } from 'applesauce-core';
-import { normalizeRelayUrl, verifyEvent } from 'applesauce-core/helpers';
+import type { Observable } from 'rxjs';
+import { verifyEvent } from 'applesauce-core/helpers';
 import type { AuthHooks } from '@kehto/shell';
 import type { ServiceHandler, ServiceRegistry, Signer } from '@kehto/runtime';
 import {
@@ -31,7 +32,7 @@ import type { AskChannel } from './asks/channel.js';
 import { appletLinkTarget, type AppletLinkPointer } from './applets/link.js';
 import { createKernlMedia, type KernlMedia } from './media/kernl-media.js';
 import type { ApplesaucePool } from './applesauce/relay-hooks.js';
-import { createAppletRelayService, createOutboxRelayPool } from './applesauce/relay-backend.js';
+import { createAppletRelayService, createObservedOutboxRelayPool, createOutboxRelayPool } from './applesauce/relay-backend.js';
 import { createIdentityProviders, type IdentityProviders, type RelayPermissions } from './applesauce/identity-providers.js';
 import { createOutboxEventCache } from './outbox-event-cache.js';
 import { createInspectedOutboxService } from './outbox-diagnostics.js';
@@ -73,6 +74,8 @@ export interface KernlServiceDeps {
   readonly eventStore: EventStore;
   /** Opt into the separate public-tree Outbox observation cache. */
   readonly cacheOutboxReads?: boolean;
+  /** Changes to the shell identity; retire live Outbox reads even while a relay is silent. */
+  readonly identityChanges$?: Observable<string | null>;
   /** Per-author wait when planning an Outbox read or publish; defaults to {@link OUTBOX_RELAY_LOOKUP_MS}. */
   readonly outboxRelayLookupMs?: number;
   /** `getUserPubkey` lets the identity service name a read-only account, which has no signer. */
@@ -329,8 +332,9 @@ function publishingPubkey(auth: KernlServiceDeps['auth']): string {
 }
 
 function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
+  const observed = deps.cacheOutboxReads ? createObservedOutboxRelayPool(deps.pool) : undefined;
   const router = createRelayPoolOutboxRouter({
-    relayPool: createOutboxRelayPool(deps.pool),
+    relayPool: observed?.relayPool ?? createOutboxRelayPool(deps.pool),
     fallbackRelays: [...deps.tiers.get().super],
     async loadRelayLists(pubkeys) {
       // Every author is asked at once: one slow list must not add its budget to the next.
@@ -354,15 +358,13 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
     verifyEvent: (event) => verifyEvent(event),
   });
   const accepting = acceptAnyRelay(router) as typeof router;
-  if (!deps.cacheOutboxReads) return createInspectedOutboxService({ router: accepting });
+  if (!observed) return createInspectedOutboxService({ router: accepting });
   return createCachedOutboxService({
     router: accepting,
     cache: createOutboxEventCache(deps.host.outboxCacheStorage, deps.host.outboxCache),
     getIdentity: () => deps.auth.getUserPubkey?.() ?? null,
-    canObserve(relay) {
-      const state = deps.pool.relays?.get(normalizeRelayUrl(relay));
-      return state !== undefined && Object.keys(state.authentications$.value).length === 0;
-    },
+    sourceOf: observed.sourceOf,
+    ...(deps.identityChanges$ ? { identityChanges$: deps.identityChanges$ } : {}),
   });
 }
 

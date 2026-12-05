@@ -6,7 +6,6 @@ import { createOutboxEventCache } from './outbox-event-cache.js';
 import type { OutboxCacheBacking, OutboxCacheRecord } from './types.js';
 
 const IDENTITY = 'observer';
-const canObserve = () => true;
 const RELAY = 'wss://nos.lol';
 const PLAN: OutboxRelayPlan = { relays: [RELAY], source: 'policy' };
 const FILTER = { kinds: [31971] };
@@ -32,7 +31,7 @@ describe('the public Outbox observation cache', () => {
   it('matches bounded filters and never guesses about unsupported filters', () => {
     const { cache } = store();
     const event = sign();
-    open(cache).observe(result(event, [`${RELAY}/`]), canObserve);
+    open(cache).observe(result(event, [`${RELAY}/`]), RELAY);
     expect(open(cache, [{ ...FILTER, limit: 0 }]).replay()).toEqual([]);
     expect(open(cache, [{ ...FILTER, since: 1234, until: 1234, limit: 1, ids: [event.id] }]).replay()).toEqual([result(JSON.parse(JSON.stringify(event)), [RELAY])]);
     expect(open(cache, [{ ...FILTER, until: 0 }]).replay()).toEqual([]);
@@ -48,11 +47,11 @@ describe('the public Outbox observation cache', () => {
     const { cache } = store();
     const observation = open(cache);
     const event = sign();
-    observation.observe(result(event), canObserve);
-    observation.observe(result(event, [RELAY, 'wss://relay.routstr.com']), canObserve);
-    observation.observe(result(sign(31971, 'x'.repeat(18_000)), [RELAY]), canObserve);
+    observation.observe(result(event), RELAY);
+    observation.observe(result(event, [RELAY, 'wss://relay.routstr.com']), RELAY);
+    observation.observe(result(sign(31971, 'x'.repeat(18_000)), [RELAY]), RELAY);
     expect(observation.replay()).toEqual([]);
-    observation.observe(result(event, [RELAY]), canObserve);
+    observation.observe(result(event, [RELAY]), RELAY);
     expect(open(cache, [{ kinds: [5] }])).toBeUndefined();
     expect(replayIds(await observation.replay())).toEqual([event.id]);
     cache.persist();
@@ -62,10 +61,10 @@ describe('the public Outbox observation cache', () => {
     const { cache } = store();
     const observation = open(cache);
     const sameTime = [sign(31971, 'A'), sign(31971, 'B')];
-    for (const event of sameTime) observation.observe(result(event, [RELAY]), canObserve);
+    for (const event of sameTime) observation.observe(result(event, [RELAY]), RELAY);
     const [winner] = sameTime.map((event) => event.id).sort();
     expect(replayIds(await open(cache, [{ ...FILTER, limit: 1 }]).replay())).toEqual([winner]);
-    for (let index = 0; index < 129; index++) observation.observe(result(sign(31971, `${index}`), [RELAY]), canObserve);
+    for (let index = 0; index < 129; index++) observation.observe(result(sign(31971, `${index}`), [RELAY]), RELAY);
     expect(open(cache, [{ ...FILTER, limit: 256 }]).replay()).toHaveLength(128);
     cache.persist();
   });
@@ -91,7 +90,7 @@ describe('the public Outbox observation cache', () => {
 it('keeps observations in memory when the host offers no session backing', () => {
   const cache = createOutboxEventCache();
   const event = sign();
-  open(cache).observe(result(event, [RELAY]), canObserve);
+  open(cache).observe(result(event, [RELAY]), RELAY);
   expect(open(cache).replay()).toHaveLength(1);
   cache.persist();
   expect(open(createOutboxEventCache()).replay()).toEqual([]);
@@ -125,7 +124,17 @@ it.each(['read', 'write'])('falls back to memory after a durable %s failure', as
   const sub = open(cache);
   const event = sign();
   expect(await sub.replay()).toEqual([]);
-  sub.observe(result(event, [RELAY]), canObserve);
+  sub.observe(result(event, [RELAY]), RELAY);
   await vi.waitFor(async () => expect(replayIds(await sub.replay())).toEqual([event.id]));
   expect(records).toEqual([]);
+});
+
+it('does not accept unknown extensions or unbounded local predicates for cache fills', () => {
+  const { cache } = store();
+  const event = sign();
+  const delivery = result(event, [RELAY]);
+  open(cache, [{ ...FILTER, extension: 'unknown' } as typeof FILTER]).observe(delivery, RELAY);
+  open(cache, [{ ...FILTER, search: 'valid search', authors: Array(257).fill(event.pubkey) }]).observe(delivery, RELAY);
+  open(cache).observe(delivery, 'wss://relay.routstr.com');
+  expect(open(cache).replay()).toEqual([]);
 });

@@ -1,3 +1,5 @@
+import { Subject } from 'rxjs';
+import type { OutboxCacheBacking } from './types.js';
 import { createRelayEventResultWithHints, type RelayEventResult, type ServiceRuntimeContext } from '@kehto/runtime';
 import type { OutboxRelayPlan, StreamingOutboxRouter } from '@kehto/services';
 import { finalizeEvent } from 'applesauce-core/helpers';
@@ -7,7 +9,7 @@ import { createOutboxEventCache } from './outbox-event-cache.js';
 import { createCachedOutboxService } from './outbox-reads.js';
 
 const IDENTITY = 'observer';
-const identityHooks = { getIdentity: () => IDENTITY, canObserve: () => true };
+const identityHooks = { getIdentity: () => IDENTITY, sourceOf: () => 'wss://nos.lol' };
 
 it('bounds deduplication state and ignores a callback that arrives after close', async () => {
   const relay = 'wss://nos.lol';
@@ -29,13 +31,17 @@ it('bounds deduplication state and ignores a callback that arrives after close',
   service.onRegistered?.({ authorizeOperation: async (_window, _operation, _requirements, execute) => ({ status: 'executed', value: await execute(signal) }) } as ServiceRuntimeContext);
   service.handleMessage('w', { type: 'outbox.subscribe', subId: 'tree', filters: [{ kinds: [31971] }] } as NappletMessage, send);
   await vi.waitFor(() => expect(deliver).toBeTypeOf('function'));
-  // This is a router double: signature admission belongs to the router, not this lifecycle guard.
-  for (let i = 0; i < 513; i++) deliver!(createRelayEventResultWithHints({ ...event, id: String(i) }, [relay]));
+  const events = Array.from({ length: 513 }, (_, i) => finalizeEvent({ kind: 31971, content: String(i), tags: [], created_at: 1 }, new Uint8Array(32).fill(1)));
+  for (const item of events) deliver!(createRelayEventResultWithHints(item, [relay]));
   expect(send).toHaveBeenCalledTimes(513);
+  deliver!(createRelayEventResultWithHints(events[0]!, [relay]));
+  expect(send).toHaveBeenCalledTimes(513);
+  deliver!(createRelayEventResultWithHints(events[512]!, [relay]));
+  expect(send).toHaveBeenCalledTimes(514);
   service.handleMessage('w', { type: 'outbox.close', subId: 'tree' } as NappletMessage, send);
   deliver!(createRelayEventResultWithHints(event, [relay]));
   expect(close).toHaveBeenCalledOnce();
-  expect(send).toHaveBeenCalledTimes(514);
+  expect(send).toHaveBeenCalledTimes(515);
   service.onUnregistered?.();
 });
 
@@ -44,7 +50,7 @@ it.each(['unsupported limited filter', 'empty cache', 'policy denied'] as const)
   const tree = { kinds: [31971] };
   const cache = createOutboxEventCache();
   const cached = finalizeEvent({ kind: 31971, content: '', tags: [], created_at: 1 }, new Uint8Array(32).fill(1));
-  if (reason !== 'empty cache') cache.open([tree], plan, undefined, IDENTITY)!.observe(createRelayEventResultWithHints(cached, plan.relays), identityHooks.canObserve);
+  if (reason !== 'empty cache') cache.open([tree], plan, undefined, IDENTITY)!.observe(createRelayEventResultWithHints(cached, plan.relays), plan.relays[0]);
   const reply = reason === 'policy denied' ? { events: [], error: 'policy denied' as const } : { events: [], incomplete: true };
   const router = { async planRead() { return plan; }, async queryWithPlan() { return reply; } };
   const service = createCachedOutboxService({ ...identityHooks, router: router as StreamingOutboxRouter, cache });
@@ -148,4 +154,62 @@ it('does not deliver a denial that arrives after closing a pending read', async 
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(send).not.toHaveBeenCalled();
   expect(router.subscribeWithPlan).not.toHaveBeenCalled();
+});
+
+it.each(['before approval', 'before opening', 'during replay', 'on a late live event'] as const)('retire reads on an identity change %s', async (when) => {
+  const plan: OutboxRelayPlan = { relays: ['wss://nos.lol'], source: 'policy' };
+  const event = finalizeEvent({ kind: 31971, content: '', tags: [], created_at: 1 }, new Uint8Array(32).fill(1));
+  const { resolve, promise } = Promise.withResolvers<void>();
+  const { resolve: approve, promise: approval } = Promise.withResolvers<void>();
+  const closed = vi.fn();
+  const send = vi.fn();
+  const changes = new Subject<string | null>();
+  let identity = IDENTITY;
+  const swap = () => { identity = 'other'; };
+  let eventSink: ((result: RelayEventResult) => void) | undefined;
+  const visit = vi.fn(async (visitor: Parameters<OutboxCacheBacking['visit']>[0]) => {
+    visitor({ event, identity: IDENTITY, relays: plan.relays });
+    await promise;
+  });
+  const cache = createOutboxEventCache(undefined, { visit, async observe() {}, close() {} });
+  const router = {
+    async planRead() { return plan; },
+    subscribeWithPlan: vi.fn<NonNullable<StreamingOutboxRouter['subscribeWithPlan']>>((_filters, _plan, sink) => {
+      eventSink = sink.event;
+      return { close: closed };
+    }),
+  };
+  const service = createCachedOutboxService({ ...identityHooks, router: router as unknown as StreamingOutboxRouter, cache, getIdentity: () => identity, identityChanges$: changes });
+  const authorizeOperation = vi.fn(async (_w, _o, _r, execute) => {
+    if (when === 'before approval') await approval;
+    return { status: 'executed', value: await execute(new AbortController().signal) };
+  });
+  service.onRegistered?.({ authorizeOperation } as unknown as ServiceRuntimeContext);
+  if (when !== 'before opening') resolve();
+  service.handleMessage('w', { type: 'outbox.subscribe', subId: 'live', filters: [{ kinds: [31971] }] } as NappletMessage, (message) => {
+    if (message.type === 'outbox.event' && when === 'during replay') swap();
+    send(message);
+  });
+  if (when === 'before approval') {
+    await vi.waitFor(() => expect(authorizeOperation).toHaveBeenCalledOnce());
+    changes.next(IDENTITY);
+    swap();
+    changes.next(identity);
+    approve();
+  }
+  if (when === 'before opening') {
+    await vi.waitFor(() => expect(visit).toHaveBeenCalledOnce());
+    swap();
+    resolve();
+  }
+  if (when === 'on a late live event') {
+    await vi.waitFor(() => expect(eventSink).toBeTypeOf('function'));
+    swap();
+    eventSink!(createRelayEventResultWithHints(event, plan.relays));
+  }
+  await vi.waitFor(() => expect(send).toHaveBeenLastCalledWith({ type: 'outbox.closed', subId: 'live', reason: 'policy denied' }));
+  expect(send.mock.calls.filter(([message]) => message.type === 'outbox.closed')).toHaveLength(1);
+  expect(closed).toHaveBeenCalledTimes(when === 'on a late live event' ? 1 : 0);
+  service.onUnregistered?.();
+  expect(changes.observed).toBe(false);
 });
