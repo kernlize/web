@@ -92,7 +92,7 @@
     display: grid;
     gap: 2px;
     min-width: 0;
-    line-height: 1.1;
+    line-height: 1.4;
   }
 
   .labels small, .labels span {

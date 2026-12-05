@@ -270,7 +270,7 @@
     max-width: 100%;
   }
 
-  .compact :global(.window-tab) {
+  .compact .window-tabs :global(.window-tab) {
     max-width: 100%;
   }
 
