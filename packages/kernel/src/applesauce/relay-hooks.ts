@@ -1,4 +1,4 @@
-import type { RelayPool, RelayPoolOptions } from 'applesauce-relay';
+import type { Relay, RelayPool, RelayPoolOptions } from 'applesauce-relay';
 import { normalizeRelayUrl, type Filter } from 'applesauce-core/helpers';
 import type { NappletMessageTarget, RelayPoolHooks, RelayPoolLike } from '@kehto/shell';
 import type { NostrEvent, NostrFilter } from '@napplet/core';
@@ -6,7 +6,10 @@ import { NAPPLET_KINDS } from '@kehto/nip/5d';
 import type { RelayTiers } from '../types.js';
 
 /** The slice of applesauce's `RelayPool` kernl adapts. Narrow so tests can supply a fake. */
-export type ApplesaucePool = Pick<RelayPool, 'req' | 'request' | 'publish'>;
+export type ApplesaucePool = Pick<RelayPool, 'req' | 'request' | 'publish'> & {
+  /** Outbox caches only observations whose connection has not attempted relay authentication. */
+  readonly relays?: ReadonlyMap<string, { readonly authentications$: Pick<Relay['authentications$'], 'value'> }>;
+};
 
 /**
  * How the shell's own pool redials a relay that refused the connection.

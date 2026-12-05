@@ -1156,7 +1156,7 @@ This supersedes D-004's package list.
 
 ## D-069 · Approved Outbox reads can replay shared public tree observations
 
-**Superseded by [D-087](#d-087).**
+**Superseded by D-090.**
 
 **Context.** The shell event cache (D-030) accelerates replaceable lookups and the catalogue. An Outbox read has a different authority: kehto plans the relays for an applet and runs the read only after approval (D-056). The event alone does not tell the shell which relay supplied it. kehto’s planned Outbox query attaches the plan’s relay URLs, not the relay that actually supplied each event. Replaying the shell’s event cache or persisting those query hints would erase that distinction.
 
@@ -1417,13 +1417,12 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** Low in code: the setting is one module (`packages/kernel/src/guard/setting.ts`) and the pipeline's bypass is a null check per layer. Making the guard floor again would mean amending `SOUL.md`.
 
+## D-090 · Outbox replay requires the same identity and an approved source relay
 
-## D-087 · Queries and subscriptions fill one shared Outbox event cache
+**Context.** D-069 limited the events and relays eligible for Outbox replay but shared their observations across identities. A matching signature does not establish that a relay would serve the event to another identity. kehto 0.36 reports actual relay URLs on streaming results; its planned query hints still list the whole plan.
 
-**Context.** D-069 cached a small set of tree kinds from three relays. A one-shot query could read that cache but could not fill it because its hints name the relay plan, not each event’s observed source. General feed reads could not reuse it.
+**Decision.** Only signed profiles, notes, follows and the original public tree kinds, received on a live Outbox subscription from one of D-069’s public relays, may populate the cache. The pool must show that the source connection has no relay authentication attempt; missing connection state is not evidence that a read was unauthenticated. Store each observation under the active identity at the start of the read and its observed relay. A replay still requires its own approved read, matching filters and an observed relay in its current plan. Do not warm the cache from query results unless a future kehto router supplies actual per-event source attribution. Queries still wait for their relays and merge eligible matches. Applet operations and the read limits from D-069 are unchanged.
 
-**Decision.** Both live Outbox queries and subscriptions save verified signed events by ID, without relay metadata. Only kinds 20000–29999 are excluded by kind. Existing record-size, replay and storage bounds still apply. Replay requires approval, matching filters and author hints, but not a relay match. The cache stays tab-local and shared across identities and applets. The live reply keeps its own hints and status; a cached event never claims a relay. Kind 5 is eligible, without applying deletions. The browser backing keeps its existing tab and byte accounting; old IndexedDB records can still be read without their relay metadata.
+**Consequences.** An identity cannot replay another identity’s observations, even on the same approved relay. Gift wraps, private group messages, off-list relay events and observations on connections that have attempted authentication stay live-only. Anonymous sessions skip this cache. Browser records are keyed by tab, identity and event ID; unscoped records are discarded on upgrade. A custom backing that omits the identity still works as a host but those records never replay. Neither cache replay nor a cached source hint proves that a relay still serves an event today.
 
-**Consequences.** A cache hit can reflect an earlier read under a different identity, even when the present relays would not serve it. Queries still wait for live results before merging. Subscriptions can replay first. There are no new applet grants or changes to the protocol envelopes. Host backings now implement `observe(event)`.
-
-**Reversal cost.** Restoring relay-scoped replay would require discarding source-less entries and observing actual relay provenance again.
+**Reversal cost.** Low. The cache is optional and its records are not authoritative. Removing the acceleration leaves normal network reads, relay authorization and application wire messages unchanged. Restoring sharing across identities would require re-establishing the access boundary, not just changing a storage key.

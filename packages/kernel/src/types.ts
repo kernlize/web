@@ -371,14 +371,17 @@ export interface HandlerChoice {
   readonly remember: boolean;
 }
 
-/** One signed Outbox event, without relay provenance. */
+/** One signed Outbox event and the relays on which this host observed it. */
 export interface OutboxCacheRecord {
   readonly event: NostrEvent;
+  readonly relays: readonly string[];
+  /** The shell identity that observed the event. Unscoped records are not replayed. */
+  readonly identity?: string;
 }
 
 /**
- * Optional backing for shared Outbox events in this session. Approved reads recheck filters
- * and signatures. Never share a tab’s cache namespace with another tab.
+ * Optional backing for public Outbox observations in this session. Replay always rechecks filters,
+ * approved relays, signatures and the active identity. Never share a tab's namespace with another tab.
  *
  * @example
  * ```ts
@@ -388,8 +391,8 @@ export interface OutboxCacheRecord {
 export interface OutboxCacheBacking {
   /** Visit records by descending creation time, then ascending event id. Stop when the visitor returns false. */
   visit(visitor: (record: OutboxCacheRecord) => boolean): Promise<void>;
-  /** Upsert a verified, non-ephemeral event from a live Outbox read. */
-  observe(event: NostrEvent): Promise<void>;
+  /** Upsert one observation, keyed by identity and event ID; do not combine relays across identities. */
+  observe(event: NostrEvent, relay: string, identity?: string): Promise<void>;
   /** Release this page's access without deleting its storage. */
   close(): void;
 }

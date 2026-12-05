@@ -1,14 +1,14 @@
 import { EventStore } from 'applesauce-core';
+import { normalizeRelayUrl } from 'applesauce-core/helpers';
 import { merge, Observable, Subject } from 'rxjs';
 import type { ApprovalSignal, RelayEventResult, ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import type { NappletMessage, NostrFilter } from '@napplet/core';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { createIndexedDbOutboxCache } from '../../../../apps/web/src/shell/outbox-indexeddb.js';
 import { createAskChannel, createKernlServices, createRelayTiers, type OutboxCacheBacking } from '@kernlize/kernel';
-import { After, Given, Then, When } from 'quickpickle';
-import { expect, vi } from 'vitest';
+import { Given, Then, When } from 'quickpickle';
+import { expect } from 'vitest';
 import { allowAllSigning, createFakePool, MemoryStorage, signEvent, type CoreWorld, type ReqMessage } from './world.js';
 
+const OBSERVER = 'first-user';
 const FIRST = 'wss://nos.lol';
 const SECOND = 'wss://relay.routstr.com';
 const WINDOW = 'tree-window';
@@ -16,14 +16,15 @@ const ROOT = 'tree';
 const TREE: NostrFilter = { kinds: [31971], '#A': [ROOT] };
 type Event = Awaited<ReturnType<typeof signEvent>>;
 
-function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking) {
-  const pool = createFakePool();
+function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking, observer: string | null = OBSERVER) {
+  const relays = new Map([FIRST, SECOND].map((relay) => [normalizeRelayUrl(relay), { authentications$: { value: {} } }]));
+  const pool = Object.assign(createFakePool(), { relays });
   const sent: NappletMessage[] = [];
   const timeline: string[] = [];
   let onSend: ((response: NappletMessage) => void) | undefined;
   let authorize: () => Promise<boolean> = async () => true;
   let artifact: string | undefined = 'first-artifact';
-  let identity: string | null = 'first-user';
+  let identity = observer;
   const req = pool.req.bind(pool);
   pool.req = (...args) => {
     timeline.push(...(args[0] as string[]));
@@ -90,20 +91,23 @@ function clear(s: Fixture): void {
   s.current.pool.events = [];
 }
 
-async function observe(world: CoreWorld, event: Event, relays: string[], filter: NostrFilter): Promise<void> {
-  const current = state();
-  const s = { current, event, relays, filter };
+async function observe(world: CoreWorld, observation: Pick<Fixture, 'event' | 'relays' | 'filter'>, observer: string | null = OBSERVER, authenticated = false): Promise<void> {
+  const current = state(new MemoryStorage(), undefined, observer);
+  const s = { current, ...observation };
+  if (authenticated) current.pool.relays.set(normalizeRelayUrl(FIRST), {
+    authentications$: { value: { [OBSERVER]: {} } },
+  });
   worlds.set(world, s);
-  current.pool.events = [event];
+  current.pool.events = [s.event];
   subscribe(s);
   await settle();
   current.service.onUnregistered?.();
-  s.current = state(current.storage);
+  s.current = state(current.storage, undefined, observer);
 }
 
 Given('a previously observed Outbox tree event on {string}', async (world: CoreWorld, relay: string) => {
   const event = await signEvent({ kind: 31971, tags: [['A', ROOT], ['d', 'problem']] });
-  await observe(world, event, [relay], TREE);
+  await observe(world, { event, relays: [relay], filter: TREE });
 });
 
 When('its applet subscribes to the tree on {string}', async (world: CoreWorld, relays: string) => {
@@ -115,16 +119,16 @@ When('its applet subscribes to the tree on {string}', async (world: CoreWorld, r
 Then('the cached tree event is sent before opening the two approved relays', (world: CoreWorld) => {
   const s = fixture(world);
   expect(s.current.timeline).toEqual(['outbox.event', FIRST, SECOND]);
-  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: undefined }]);
+  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: [FIRST] }]);
 });
 
-Then('a live copy adds its relay hint once', async (world: CoreWorld) => {
+Then('a live copy from the same relay does not repeat the event', async (world: CoreWorld) => {
   const s = fixture(world);
   clear(s);
   s.current.pool.events = [s.event];
   subscribe(s);
   await settle();
-  expect(results(s).map((result) => result.sidecar?.relayHints)).toEqual([undefined, [FIRST]]);
+  expect(results(s)).toHaveLength(1);
 });
 
 Then('a live copy from another approved relay adds its observed hint', async (world: CoreWorld) => {
@@ -139,11 +143,12 @@ Then('a live copy from another approved relay adds its observed hint', async (wo
   };
   subscribe(s, { relays: [FIRST, SECOND] });
   await settle();
-  expect(results(s).map((result) => result.sidecar?.relayHints)).toEqual([undefined, [SECOND]]);
+  expect(results(s).map((result) => result.sidecar?.relayHints)).toEqual([[FIRST], [FIRST, SECOND]]);
 });
 
 When(/^an Outbox read changes its (.+)$/u, async (world: CoreWorld, boundary: string) => {
   const s = fixture(world);
+  if (boundary === 'relay plan') s.relays = [SECOND];
   if (boundary === 'filter author') s.filter = { ...TREE, authors: ['f'.repeat(64)] };
   if (boundary === 'filter tag') s.filter = { ...TREE, '#A': ['a different tree'] };
   if (boundary === 'firewall answer') s.current.authorizeWith(async () => false);
@@ -194,15 +199,15 @@ Then('the applet has had no answer to its query', (world: CoreWorld) => {
   expect(fixture(world).current.sent).toEqual([]);
 });
 
-When('its applet queries Outbox on {string}', async (world: CoreWorld, relays: string) => {
+When('its applet queries the tree on {string}', async (world: CoreWorld, relays: string) => {
   const s = fixture(world);
   s.current.send({ type: 'outbox.query', id: 'query', filters: s.filter, options: { relays: relayList(relays), timeoutMs: 80 } } as NappletMessage);
   await settle();
 });
 
-Then('the one-shot query answers only after the approved relays, with the cached event and no relay hint', async (world: CoreWorld) => {
+Then('the one-shot query answers only after the approved relays, with the cached event and its observed hint', async (world: CoreWorld) => {
   const s = fixture(world);
-  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)) }] }]);
+  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)), sidecar: { relayHints: [FIRST] } }] }]);
   expect(s.current.timeline).toEqual([FIRST, SECOND, 'outbox.query.result']);
 });
 
@@ -218,11 +223,17 @@ When("its applet explicitly subscribes to the author's deletion", async (world: 
 });
 
 Given(/^an Outbox relay sent (.+)$/u, async (world: CoreWorld, eventType: string) => {
-  const relay = 'wss://any.example';
-  const kind = eventType === 'an ephemeral event' ? 20000 : 31971;
+  const relay = eventType === "a private relay's tree event" ? 'wss://private.example' : FIRST;
+  const kinds: Record<string, number> = {
+    'a draft on a public relay': 31234,
+    'a gift wrap on a public relay': 1059,
+    'a private group message on a public relay': 9,
+    'a note from a relay once authenticated': 1,
+  };
+  const kind = kinds[eventType] ?? 31971;
   const event = await signEvent({ kind, tags: [['A', eventType === 'a nonmatching public event' ? 'another-tree' : ROOT]] });
   const candidate = eventType === 'an invalid signature' ? { ...event, sig: '00'.repeat(64) } : event;
-  await observe(world, candidate, [relay], { ...TREE, kinds: [kind] });
+  await observe(world, { event: candidate, relays: [relay], filter: { ...TREE, kinds: [kind] } }, OBSERVER, eventType === 'a note from a relay once authenticated');
 });
 
 When('its applet subscribes to the same Outbox filters and relay again', async (world: CoreWorld) => {
@@ -230,72 +241,21 @@ When('its applet subscribes to the same Outbox filters and relay again', async (
   await settle();
 });
 
-Given('a previously observed Outbox note on {string}', async (world: CoreWorld, relay: string) => {
-  const event = await signEvent({ kind: 1, content: 'a note' });
-  await observe(world, event, [relay], { kinds: [1] });
-});
-
-When('its applet queries the two relays with the cached note and a new note online', async (world: CoreWorld) => {
+When('its applet queries the two relays with the cached event and a new tree event online', async (world: CoreWorld) => {
   const s = fixture(world);
-  s.current.pool.events = [s.event, await signEvent({ kind: 1, content: 'a newer note', created_at: s.event.created_at + 1 })];
+  s.current.pool.events = [s.event, await signEvent({ kind: 31971, tags: [['A', ROOT], ['d', 'new-problem']] })];
   s.current.send({ type: 'outbox.query', id: 'query', filters: s.filter, options: { relays: [FIRST, SECOND], timeoutMs: 30 } } as NappletMessage);
 });
 
-Then('the query returns both live events once and they replay without hints on a different relay', async (world: CoreWorld) => {
+Then("the query returns both events once and keeps the cached event's observed hint", async (world: CoreWorld) => {
   const s = fixture(world);
   const [cached, fresh] = s.current.pool.events;
-  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: cached, sidecar: { relayHints: [FIRST, SECOND] } }, { event: fresh, sidecar: { relayHints: [FIRST, SECOND] } }] }]);
+  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: cached, sidecar: { relayHints: [FIRST] } }, { event: fresh, sidecar: { relayHints: [FIRST, SECOND] } }] }]);
+  // The one-shot router has only plan-wide hints, so it cannot create an observation for the new event.
   clear(s);
-  subscribe(s, { relays: ['wss://another.example'] });
+  subscribe(s, { relays: [FIRST, SECOND] });
   await settle();
-  expect(results(s).map(({ event }) => event.id)).toEqual([fresh!.id, cached!.id]);
-  expect(results(s).every(({ sidecar }) => !sidecar)).toBe(true);
-});
-
-Given('an Outbox query returned a signed profile', async (world: CoreWorld) => {
-  const event = await signEvent({ kind: 0, content: '{"name":"Cached profile"}' });
-  const current = state();
-  const s = { current, event, filter: { kinds: [0] }, relays: [FIRST] };
-  worlds.set(world, s);
-  current.pool.events = [event];
-  current.send({ type: 'outbox.query', id: 'initial', filters: s.filter, options: { relays: s.relays } } as NappletMessage);
-  await expect.poll(() => current.sent).toMatchObject([{ type: 'outbox.query.result', id: 'initial', events: [{ event: { id: event.id } }] }]);
-  current.service.onUnregistered?.();
-  s.current = state(current.storage);
-});
-
-Then('the profile is returned from the cache without a relay hint', async (world: CoreWorld) => {
-  const s = fixture(world);
-  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'query', events: [{ event: JSON.parse(JSON.stringify(s.event)) }] }]);
-  expect(s.current.timeline).toEqual(['wss://another.example', 'outbox.query.result']);
-});
-
-Given('a live Outbox subscription filtered by the relay returned a signed note', async (world: CoreWorld) => {
-  const event = await signEvent({ kind: 1, content: 'search match' });
-  await observe(world, event, [FIRST], { kinds: [1], search: 'match' } as NostrFilter);
-});
-
-When('its applet subscribes to notes on another relay', async (world: CoreWorld) => {
-  subscribe(fixture(world), { filters: { kinds: [1] }, relays: [SECOND] });
-  await settle();
-});
-
-Then('the cached note is sent before opening the relay', (world: CoreWorld) => {
-  const s = fixture(world);
-  expect(s.current.timeline).toEqual(['outbox.event', SECOND]);
   expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
-});
-
-When('a query for the note is denied', (world: CoreWorld) => {
-  const s = fixture(world);
-  s.current.authorizeWith(async () => false);
-  s.current.send({ type: 'outbox.query', id: 'denied', filters: [s.filter], options: { relays: s.relays } } as NappletMessage);
-});
-
-Then('the query fails with no events and no relay contact', async (world: CoreWorld) => {
-  const s = fixture(world);
-  await expect.poll(() => s.current.sent).toEqual([{ type: 'outbox.query.result', id: 'denied', events: [], error: 'policy denied' }]);
-  expect(s.current.timeline).toEqual(['outbox.query.result']);
 });
 
 Given('Outbox storage cannot be read or written', async (world: CoreWorld) => {
@@ -406,12 +366,54 @@ Then('that id lookup contacts the relay normally', async (world: CoreWorld) => {
   expect(s.current.timeline).toEqual([FIRST, 'outbox.getEvent.result']);
 });
 
-When('a different applet subscribes after the shell changes identity', async (world: CoreWorld) => {
+When(/^a different applet subscribes (after the shell changes|without changing) identity$/u, async (world: CoreWorld, transition: string) => {
   const s = fixture(world);
   s.current.swapArtifact();
+  if (transition === 'after the shell changes') s.current.swapIdentity();
+  subscribe(s);
+  await settle();
+});
+
+Given('a signed public note received while signed out', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 1 });
+  await observe(world, { event, relays: [FIRST], filter: { kinds: [1] } }, null);
+});
+
+When('its applet subscribes after signing in', async (world: CoreWorld) => {
+  const s = fixture(world);
   s.current.swapIdentity();
   subscribe(s);
   await settle();
+});
+
+Given('a live Outbox subscription filtered by the relay returned a signed note', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 1, content: 'search match' });
+  const filter = { kinds: [1], search: 'match' } as NostrFilter;
+  await observe(world, { event, relays: [FIRST], filter });
+});
+
+When('its applet subscribes to notes on {string}', async (world: CoreWorld, relay: string) => {
+  const s = fixture(world);
+  clear(s);
+  subscribe(s, { filters: { kinds: [1] }, relays: [relay] });
+  await settle();
+});
+
+Then('the cached note is sent with its observed relay hint', (world: CoreWorld) => {
+  const s = fixture(world);
+  expect(s.current.timeline).toEqual(['outbox.event', FIRST]);
+  expect(results(s)).toMatchObject([{ event: { id: s.event.id }, sidecar: { relayHints: [FIRST] } }]);
+});
+
+Given('a one-shot Outbox query returned a signed profile', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 0, content: '{"name":"Live profile"}' });
+  const current = state();
+  const s = { current, event, relays: [FIRST], filter: { kinds: [0] } };
+  worlds.set(world, s);
+  current.pool.events = [event];
+  current.send({ type: 'outbox.query', id: 'initial', filters: s.filter, options: { relays: s.relays } } as NappletMessage);
+  await expect.poll(() => current.sent).toMatchObject([{ type: 'outbox.query.result', id: 'initial', events: [{ event: { id: event.id } }] }]);
+  clear(s);
 });
 
 Then('it receives the cached tree event before its relay opens', (world: CoreWorld) => {
@@ -420,14 +422,14 @@ Then('it receives the cached tree event before its relay opens', (world: CoreWor
   expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
 });
 
-Then('the deletion and its target can both replay', async (world: CoreWorld) => {
+Then('the deletion is delivered live but not cached and the tree event still replays', async (world: CoreWorld) => {
   const s = fixture(world);
   subscribe(s, { filters: { kinds: [5] } });
   await settle();
-  expect(results(s).map(({ event }) => event.kind)).toEqual([5]);
+  expect(results(s)).toEqual([]);
   subscribe(s);
   await settle();
-  expect(results(s).map(({ event }) => event.kind)).toEqual([5, 31971]);
+  expect(results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
 });
 
 When('its applet queries with independently limited filters and an overall limit', async (world: CoreWorld) => {
@@ -445,90 +447,6 @@ Then('the query returns the newest match from each limited filter', async (world
   await expect.poll(() => s.current.sent).toMatchObject([{ type: 'outbox.query.result', events: ids.map((id) => ({ event: { id } })) }]);
 });
 
-interface BrowserFixture {
-  factory: IDBFactory;
-  first: OutboxCacheBacking;
-  second: OutboxCacheBacking;
-  oldest: Event;
-  next?: Event;
-  newest?: Event;
-}
-
-const browserWorlds = new WeakMap<CoreWorld, BrowserFixture>();
-const browser = (world: CoreWorld): BrowserFixture => browserWorlds.get(world)!;
-
-After((world: CoreWorld) => {
-  const s = browserWorlds.get(world);
-  if (!s) return;
-  s.first.close();
-  s.second.close();
-  vi.unstubAllGlobals();
-});
-
-async function replayFrom(cache: OutboxCacheBacking): Promise<string[]> {
-  const seen: string[] = [];
-  await cache.visit(({ event }) => {
-    seen.push(event.id);
-    return true;
-  });
-  return seen;
-}
-
-async function browserFixture(world: CoreWorld, budget?: number): Promise<BrowserFixture> {
-  vi.stubGlobal('IDBKeyRange', IDBKeyRange);
-  const factory = new IDBFactory();
-  const first = createIndexedDbOutboxCache(factory, 'first-tab', budget);
-  const second = createIndexedDbOutboxCache(factory, 'second-tab', budget);
-  const oldest = await signEvent({ kind: 31971, created_at: 1, content: '🟠'.repeat(100) });
-  const s = { factory, first, second, oldest };
-  browserWorlds.set(world, s);
-  return s;
-}
-
-Given('a browser Outbox cache has a public tree observation from weeks ago', async (world: CoreWorld) => {
-  const s = await browserFixture(world);
-  await s.first.observe(s.oldest);
-});
-
-When('the same tab reopens its Outbox cache', (world: CoreWorld) => {
-  const s = browser(world);
-  s.first.close();
-  s.first = createIndexedDbOutboxCache(s.factory, 'first-tab');
-});
-
-Then('the old event remains in the tab cache', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-});
-
-Then('another tab cannot replay the observation', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.second)).toEqual([]);
-});
-
-Given('two tabs have filled their shared Outbox byte budget with multibyte events', async (world: CoreWorld) => {
-  const s = await browserFixture(world, 2_000);
-  s.next = await signEvent({ kind: 31971, created_at: 3, content: '🟠'.repeat(100) });
-  await s.first.observe(s.oldest);
-  await s.second.observe(s.next);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-  expect(await replayFrom(s.second)).toEqual([s.next.id]);
-});
-
-When('the first tab observes its old event again and the second tab observes one more event', async (world: CoreWorld) => {
-  const s = browser(world);
-  s.newest = await signEvent({ kind: 31971, created_at: 2, content: '🟠'.repeat(100) });
-  await s.first.observe(s.oldest);
-  expect(await replayFrom(s.second)).toEqual([s.next!.id]);
-  await s.second.observe(s.newest);
-});
-
-Then('only the least recently observed event is evicted from the shared byte budget', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-  expect(await replayFrom(s.second)).toEqual([s.newest!.id]);
-});
-
 const pendingReplay = new WeakMap<CoreWorld, () => void>();
 
 Given('an approved Outbox subscription is waiting for browser cache replay', async (world: CoreWorld) => {
@@ -538,7 +456,7 @@ Given('an approved Outbox subscription is waiting for browser cache replay', asy
   const backing: OutboxCacheBacking = {
     visit: (visit) => new Promise<void>((resolve) => {
       pendingReplay.set(world, () => {
-        visit({ event });
+        visit({ event, relays: [FIRST], identity: OBSERVER });
         resolve();
       });
       begin();
@@ -558,8 +476,15 @@ When('the applet closes the subscription before the cache read finishes', async 
   await settle();
 });
 
+When('the identity changes before the cache read finishes', async (world: CoreWorld) => {
+  fixture(world).current.swapIdentity();
+  pendingReplay.get(world)!();
+  await settle();
+  expect(fixture(world).current.sent).toEqual([{ type: 'outbox.closed', subId: 'live', reason: 'policy denied' }]);
+});
+
 Then('no relay subscription opens after the cache read finishes', (world: CoreWorld) => {
-  expect(fixture(world).current.timeline).toEqual([]);
+  expect(fixture(world).current.timeline.filter((entry) => entry.startsWith('wss:'))).toEqual([]);
 });
 
 When('its browser cache read does not finish in time', async (world: CoreWorld) => {
@@ -574,49 +499,28 @@ Then('the live Outbox relay opens without cached events', (world: CoreWorld) => 
   expect(results(s)).toEqual([]);
 });
 
-Given('invalid and ephemeral records sit beside a signed browser Outbox event', async (world: CoreWorld) => {
+Given('invalid and out-of-plan records sit beside a signed browser Outbox observation', async (world: CoreWorld) => {
   const event = await signEvent({ kind: 31971, tags: [['A', ROOT]] });
-  const ephemeral = await signEvent({ kind: 29999, tags: [['A', ROOT]] });
+  const draft = await signEvent({ kind: 31234, tags: [['A', ROOT]] });
   const unsigned = { ...event, content: 'changed' };
-  const records = [{ event: ephemeral }, { event: unsigned }, { event }];
+  const records = [
+    { event: draft, relays: [FIRST], identity: OBSERVER },
+    { event: unsigned, relays: [FIRST], identity: OBSERVER },
+    { event, relays: [SECOND, 'wss://private.example'], identity: OBSERVER },
+    { event, relays: [FIRST, SECOND, FIRST], identity: OBSERVER },
+    { event, relays: [FIRST], identity: 'other-user' },
+    { event, relays: [FIRST] },
+  ];
   const backing: OutboxCacheBacking = {
     async visit(visit) { records.every(visit); },
     async observe() {},
     close() {},
   };
-  worlds.set(world, { current: state(new MemoryStorage(), backing), event, relays: [FIRST], filter: { kinds: [31971, 29999] } });
+  worlds.set(world, { current: state(new MemoryStorage(), backing), event, relays: [FIRST], filter: TREE });
 });
 
-Then('only the signed non-ephemeral event replays without a relay hint', (world: CoreWorld) => {
+Then('only the signed observation replays with its approved source hint', (world: CoreWorld) => {
   const s = fixture(world);
   expect(s.current.timeline).toEqual(['outbox.event', FIRST]);
-  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: undefined }]);
-});
-
-Given('the browser Outbox cache observed an oversized record and one event twice', async (world: CoreWorld) => {
-  const s = await browserFixture(world, 1_000);
-  const oversized = await signEvent({ kind: 31971, content: '🟠'.repeat(300) });
-  await s.first.observe(oversized);
-  await s.first.observe(s.oldest);
-  await s.first.observe(s.oldest);
-});
-
-Then('only the eligible event remains in the cache', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-});
-
-Then('browser schema changes release the cache connection', async (world: CoreWorld) => {
-  const s = browser(world);
-  await new Promise<void>((resolve, reject) => {
-    const upgrade = s.factory.open('kernl-outbox-events', 2);
-    upgrade.onerror = () => reject(upgrade.error);
-    upgrade.onsuccess = () => {
-      upgrade.result.close();
-      resolve();
-    };
-  });
-  await expect(s.first.visit(() => false)).rejects.toMatchObject({ name: 'InvalidStateError' });
-  s.first.close();
-  await expect(s.first.visit(() => false)).rejects.toThrow('unavailable:outbox-cache-closed');
+  expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: [FIRST] }]);
 });

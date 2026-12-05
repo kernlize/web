@@ -2,4 +2,4 @@
 "@kernlize/kernel": minor
 ---
 
-Cache verified non-ephemeral events from both Outbox queries and subscriptions, across relay plans. The host backing now stores `event` records without relay provenance and takes `observe(event)` instead of `observe(event, relay)`.
+Scope Outbox cache observations to the active identity and the approved source relay. Live subscriptions can now cache public profiles, notes and follows on the existing public relay allowlist; one-shot queries can read but cannot populate the cache. The backing's existing two-argument methods remain type-compatible, but persistent backings must round-trip the observing `identity` (and key writes by identity and event ID) to retain replay. The stricter replay behavior is a breaking change and takes a minor bump while the package is on 0.x.

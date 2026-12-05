@@ -1,5 +1,5 @@
 import type { EventStore } from 'applesauce-core';
-import { verifyEvent } from 'applesauce-core/helpers';
+import { normalizeRelayUrl, verifyEvent } from 'applesauce-core/helpers';
 import type { AuthHooks } from '@kehto/shell';
 import type { ServiceHandler, ServiceRegistry, Signer } from '@kehto/runtime';
 import {
@@ -71,7 +71,7 @@ export interface KernlServiceDeps {
   readonly pool: ApplesaucePool;
   readonly tiers: RelayTiers;
   readonly eventStore: EventStore;
-  /** Opt into the separate shared Outbox event cache. */
+  /** Opt into the separate public-tree Outbox observation cache. */
   readonly cacheOutboxReads?: boolean;
   /** `getUserPubkey` lets the identity service name a read-only account, which has no signer. */
   readonly auth: Pick<AuthHooks, 'getSigner'> & Partial<Pick<AuthHooks, 'getUserPubkey'>>;
@@ -311,6 +311,11 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
   return createCachedOutboxService({
     router: accepting,
     cache: createOutboxEventCache(deps.host.outboxCacheStorage, deps.host.outboxCache),
+    getIdentity: () => deps.auth.getUserPubkey?.() ?? null,
+    canObserve(relay) {
+      const state = deps.pool.relays?.get(normalizeRelayUrl(relay));
+      return state !== undefined && Object.keys(state.authentications$.value).length === 0;
+    },
   });
 }
 
