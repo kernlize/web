@@ -5,6 +5,3 @@ packages:
   - docs
   - scrolls
 
-# sigport is not on npm yet; @sigport/core asks for @sigport/apps by name (vendor/sigport/README.md).
-overrides:
-  '@sigport/apps': file:vendor/sigport/sigport-apps-1.0.0.tgz
