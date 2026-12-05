@@ -104,7 +104,9 @@
 {/snippet}
 {#snippet launchAndTabs()}
   <div class="launch-and-tabs" class:populated={windows.listed.length > 0}>
-    <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{#if compact}<span class="launch-word">Open</span><span class="launch-plus" aria-hidden="true">+</span>{:else}Open an applet{/if}</button>
+    {#if !compact || !narrow || windows.listed.length > 0}
+      <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{#if compact}<span class="launch-word">Open</span><span class="launch-plus" aria-hidden="true">+</span>{:else}Open an applet{/if}</button>
+    {/if}
     {#if windows.listed.length}
       <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
         {#each windows.listed as win (win.id)}

@@ -35,17 +35,13 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
   const bar = page.locator('.status-bar');
-  const launch = bar.getByRole('button', { name: 'Open an applet' });
-  await expect(launch).toHaveAccessibleName('Open an applet');
+  // An empty phone keeps its one big launcher in the middle; the bar leaves the row to it.
+  const launch = page.locator('.empty').getByRole('button', { name: 'Open an applet' });
+  await expect(launch).toHaveText('Open an applet');
   await expect(launch).toBeInViewport({ ratio: 1 });
   await expect(page.locator('.empty p')).toBeHidden();
-  await expect(page.locator('.empty button')).toHaveCount(0);
+  await expect(bar.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
   await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveAttribute('aria-expanded', 'false');
-  // The launcher and its tabs stay on the wordmark's row, whatever the window size (D-084).
-  const row = async () => Promise.all(['.shell-wordmark', '.launch-and-tabs', '.compact-right'].map(async (selector) => (await bar.locator(selector).boundingBox())?.y ?? -1));
-  const [wordmarkY, launchY] = await row();
-  expect(Math.abs(wordmarkY - launchY)).toBeLessThanOrEqual(12);
-  expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(64);
   await expect(page.locator('.status-bar').getByText('preview', { exact: true })).toBeInViewport({ ratio: 1 });
   await noHorizontalOverflow(page, 'empty desktop');
 
@@ -58,14 +54,22 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
   expect(frame?.x).toBe(0);
   expect(frame?.width).toBe(390);
   await expect(page.getByRole('button', { name: 'Close Pulse' })).toBeInViewport({ ratio: 1 });
+  // The launcher and its tabs stay on the wordmark's row, whatever the window size (D-084).
+  const row = async () => Promise.all(['.shell-wordmark', '.launch-and-tabs', '.compact-right'].map(async (selector) => (await bar.locator(selector).boundingBox())?.y ?? -1));
+  const [wordmarkY, launchY] = await row();
+  expect(Math.abs(wordmarkY - launchY)).toBeLessThanOrEqual(12);
+  expect((await bar.boundingBox())?.height).toBeLessThanOrEqual(64);
+
   await noHorizontalOverflow(page, 'applet window');
 
   // The guard is a sheet and Settings is a window; on a phone both take the whole width.
   const menu = page.getByRole('button', { name: /^Menu/ });
   const tabs = bar.getByRole('list', { name: 'Open windows' });
+  const barLaunch = bar.getByRole('button', { name: 'Open an applet' });
+  await expect(barLaunch).toBeVisible();
   const pulse = tabs.getByRole('button', { name: 'Pulse' });
   await expect(pulse).toHaveAttribute('aria-current', 'true');
-  await launch.click();
+  await barLaunch.click();
   await page.getByRole('listitem').filter({ hasText: 'Notes' }).getByRole('button', { name: 'Open' }).click();
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(tabs.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'true');
@@ -107,7 +111,7 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
   const bar = page.locator('.status-bar');
-  await expect(page.locator('.empty button')).toHaveCount(0);
+  await expect(page.locator('.empty button')).toBeHidden();
   await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
   await expect(bar.getByText('Workspace 1', { exact: false })).toHaveCount(0);
   await bar.getByRole('button', { name: /^Menu/ }).click();
@@ -117,7 +121,7 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await sheet.getByRole('button', { name: 'Layout: floating' }).click();
   await expect(sheet).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
-  await expect(page.locator('.empty button')).toHaveCount(0);
+  await expect(page.locator('.empty button')).toBeHidden();
   await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Layout: tiled/ })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
