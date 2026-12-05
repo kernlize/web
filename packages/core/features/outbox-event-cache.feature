@@ -187,6 +187,7 @@ Feature: Approved Outbox reads reuse public events
       | connection                                  |
       | an authenticated connection replaced in the pool |
       | a connection without authentication telemetry |
+      | an observable-backed relay group |
 
   Scenario: An identity change retires an already open Outbox subscription
     Given an open Outbox subscription with an unauthenticated connection
@@ -197,3 +198,8 @@ Feature: Approved Outbox reads reuse public events
     Given a public note delivered on a mixed subscription matches no single filter's local bounds
     When its applet subscribes to notes on "wss://nos.lol"
     Then no cached Outbox event is sent
+
+  Scenario: The legacy live path closes its transport on identity change
+    Given an open Outbox subscription with a legacy router
+    When the identity changes after the live relay opens
+    Then the live relay is released and the subscription closes exactly once

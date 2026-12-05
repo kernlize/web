@@ -9,7 +9,7 @@ import { createOutboxEventCache } from './outbox-event-cache.js';
 import { createCachedOutboxService } from './outbox-reads.js';
 
 const IDENTITY = 'observer';
-const identityHooks = { getIdentity: () => IDENTITY, sourceOf: () => 'wss://nos.lol' };
+const identityHooks = { getIdentity: () => IDENTITY, identityChanges$: undefined, sourceOf: () => 'wss://nos.lol' };
 
 it('bounds deduplication state and ignores a callback that arrives after close', async () => {
   const relay = 'wss://nos.lol';
@@ -212,4 +212,35 @@ it.each(['before approval', 'before opening', 'during replay', 'on a late live e
   expect(closed).toHaveBeenCalledTimes(when === 'on a late live event' ? 1 : 0);
   service.onUnregistered?.();
   expect(changes.observed).toBe(false);
+});
+
+it.each(['after opening', 'while opening', 'on a late event without a notification', 'after the relay already closed'] as const)('releases the legacy transport exactly once when identity changes %s', (when) => {
+  const changes = new Subject<string | null>();
+  const close = vi.fn();
+  const send = vi.fn();
+  const event = finalizeEvent({ kind: 1, content: '', tags: [], created_at: 1 }, new Uint8Array(32).fill(1));
+  const result = createRelayEventResultWithHints(event, ['wss://nos.lol']);
+  let identity = IDENTITY;
+  let live: ((result: RelayEventResult) => void) | undefined;
+  const swap = () => { identity = 'other'; changes.next(identity); };
+  const router = { subscribe: vi.fn<StreamingOutboxRouter['subscribe']>((_filters, _options, sink) => {
+    live = sink.event;
+    close.mockImplementation(() => sink.closed('relay list unavailable'));
+    sink.event(result);
+    if (when === 'while opening') swap();
+    if (when === 'after the relay already closed') sink.closed('relay list unavailable');
+    return { close };
+  }) } as unknown as StreamingOutboxRouter;
+  const service = createCachedOutboxService({ ...identityHooks, router, getIdentity: () => identity, identityChanges$: changes, cache: createOutboxEventCache() });
+  service.onRegistered?.({} as ServiceRuntimeContext);
+  service.handleMessage('w', { type: 'outbox.subscribe', subId: 'live', filters: [{ kinds: [1] }] } as NappletMessage, send);
+  if (when === 'after opening' || when === 'after the relay already closed') swap();
+  if (when === 'on a late event without a notification') identity = 'other';
+  live!(result);
+  service.onWindowDestroyed?.('w');
+  service.onUnregistered?.();
+  expect(close).toHaveBeenCalledOnce();
+  expect(send.mock.calls.map(([message]) => message.type)).toEqual(['outbox.event', 'outbox.closed']);
+  const reason = when === 'after the relay already closed' ? 'relay list unavailable' : 'policy denied';
+  expect(send).toHaveBeenLastCalledWith({ type: 'outbox.closed', subId: 'live', reason });
 });

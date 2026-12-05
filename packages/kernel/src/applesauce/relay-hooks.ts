@@ -1,4 +1,4 @@
-import type { GroupReqMessage, RelayGroup, RelayPool, RelayPoolOptions } from 'applesauce-relay';
+import type { GroupReqMessage, Relay, RelayPool, RelayPoolOptions } from 'applesauce-relay';
 import { normalizeRelayUrl, type Filter } from 'applesauce-core/helpers';
 import type { NappletMessageTarget, RelayPoolHooks, RelayPoolLike } from '@kehto/shell';
 import type { NostrEvent, NostrFilter } from '@napplet/core';
@@ -10,10 +10,10 @@ import type { RelayTiers } from '../types.js';
 export type ApplesaucePool = Pick<RelayPool, 'req' | 'request' | 'publish'> & {
   /** Older adapters may expose a relay map without connection-level request evidence. */
   readonly relays?: ReadonlyMap<string, unknown>;
-  /** A static relay group can prove which connection delivered an Outbox event. */
-  readonly group?: (urls: string[]) => Pick<RelayGroup, 'req'> & {
-    readonly relays: readonly { readonly url: string; readonly authentications$?: { readonly value: unknown } }[];
-  };
+  /** A static relay group can supply the instance for a direct Outbox request. */
+  readonly group?: (urls: string[]) => { readonly relays: readonly (Pick<Relay, 'url' | 'req'> & {
+    readonly authentications$?: { readonly value: unknown };
+  })[] };
   /** Dynamic liveness pools keep their normal request path without cache fills. */
   readonly liveness?: readonly unknown[];
 };

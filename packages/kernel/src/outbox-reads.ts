@@ -23,7 +23,7 @@ interface OutboxReads {
   readonly cache: OutboxEventCache;
   readonly getIdentity: () => string | null;
   readonly sourceOf: (event: NostrEvent) => string | undefined;
-  readonly identityChanges$?: Observable<string | null>;
+  readonly identityChanges$: Observable<string | null> | undefined;
 }
 
 function stop(read: PendingRead): void {
@@ -31,6 +31,11 @@ function stop(read: PendingRead): void {
   const active = read.active;
   delete read.active;
   active?.close();
+}
+
+function track(read: PendingRead, active: Subscription): void {
+  if (read.closed) active.close();
+  else read.active = active;
 }
 
 function replayedSubscription(options: OutboxReads, pending: PendingRead, observation: ReturnType<OutboxEventCache['open']>, args: Parameters<PlannedSubscribe>, cached: RelayEventResult[]): Subscription | undefined {
@@ -77,6 +82,21 @@ function subscriptionRouter(options: OutboxReads, pending: PendingRead): Streami
   // Planning is per request. Author hints guide routing; don't replay anything beyond them.
   return {
     ...router,
+    subscribe(filters, readOptions, sink) {
+      pending.retire = () => sink.closed('policy denied');
+      const active = router.subscribe(filters, readOptions, {
+        closed(reason) {
+          if (!pending.closed) sink.closed(reason);
+        },
+        event(result) {
+          if (pending.closed) return;
+          if (options.getIdentity() !== pending.identity) return pending.retire?.();
+          sink.event(result);
+        },
+      });
+      track(pending, active);
+      return { close: () => stop(pending) };
+    },
     planRead(filters, readOptions) {
       authors = readOptions?.authors;
       return router.planRead!(filters, readOptions);
@@ -90,9 +110,7 @@ function subscriptionRouter(options: OutboxReads, pending: PendingRead): Streami
         if (pending.closed) return;
         if (!isCurrent()) return sink.closed('policy denied');
         const active = replayedSubscription(options, pending, observation, [filters, plan, sink], results);
-        if (!active) return;
-        if (pending.closed) active.close();
-        else pending.active = active;
+        if (active) track(pending, active);
       };
       if (Array.isArray(cached)) start(cached);
       else void cached.then(start).catch(() => {

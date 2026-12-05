@@ -364,7 +364,7 @@ function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {
     cache: createOutboxEventCache(deps.host.outboxCacheStorage, deps.host.outboxCache),
     getIdentity: () => deps.auth.getUserPubkey?.() ?? null,
     sourceOf: observed.sourceOf,
-    ...(deps.identityChanges$ ? { identityChanges$: deps.identityChanges$ } : {}),
+    identityChanges$: deps.identityChanges$,
   });
 }
 

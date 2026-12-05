@@ -1,4 +1,4 @@
-import { lastValueFrom, map, toArray } from 'rxjs';
+import { catchError, lastValueFrom, map, of, toArray } from 'rxjs';
 import { normalizeURL } from 'applesauce-core/helpers';
 import { createRelayPoolService, type DmRelayPool, type RelayPoolServiceOptions } from '@kehto/services';
 import type { RelayOperationPlan, RelayPlanningServiceHandler } from '@kehto/runtime';
@@ -180,27 +180,43 @@ export function createObservedOutboxRelayPool(pool: ApplesaucePool) {
   const relayPool: OutboxRelayPoolLike = {
     ...fallback,
     subscribe(filters, relays, callback) {
-      // The ordinary pool's liveness path may replace the connection after opening the read.
-      if (pool.liveness?.length || !pool.group) return fallback.subscribe(filters, relays, callback);
-      const group = pool.group(relays);
-      const connections = new Map(group.relays.map((relay) => [relay.url.replace(/\/$/, ''), relay]));
-      const messages = group.req(asFilters(filters)).pipe(map((message) => {
-        if (message.type !== 'EVENT') return message;
-        const source = message.from.replace(/\/$/, '');
-        if (!isUnauthenticated(connections.get(source))) return message;
-        const event = { ...message.event };
-        sources.set(event, source);
-        return { ...message, event };
-      }));
+      const direct = singleOutboxRequest(pool, relays);
+      if (!direct) return fallback.subscribe(filters, relays, callback);
+      const { connection, source, req } = direct;
+      // The connection itself owns this REQ; a group may change its members mid-read.
+      const messages = req(asFilters(filters)).pipe(
+        map((message) => {
+          if (message.type !== 'EVENT' || !isUnauthenticated(connection)) return message;
+          const event = { ...message.event };
+          sources.set(event, source);
+          return { ...message, event };
+        }),
+        catchError((error: unknown) => of({ type: 'ERROR' as const, from: source, error })),
+      );
       return readRelayMessages(messages, relays, callback);
     },
   };
   return { relayPool, sourceOf: (event: NostrEvent) => sources.get(event) };
 }
 
-function isUnauthenticated(connection: { readonly authentications$?: { readonly value: unknown } } | undefined): boolean {
+function singleOutboxRequest(pool: ApplesaucePool, relays: string[]) {
+  // Keep dynamic pools on their normal liveness path. Probe membership before opening any request.
   try {
-    const state = connection?.authentications$?.value;
+    if (pool.liveness?.length || relays.length !== 1) return undefined;
+    const members = pool.group?.(relays).relays;
+    if (members?.length !== 1) return undefined;
+    const connection = members[0]!;
+    const { req, url } = connection;
+    if (typeof req !== 'function' || normalizeURL(url) !== normalizeURL(relays[0]!)) return undefined;
+    return { connection, source: url, req: req.bind(connection) };
+  } catch {
+    return undefined;
+  }
+}
+
+function isUnauthenticated(connection: { readonly authentications$?: { readonly value: unknown } }): boolean {
+  try {
+    const state = connection.authentications$?.value;
     return !!state && Object.getPrototypeOf(state) === Object.prototype && Object.keys(state).length === 0;
   } catch {
     return false;

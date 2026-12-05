@@ -1,5 +1,6 @@
 import { EventStore } from 'applesauce-core';
 import { normalizeRelayUrl } from 'applesauce-core/helpers';
+import { RelayGroup, type RelayReqMessage } from 'applesauce-relay';
 import { BehaviorSubject, merge, Observable, Subject } from 'rxjs';
 import type { ApprovalSignal, RelayEventResult, ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import type { NappletMessage, NostrFilter } from '@napplet/core';
@@ -15,19 +16,15 @@ const WINDOW = 'tree-window';
 const ROOT = 'tree';
 const TREE: NostrFilter = { kinds: [31971], '#A': [ROOT] };
 type Event = Awaited<ReturnType<typeof signEvent>>;
-
-function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking, observer: string | null = OBSERVER) {
-  type Connection = { url: string; authentications$?: { value: unknown } };
-  const relays = new Map<string, Connection>([FIRST, SECOND].map((relay) => {
-    const url = normalizeRelayUrl(relay);
-    return [url, { url, authentications$: { value: {} } }];
-  }));
-  const pool = Object.assign(createFakePool(), {
-    relays,
-    group(urls: string[]) {
-      return { relays: urls.flatMap((url) => relays.get(normalizeRelayUrl(url)) ?? []), req: (filters: NostrFilter[]) => pool.req(urls, filters as never) };
-    },
-  });
+function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking, observer: string | null = OBSERVER, fallback: string[] = []) {
+  const mode = { observable: false };
+  const connect = (url: string, value?: object) => ({ url, authentications$: value && { value },
+    req: (filters: NostrFilter[]) => pool.req([url.replace(/\/$/, '')], filters as never) as Observable<RelayReqMessage> });
+  const relays = new Map([FIRST, SECOND].map((relay) => [normalizeRelayUrl(relay), connect(normalizeRelayUrl(relay), {})]));
+  const pool = Object.assign(createFakePool(), { relays, group(urls: string[]) {
+    if (mode.observable) return new RelayGroup(new Subject());
+    return { relays: urls.flatMap((url) => relays.get(normalizeRelayUrl(url)) ?? []) };
+  } });
   const sent: NappletMessage[] = [];
   const timeline: string[] = [];
   let onSend: ((response: NappletMessage) => void) | undefined;
@@ -41,7 +38,7 @@ function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking, 
   };
   const service = createKernlServices({
     pool,
-    tiers: createRelayTiers(storage, { super: [] }),
+    tiers: createRelayTiers(storage, { super: fallback }),
     eventStore: new EventStore(),
     cacheOutboxReads: true,
     auth: { getSigner: () => null, getUserPubkey: () => identity.value },
@@ -59,7 +56,7 @@ function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking, 
       : { status: 'denied' },
   } as ServiceRuntimeContext);
   return {
-    service, pool, sent, timeline, storage,
+    service, pool, sent, timeline, storage, connect, mode,
     onSendWith(next: typeof onSend) { onSend = next; },
     authorizeWith(fn: typeof authorize) { authorize = fn; },
     swapArtifact() { artifact = 'other-artifact'; },
@@ -104,9 +101,7 @@ function clear(s: Fixture): void {
 async function observe(world: CoreWorld, observation: Pick<Fixture, 'event' | 'relays' | 'filter'>, observer: string | null = OBSERVER, authenticated = false): Promise<void> {
   const current = state(new MemoryStorage(), undefined, observer);
   const s = { current, ...observation };
-  if (authenticated) current.pool.relays.set(normalizeRelayUrl(FIRST), {
-    url: normalizeRelayUrl(FIRST), authentications$: { value: { [OBSERVER]: {} } },
-  });
+  if (authenticated) current.pool.relays.set(normalizeRelayUrl(FIRST), current.connect(normalizeRelayUrl(FIRST), { [OBSERVER]: {} }));
   worlds.set(world, s);
   current.pool.events = [s.event];
   subscribe(s);
@@ -539,22 +534,23 @@ Then('only the signed observation replays with its approved source hint', (world
 });
 
 Given(/^an open Outbox subscription with (.+)$/u, async (world: CoreWorld, connection: string) => {
-  const current = state();
+  const legacy = connection === 'a legacy router';
+  const current = state(undefined, undefined, undefined, legacy ? [FIRST] : []);
   const event = await signEvent({ kind: 1, content: 'live public note' });
   const url = normalizeRelayUrl(FIRST);
   const s = { current, event, filter: { kinds: [1] }, relays: [FIRST], pushed: new Subject<ReqMessage>() };
   worlds.set(world, s);
-  if (connection !== 'an unauthenticated connection') {
-    const authenticated = connection === 'an authenticated connection replaced in the pool';
-    current.pool.relays.set(url, authenticated ? { url, authentications$: { value: { [OBSERVER]: {} } } } : { url });
-  }
+  const replaced = connection === 'an authenticated connection replaced in the pool';
+  if (replaced || connection === 'a connection without authentication telemetry') current.pool.relays.set(url, current.connect(url, replaced ? { [OBSERVER]: {} } : undefined));
+  if (legacy) current.service.onRegistered?.({} as ServiceRuntimeContext);
+  current.mode.observable = connection === 'an observable-backed relay group';
   const req = current.pool.req.bind(current.pool);
   current.pool.req = (...args) => merge(req(...args), s.pushed) as ReturnType<typeof req>;
-  subscribe(s);
+  if (legacy) current.send({ type: 'outbox.subscribe', subId: 'live', filters: s.filter } as NappletMessage);
+  else subscribe(s);
   await expect.poll(() => s.pushed.observed).toBe(true);
-  if (connection === 'an authenticated connection replaced in the pool') {
-    current.pool.relays.set(url, { url, authentications$: { value: {} } });
-  }
+  expect(current.pool.calls.filter(({ method }) => method === 'req')).toHaveLength(1);
+  if (replaced) current.pool.relays.set(url, current.connect(url, {}));
 });
 
 When('its subscribed connection sends a public note', async (world: CoreWorld) => {
