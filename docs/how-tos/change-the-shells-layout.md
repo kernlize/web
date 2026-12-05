@@ -6,6 +6,8 @@ To change more than the arrangement, such as how focus, stacking or minimising w
 
 ## In the shell
 
+On a narrow bar, open **Menu** to see Workspace, switch layouts, focus an open window or bring back one that is minimised: choose its name under **Minimised windows** when the dock cannot fit beside the other controls. The **preview** badge stays visible even when the menu is closed. The empty workspace has one **Open an applet** button in the centre. Once a window is open, use **Menu → Open an applet** to launch another. This changes only the controls, not the window arrangement.
+
 The bar's layout control shows the layout in use. Each click switches to the next one and wraps to the first:
 
 | Id | Shown as | Arrangement |

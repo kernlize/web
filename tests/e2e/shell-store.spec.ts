@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { nip19 } from 'nostr-tools';
 import shipped from '../../applets/samples/shipped/samples.json' with { type: 'json' };
-import { expect, test } from './fixtures';
+import { expect, restoreMinimised, test } from './fixtures';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
@@ -140,7 +140,7 @@ test('the store is a window like any other: inside the desktop, scrolled to its 
 
   await store.getByRole('button', { name: 'Minimise Applets' }).click();
   await expect(store).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Applets' }).click();
+  await restoreMinimised(page, 'Applets');
   await expect(store).toBeVisible();
   await store.getByRole('button', { name: 'Close Applets' }).click();
   await expect(store).toHaveCount(0);
