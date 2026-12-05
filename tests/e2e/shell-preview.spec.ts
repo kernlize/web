@@ -74,7 +74,7 @@ test('the preview asks before every publish, offering a timed answer for a routi
   await applet.getByRole('button', { name: 'Publish a note' }).click();
   const routine = page.getByRole('dialog', { name: 'Publish a post' });
   await expect(routine).toBeVisible();
-  await expect(routine.getByText('routine')).toBeVisible();
+  await expect(routine.locator('#consent-lines')).toContainText('Hello from a sample applet.');
   await expect(routine.getByRole('button', { name: /^Allow for \d+ minutes$/ })).toBeVisible();
   await routine.getByRole('button', { name: 'Allow', exact: true }).click();
   await expect(applet.locator('#log li').first()).toContainText('Note: done.');

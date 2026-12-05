@@ -14,7 +14,6 @@ import {
   privateDm,
   type AppletHandle,
   type AppletSummary,
-  type ConsentPrompt,
   type GuardFacade,
   type SignAnswer,
   type Kernl,
