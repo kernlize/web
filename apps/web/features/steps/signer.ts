@@ -9,6 +9,7 @@ import type { ShellKernl, StorageLike } from '../../src/shell/contract.ts';
 import { signerIdFor, type SignerId, type SignerModule, type SignerSession } from '../../src/shell/signers/index.ts';
 import { kernlSigner } from '../../src/shell/signers/kernl.ts';
 import { sigportPlan, sigportSigner } from '../../src/shell/signers/sigport.ts';
+import { sigportPanelSigner } from '../../src/shell/signers/sigport-panel.ts';
 
 interface SignerWorld {
   signerScope?: Record<string, unknown>;
@@ -17,7 +18,7 @@ interface SignerWorld {
   signerMade?: IAccount;
 }
 
-const SIGNERS: Readonly<Record<SignerId, SignerModule>> = { kernl: kernlSigner, sigport: sigportSigner };
+const SIGNERS: Readonly<Record<SignerId, SignerModule>> = { kernl: kernlSigner, sigport: sigportSigner, 'sigport-panel': sigportPanelSigner };
 
 /** Neither session reads the shell for the work these scenarios do: no relays, no people. */
 const session = (id: string): SignerSession => SIGNERS[id as SignerId].open({ kernl: {} as ShellKernl, mode: 'live' });
