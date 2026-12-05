@@ -12,22 +12,23 @@ export const KERNL_STRINGS = {
   waiting: 'Waiting for the signer to accept…',
 } as const;
 
-/** kernl's sign-in card drawn through the panel's parts; measured from the shell's own screen. */
+/** kernl's sign-in card drawn through the panel's parts: the same rules and custom properties as the shell's own screen, so both themes follow. */
 export const KERNL_PARTS = `
-sigport-signin.kernl { --sigport-font: "Bricolage Grotesque", "Helvetica Neue", Arial, sans-serif; --sigport-mono: var(--font-mono); --sigport-ink: var(--ink); --sigport-line: var(--line); --sigport-accent: var(--accent); --sigport-width: 544px; }
-sigport-signin.kernl::part(card) { background: rgb(252 250 244); border: 1px solid rgb(220 214 200); border-radius: 14px; padding: 36px; font-size: 17px; line-height: 1.55; }
-sigport-signin.kernl::part(title) { margin-top: 13px; font-size: 35.2px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
-sigport-signin.kernl::part(lede) { margin-top: 11px; margin-bottom: 2px; font-size: 22.4px; line-height: 1.45; color: rgb(94 91 83); }
+sigport-signin.kernl { --sigport-font: inherit; --sigport-mono: var(--font-mono); --sigport-ink: var(--ink); --sigport-muted: var(--ink-muted); --sigport-line: var(--line); --sigport-accent: var(--accent); --sigport-width: 34rem; }
+sigport-signin.kernl::part(card) { background: var(--bg-raised); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(1.25rem, 4vw, 2.25rem); font-size: 17px; line-height: 1.55; color: var(--ink); }
 sigport-signin.kernl::part(pane) { padding: 0; }
-sigport-signin.kernl::part(row) { padding: 9.6px 14.4px; gap: 12px; border-radius: 12px; border: 1px solid rgb(220 214 200); background: transparent; min-height: 68px; color: rgb(94 91 83); }
-sigport-signin.kernl::part(row-top) { background: rgb(154 91 0 / 0.1); border-color: rgb(154 91 0); color: rgb(21 23 27); }
-sigport-signin.kernl::part(row-likely) { background: rgb(245 241 232); border-color: rgb(189 182 166); color: rgb(21 23 27); }
-sigport-signin.kernl::part(row-dashed) { background: transparent; border: 1px dashed rgb(154 91 0 / 0.55); color: rgb(21 23 27); }
-sigport-signin.kernl::part(tile) { width: 34px; height: 34px; border-radius: 9px; background: rgb(252 250 244); color: rgb(94 91 83); }
-sigport-signin.kernl::part(tile-passkey) { background: rgb(21 23 27); color: rgb(245 241 232); }
-sigport-signin.kernl::part(item-toggle) { font-family: var(--font-mono); font-weight: 600; font-size: 14px; color: rgb(21 23 27); }
-sigport-signin.kernl::part(side) { border-color: rgb(189 182 166); background: transparent; }
-sigport-signin.kernl::part(tile-guest) { background: rgb(154 91 0); color: rgb(255 250 240); }
-sigport-signin.kernl::part(tile-remote) { background: rgb(222 199 233); color: rgb(192 138 245); }
-sigport-signin.kernl::part(tile-extension) { background: rgb(142 48 235); color: #fff; }
+sigport-signin.kernl::part(title) { margin-top: 13px; font-size: 35.2px; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+sigport-signin.kernl::part(lede) { margin-top: 11px; margin-bottom: 2px; font-size: 22.4px; line-height: 1.45; color: var(--ink-muted); }
+sigport-signin.kernl::part(row) { min-height: 3.75rem; padding: 0.6rem 0.9rem; gap: 0.75rem; border-radius: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line-strong); }
+sigport-signin.kernl::part(row-top) { background: var(--accent-soft); border-color: var(--accent); }
+sigport-signin.kernl::part(row-quiet) { background: transparent; border-color: var(--line); color: var(--ink-muted); }
+sigport-signin.kernl::part(row-dashed) { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); color: var(--ink); }
+sigport-signin.kernl::part(row-disabled) { opacity: 0.5; }
+sigport-signin.kernl::part(tile) { width: 2.125rem; height: 2.125rem; border-radius: 9px; background: var(--bg-raised); color: var(--ink-muted); }
+sigport-signin.kernl::part(tile-passkey) { background: var(--ink); color: var(--bg); }
+sigport-signin.kernl::part(tile-guest) { background: var(--accent); color: var(--accent-ink); }
+sigport-signin.kernl::part(tile-remote) { background: color-mix(in srgb, #8e30eb 22%, var(--bg)); color: #c08af5; }
+sigport-signin.kernl::part(tile-extension) { background: #8e30eb; color: #fff; }
+sigport-signin.kernl::part(item-toggle) { font-family: var(--font-mono); font-weight: 600; font-size: 14px; color: var(--ink); }
+sigport-signin.kernl::part(side) { border-color: var(--line-strong); background: transparent; }
 `;
