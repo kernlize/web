@@ -170,7 +170,7 @@ describe('the sigport signer', () => {
 
   it('keeps identities where kernl keeps them', () => {
     const entries = new Map<string, string>();
-    const accounts = sigportSigner.accounts!({ getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => void entries.set(key, value), removeItem: (key) => void entries.delete(key) });
+    const accounts = sigportSigner.accounts!({ getItem: (key) => entries.get(key) ?? null, setItem: (key, value) => void entries.set(key, value), removeItem: (key) => void entries.delete(key) }, 'live');
     accounts.addAccount(ReadonlyAccount.fromPubkey(PUBKEY));
     expect(JSON.parse(entries.get('kernl:accounts:v1') ?? '[]')).toEqual([expect.objectContaining({ type: 'readonly', pubkey: PUBKEY })]);
   });

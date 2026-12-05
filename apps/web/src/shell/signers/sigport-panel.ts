@@ -1,6 +1,7 @@
 import type { IAccount } from 'applesauce-accounts';
 import { createSigport, type Sigport } from '@sigport/core';
-import type { StorageLike } from '../contract';
+import { guest } from '@sigport/core/adapters/guest';
+import type { BootMode, StorageLike } from '../contract';
 import type { SignerModule } from './contract';
 import { ADAPTERS, APP, sigportSigner } from './sigport';
 import { KERNL_PARTS, KERNL_STRINGS } from './sigport-skin';
@@ -8,8 +9,10 @@ import { KERNL_PARTS, KERNL_STRINGS } from './sigport-skin';
 let shared: { storage: StorageLike; sigport: Sigport } | undefined;
 
 /** One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in through it. */
-function session(storage: StorageLike): Sigport {
-  if (shared?.storage !== storage) shared = { storage, sigport: createSigport({ adapters: ADAPTERS, storage, namespace: 'kernl', app: APP() }) };
+function session(storage: StorageLike, mode: BootMode = 'live'): Sigport {
+  // The throwaway row is the preview's way in while previewing, in kernl's words.
+  const adapters = mode === 'preview' ? ADAPTERS.map((adapter) => (adapter.id === 'guest' ? guest({ label: 'Try the preview', note: 'Nothing leaves this tab', name: 'Preview identity' }) : adapter)) : ADAPTERS;
+  if (shared?.storage !== storage) shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP() }) };
   return shared.sigport;
 }
 
@@ -20,7 +23,7 @@ function session(storage: StorageLike): Sigport {
 export const sigportPanelSigner: SignerModule = {
   ...sigportSigner,
   id: 'sigport-panel',
-  accounts: (storage) => session(storage).manager,
+  accounts: (storage, mode) => session(storage, mode).manager,
   screen(target, context, adopt) {
     let panel: HTMLElement | undefined;
     const signedIn = (event: Event): void => void adopt((event as CustomEvent<{ account: IAccount }>).detail.account);
