@@ -28,7 +28,7 @@ function memoryStorage(): StorageLike & { readonly entries: Map<string, string> 
 }
 
 /** The account manager a shell restarted with this signer has: the signer's own, else the kernel's. */
-const restart = (id: string, storage: StorageLike): AccountManager => SIGNERS[id as SignerId].accounts?.(storage) ?? createKernlAccounts(storage);
+const restart = (id: string, storage: StorageLike): AccountManager => SIGNERS[id as SignerId].accounts?.(storage, 'live') ?? createKernlAccounts(storage);
 
 /** A signing extension (NIP-07), as an extension injects one. */
 const signingProvider = (): Record<string, unknown> => ({ getPublicKey: async () => 'ab'.repeat(32), signEvent: async () => ({}) });

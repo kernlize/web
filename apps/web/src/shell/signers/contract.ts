@@ -50,7 +50,7 @@ export interface SignerSession {
 export interface SignerModule {
   readonly id: SignerId;
   /** The account manager the kernel restores and keeps identities with; the kernel's own when left out. */
-  accounts?(storage: StorageLike): AccountManager;
+  accounts?(storage: StorageLike, mode: BootMode): AccountManager;
   /** How a restored identity must be unlocked before it signs; `undefined` when it can sign as it is. */
   unlockOf(account: IAccount): SignerUnlock | undefined;
   open(context: SignerContext): SignerSession;
