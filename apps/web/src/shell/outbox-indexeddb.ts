@@ -10,6 +10,7 @@ type Event = OutboxCacheRecord['event'];
 
 interface Row extends OutboxCacheRecord {
   readonly tab: string;
+  readonly identity: string;
   readonly inverseTime: number;
   readonly seen: number;
   readonly bytes: number;
@@ -22,10 +23,15 @@ interface Usage {
 
 function openDatabase(indexedDB: IDBFactory): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = indexedDB.open(DATABASE, 1);
-    request.onupgradeneeded = () => {
+    const request = indexedDB.open(DATABASE, 2);
+    request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
-      const rows = db.createObjectStore(RECORDS, { keyPath: ['tab', 'event.id'] });
+      // D-090: v1 did not record the observing identity and cannot be migrated.
+      if (oldVersion === 1) {
+        db.deleteObjectStore(RECORDS);
+        db.deleteObjectStore(STATE);
+      }
+      const rows = db.createObjectStore(RECORDS, { keyPath: ['tab', 'identity', 'event.id'] });
       rows.createIndex('creation', ['tab', 'inverseTime', 'event.id']);
       rows.createIndex('seen', 'seen');
       db.createObjectStore(STATE);
@@ -78,16 +84,16 @@ function saveUsage(tx: IDBTransaction, usage: Usage, budget: number): void {
   };
 }
 
-function observe(db: IDBDatabase, tab: string, event: Event, relay: string, budget: number): Promise<void> {
+function observe(db: IDBDatabase, scope: { tab: string; identity: string }, event: Event, relay: string, budget: number): Promise<void> {
   return transact(db, 'readwrite', (tx) => {
     const rows = tx.objectStore(RECORDS);
-    const lookup = rows.get([tab, event.id]);
+    const lookup = rows.get([scope.tab, scope.identity, event.id]);
     const usage = tx.objectStore(STATE).get('usage');
     usage.onsuccess = () => {
       const previous = lookup.result as Row | undefined;
       const totals = (usage.result ?? { bytes: 0, seen: 0 }) as Usage;
       const relays = [...new Set([...(previous?.relays ?? []), relay])];
-      const value = { tab, inverseTime: -event.created_at, seen: totals.seen + 1, relays, event };
+      const value = { ...scope, inverseTime: -event.created_at, seen: totals.seen + 1, relays, event };
       const bytes = utf8.encode(JSON.stringify(value)).byteLength;
       if (bytes > budget) return;
       totals.seen = value.seen;
@@ -107,8 +113,9 @@ export function createIndexedDbOutboxCache(indexedDB: IDBFactory, tab: string, b
     async visit(visitor) {
       await visit(await database(), tab, visitor);
     },
-    async observe(event, relay) {
-      await observe(await database(), tab, event, relay, budget);
+    async observe(event, relay, identity) {
+      if (!identity) return;
+      await observe(await database(), { tab, identity }, event, relay, budget);
     },
     close() {
       closed = true;

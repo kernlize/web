@@ -150,6 +150,7 @@ interface ServiceParts {
   readonly tiers: RelayTiers;
   readonly eventStore: EventStore;
   readonly adapter: () => ShellAdapter;
+  readonly accounts: AccountManager;
   readonly consent: KernlServiceDeps['consent'];
   readonly bridges: BridgeRegistry | undefined;
   readonly cacheOutboxReads: boolean;
@@ -171,6 +172,7 @@ function servicesFor(options: KernelOptions, parts: ServiceParts): ReturnType<ty
     tiers: parts.tiers,
     eventStore: parts.eventStore,
     cacheOutboxReads: parts.cacheOutboxReads,
+    identityChanges$: parts.accounts.active$.pipe(map((account) => account?.pubkey ?? null)),
     auth: { getSigner: () => parts.adapter().auth.getSigner(), getUserPubkey: () => parts.adapter().auth.getUserPubkey() },
     consent: parts.consent,
     host,
@@ -288,7 +290,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
   const profiles = composed.apis.profiles as SessionNames | undefined;
   const bridges = composed.apis.bridges as BridgeRegistry | undefined;
   const cacheOutboxReads = (composed.apis.cache as CacheLookup | undefined)?.cacheOutboxReads === true;
-  const services = servicesFor(options, { pool, tiers, eventStore, adapter: () => adapter, consent, bridges, handles, isFocused, cacheOutboxReads, notifications, asks, appletOf });
+  const services = servicesFor(options, { pool, tiers, eventStore, accounts, adapter: () => adapter, consent, bridges, handles, isFocused, cacheOutboxReads, notifications, asks, appletOf });
 
   Object.assign(services.registry, composed.services);
   const { extensions } = composed;

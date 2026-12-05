@@ -1156,6 +1156,8 @@ This supersedes D-004's package list.
 
 ## D-069 · Approved Outbox reads can replay shared public tree observations
 
+**Superseded by D-090.**
+
 **Context.** The shell event cache (D-030) accelerates replaceable lookups and the catalogue. An Outbox read has a different authority: kehto plans the relays for an applet and runs the read only after approval (D-056). The event alone does not tell the shell which relay supplied it. kehto’s planned Outbox query attaches the plan’s relay URLs, not the relay that actually supplied each event. Replaying the shell’s event cache or persisting those query hints would erase that distinction.
 
 **Decision.** When the cache module has an opener, the Outbox service keeps a separate, bounded cache of verified tree events observed on a small allowlist of public relays. Public observations are shared across applets and shell identities. Each read still requires its own approval, matching filters and an observed source relay in its plan. Replay never invents relay hints. Drafts and events from other relays do not enter this cache. Applets read deletion events from relays and decide how to apply them; the cache neither stores deletions nor hides their targets.
@@ -1454,3 +1456,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** `boot` takes the signer and returns it in `Booted`. `Shell` restores a session with `signer.unlockOf` in place of the kernel's `needsUnlock`. `@sigport/core` comes from npm. applesauce-signers 7.3 and applesauce-relay 7.2 are now the single copies in the lockfile, which sigport needs.
 
 **Reversal cost.** Low. Deleting `signers/sigport.ts`, its loader entry and the vendored tarballs leaves kernl's signer behind the same seam.
+
+## D-090 · Outbox replay requires the same identity and an approved source relay
+
+**Context.** D-069 limited the events and relays eligible for Outbox replay but shared their observations across identities. A matching signature does not establish that a relay would serve the event to another identity. kehto 0.36 reports actual relay URLs on streaming results; its planned query hints still list the whole plan.
+
+**Decision.** Only signed profiles, notes, follows and the original public tree kinds, received on a live Outbox subscription from one of D-069’s public relays, may populate the cache. The REQ must be bound directly to a known relay instance, and that same instance must show no relay authentication attempt at delivery. Neither group membership nor the connection currently mapped to the URL identifies a group delivery. If the direct request cannot be bound, fall back to the ordinary live path without cache admission. Missing AUTH telemetry is not evidence. A relay-only search result must also match the locally checkable predicates of the same filter; unknown extensions cannot establish admission. Store each observation under the active identity at the start of the read and its observed relay. A replay still requires its own approved read, matching filters and an observed relay in its current plan. Do not warm the cache from query results unless a future kehto router supplies actual per-event source attribution. Queries still wait for their relays and merge eligible matches. Applet operations and the read limits from D-069 are unchanged.
+
+**Consequences.** An identity cannot replay another identity’s observations, even on the same approved relay. Gift wraps, private group messages, off-list relay events and observations on connections that have attempted authentication stay live-only. Anonymous sessions skip this cache. An identity change retires pending and open subscriptions. Browser records are keyed by tab, identity and event ID; unscoped records are discarded on upgrade. A custom backing that omits the identity still works as a host but those records never replay. Neither cache replay nor a cached source hint proves that a relay still serves an event today.
+
+**Reversal cost.** Low. The cache is optional and its records are not authoritative. Removing the acceleration leaves normal network reads, relay authorization and application wire messages unchanged. Restoring sharing across identities would require re-establishing the access boundary, not just changing a storage key.
