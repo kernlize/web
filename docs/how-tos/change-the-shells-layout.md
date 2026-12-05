@@ -6,7 +6,7 @@ To change more than the arrangement, such as how focus, stacking or minimising w
 
 ## In the shell
 
-Open windows appear as tabs beside **Open an applet**. Select a tab to switch to that window or restore it if it was minimised. The current window is highlighted. When the strip fills, scroll it sideways or use Tab to reach the other windows. On a narrow screen, **Open** and the tabs share their own row; **Menu** still holds the layout and service controls. The **preview** badge stays visible, and the empty workspace keeps its single launcher in the centre.
+Open windows appear as tabs beside **Open an applet**, on the same row as the wordmark at every size. Select a tab to switch to that window or restore it if it was minimised. The current window is highlighted. When the strip fills, scroll it sideways or use Tab to reach the other windows. On a narrow screen the launcher and the tabs stay on the wordmark's row: the strip shrinks and scrolls, and below 400px the launcher shows a **+** with the same "Open an applet" name. **Menu** still holds the layout and service controls. The **preview** badge stays visible, and the empty workspace keeps its single launcher in the centre.
 
 The bar's layout control shows the layout in use. Each click switches to the next one and wraps to the first:
 

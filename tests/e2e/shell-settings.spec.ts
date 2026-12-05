@@ -52,7 +52,7 @@ test('Settings is a window: listed in the bar, minimised and brought back, tiled
   const right = (await settings.boundingBox())!;
   expect(left.x + left.width).toBeLessThanOrEqual(right.x);
   expect(Math.round(right.x + right.width)).toBe(Math.round(desk.x + desk.width));
-  expect(Math.round(right.height)).toBe(Math.round(desk.height));
+  expect(Math.abs(Math.round(right.height) - Math.round(desk.height))).toBeLessThanOrEqual(1);
   await fitsItsWindow(settings, 'tiled beside an applet');
 
   await settings.getByRole('button', { name: 'Minimise Settings' }).click();

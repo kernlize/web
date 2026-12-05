@@ -326,7 +326,6 @@
     {#if windows.listed.length === 0}
       <div class="empty">
         <p class="shell-muted">No applets open. Press <kbd>Alt</kbd> + <kbd>/</kbd> or use the button above.</p>
-        <button type="button" class="shell-button primary" onclick={() => openLauncher()}>Open an applet</button>
       </div>
     {/if}
 
@@ -382,15 +381,8 @@
     text-align: center;
   }
 
-  .empty button,
   .desktop:has(> :global(.status-bar.compact)) .empty p {
     display: none;
-  }
-
-  .desktop:has(> :global(.status-bar.compact)) .empty button {
-    display: inline-flex;
-    min-height: 44px;
-    pointer-events: auto;
   }
 
   kbd {

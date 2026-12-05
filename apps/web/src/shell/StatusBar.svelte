@@ -102,16 +102,35 @@
 {#snippet downloadsButton()}
   <button type="button" class="shell-button quiet" onclick={() => choose(() => onpanel('downloads'))}>Downloads</button>
 {/snippet}
+{#snippet launchAndTabs()}
+  <div class="launch-and-tabs" class:populated={windows.listed.length > 0}>
+    <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{#if compact}<span class="launch-word">Open</span><span class="launch-plus" aria-hidden="true">+</span>{:else}Open an applet{/if}</button>
+    {#if windows.listed.length}
+      <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
+        {#each windows.listed as win (win.id)}
+          {@const badge = windows.badgeOf(win.id)}
+          <li>
+            <button type="button" class="shell-button window-tab" class:minimised={win.minimised} aria-current={windows.focusedId === win.id ? 'true' : undefined} title={win.title} onclick={() => choose(() => windows.focus(win.id))}>
+              <span class="window-title">{win.title}</span>{#if badge}<span class="count">{badge}</span>{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </div>
+{/snippet}
 {#snippet bell()}
   {#if notifications}<NotificationBell {notifications} {compact} onallsettings={onnotificationsettings} />{/if}
 {/snippet}
 <header class="status-bar" class:compact tabindex="-1" bind:this={bar}>
-  <span class="wordmark" aria-hidden="true">kernl</span>
+  <span class="shell-wordmark" aria-hidden="true">kernl</span>
   {#if compact}
-    <span class="spacer"></span>
-    {@render previewBadge()}
-    {@render bell()}
-    <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}><span aria-hidden="true">☰</span> Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
+    {@render launchAndTabs()}
+    <div class="compact-right">
+      {@render previewBadge()}
+      {@render bell()}
+      <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" aria-label="Menu{unread ? `, ${unread} unread` : ''}" onclick={() => (menuOpen = !menuOpen)}><span aria-hidden="true">☰</span>{#if !narrow} Menu{/if}{#if unread} <span class="count">{unread}</span>{/if}</button>
+    </div>
     {#if menuOpen}
       <nav id="shell-menu" class="sheet" aria-label="Shell menu">
         <p class="shell-muted who">Workspace 1 · {windowCount}</p>
@@ -127,25 +146,8 @@
         <button type="button" class="shell-button quiet" onclick={() => choose(onsignout)}>Sign out</button>
       </nav>
     {/if}
-  {/if}
-  {#if !compact || windows.listed.length}
-    <div class="launch-and-tabs" class:populated={windows.listed.length > 0}>
-      <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{compact ? 'Open' : 'Open an applet'}</button>
-      {#if windows.listed.length}
-        <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
-          {#each windows.listed as win (win.id)}
-            {@const badge = windows.badgeOf(win.id)}
-            <li>
-              <button type="button" class="shell-button window-tab" class:minimised={win.minimised} aria-current={windows.focusedId === win.id ? 'true' : undefined} title={win.title} onclick={() => choose(() => windows.focus(win.id))}>
-                <span class="window-title">{win.title}</span>{#if badge}<span class="count">{badge}</span>{/if}
-              </button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  {/if}
-  {#if !compact}
+  {:else}
+    {@render launchAndTabs()}
     <div class="workspace" aria-label="Workspace">
       <span class="shell-muted">Workspace 1 · {windowCount}</span>
       {#if windows.canSwitchLayout}
@@ -185,11 +187,10 @@
   }
 
   .status-bar.compact {
-    flex-wrap: wrap;
     gap: 0.5rem;
   }
 
-  .wordmark {
+  .shell-wordmark {
     font-family: var(--font-mono);
     font-weight: 500;
     letter-spacing: -0.02em;
@@ -197,10 +198,6 @@
 
   .shell-button {
     white-space: nowrap;
-  }
-
-  .spacer {
-    flex: 1;
   }
 
   .workspace {
@@ -223,16 +220,63 @@
 
   .launch-and-tabs.populated {
     flex: 1;
-    min-width: 11rem;
+    /* The full row still holds at 1280 with two tabs: the strip gives up its room first (D-084). */
+    min-width: 6rem;
+  }
+
+  /* A folded bar keeps the launcher and the tabs on the wordmark's row; the strip
+     narrows and scrolls instead of pushing the controls into a second row (D-084). */
+  .compact .launch-and-tabs {
+    flex: 1 1 0;
+    min-width: 0;
   }
 
   .compact .launch-and-tabs.populated {
-    flex-basis: 100%;
     min-width: 0;
+  }
+
+  .compact .window-tabs {
+    flex: 1 1 auto;
+  }
+
+  /* A tab is never wider than the room left beside the launcher and the services, so the
+     strip always shows one whole tab and scrolls to the rest rather than drawing a sliver. */
+  .compact .window-tabs li {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .compact .window-tab {
+    max-width: 100%;
+  }
+
+  .compact-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+    margin-left: auto;
   }
 
   .launch-and-tabs > .shell-button {
     flex-shrink: 0;
+  }
+
+  .launch-plus {
+    display: none;
+  }
+
+  /* Narrower than a tab and the word: the launcher keeps its meaning as a plus, and the
+     strip gets the room to show one whole tab rather than a sliver (D-084). */
+  @media (max-width: 400px) {
+    .compact .launch-word {
+      display: none;
+    }
+
+    .compact .launch-plus {
+      display: inline;
+    }
   }
 
   .window-tabs {
