@@ -11,7 +11,8 @@ export type ApplesaucePool = Pick<RelayPool, 'req' | 'request' | 'publish'> & {
   /** Older adapters may expose a relay map without connection-level request evidence. */
   readonly relays?: ReadonlyMap<string, unknown>;
   /** A static relay group can supply the instance for a direct Outbox request. */
-  readonly group?: (urls: string[]) => { readonly relays: readonly (Pick<Relay, 'url' | 'req'> & {
+  readonly group?: (urls: string[]) => { readonly relays: readonly (Pick<Relay, 'url'> & {
+    readonly req?: Relay['req'];
     readonly authentications$?: { readonly value: unknown };
   })[] };
   /** Dynamic liveness pools keep their normal request path without cache fills. */

@@ -1,5 +1,5 @@
 import { finalizeEvent } from 'applesauce-core/helpers';
-import { of, Subject, throwError } from 'rxjs';
+import { EMPTY, of, Subject, throwError } from 'rxjs';
 import { RelayGroup, type RelayReqMessage } from 'applesauce-relay';
 import { expect, it, vi } from 'vitest';
 import { createObservedOutboxRelayPool } from './applesauce/relay-backend.js';
@@ -62,12 +62,13 @@ it('ignores throwing authentication telemetry without losing the live event', ()
 it.each(['group throws', 'membership throws', 'no member', 'no direct request', 'wrong URL', 'multiple URLs'] as const)('falls back once and does not attribute the delivery when %s', (mode) => {
   const req = vi.fn(() => of(delivery));
   const direct = vi.fn(() => of(delivery));
-  const pool = { req, group() {
+  const pool = { req, request: () => EMPTY, publish: async () => [], group() {
     if (mode === 'group throws') throw new Error('unsupported');
     if (mode === 'membership throws') return new RelayGroup(new Subject());
     if (mode === 'no member') return { relays: [] };
-    return { relays: [{ url: 'wss://other.example', req: mode === 'no direct request' ? undefined : direct }] };
-  } } as unknown as ApplesaucePool;
+    if (mode === 'no direct request') return { relays: [{ url: RELAY }] };
+    return { relays: [{ url: 'wss://other.example', req: direct }] };
+  } } satisfies ApplesaucePool;
   const { relayPool, sourceOf } = createObservedOutboxRelayPool(pool);
   const received = vi.fn();
   relayPool.subscribe([{ kinds: [1] }], mode === 'multiple URLs' ? [RELAY, 'wss://other.example'] : [RELAY], received);
