@@ -6,7 +6,7 @@ To change more than the arrangement, such as how focus, stacking or minimising w
 
 ## In the shell
 
-On a narrow bar, open **Menu** to see Workspace, switch layouts, focus an open window or bring back one that is minimised: choose its name under **Minimised windows** when the dock cannot fit beside the other controls. The **preview** badge stays visible even when the menu is closed. The empty workspace has one **Open an applet** button in the centre. Once a window is open, use **Menu → Open an applet** to launch another. This changes only the controls, not the window arrangement.
+Open windows appear as tabs beside **Open an applet**. Select a tab to switch to that window or restore it if it was minimised. The current window is highlighted. When the strip fills, scroll it sideways or use Tab to reach the other windows. On a narrow screen, **Open** and the tabs share their own row; **Menu** still holds the layout and service controls. The **preview** badge stays visible, and the empty workspace keeps its single launcher in the centre.
 
 The bar's layout control shows the layout in use. Each click switches to the next one and wraps to the first:
 
@@ -16,7 +16,7 @@ The bar's layout control shows the layout in use. Each click switches to the nex
 | `dwindle` | tiled | Each window after the first takes half of what is left, splitting into columns, then rows, in turn. |
 | `columns` | columns | Equal-width columns, in opening order. |
 | `master-stack` | main and stack | The front-most window takes six tenths of the width on the left; the rest stack on the right. |
-| `stacked` | stacked | One window fills the desktop. Pick another from the minimise dock to switch without closing or reloading either window. |
+| `stacked` | stacked | One window fills the desktop. Pick another from the tab strip to switch without closing or reloading either window. |
 
 The choice is kept under `kernl:layout:v1` as the layout's id ([Persistence](../concepts/persistence.md#keys-the-shell-app-writes)). At 720 px wide or less windows fill the desktop in every layout; Stacked still hides every window behind the front one ([Layouts](../concepts/layouts.md#narrow-desktops)).
 

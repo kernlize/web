@@ -10,7 +10,7 @@ async function noHorizontalOverflow(page: Page, where: string): Promise<void> {
     const root = document.scrollingElement ?? document.documentElement;
     const wide = [...document.querySelectorAll<HTMLElement>('.shell-root *')]
       .filter((element) => element.getClientRects().length > 0 && getComputedStyle(element).position !== 'fixed')
-      .filter((element) => element.closest('iframe, .shell-root .frames') === null)
+      .filter((element) => !element.closest('iframe, .shell-root .frames, .window-tabs li'))
       .filter((element) => element.getBoundingClientRect().right > innerWidth + 1)
       .map((element) => element.className || element.tagName);
     return { page: root.scrollWidth - innerWidth, wide: wide.slice(0, 5) };
@@ -56,9 +56,21 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
 
   // The guard is a sheet and Settings is a window; on a phone both take the whole width.
   const menu = page.getByRole('button', { name: /^Menu/ });
-  await menu.click();
-  await expect(page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: 'Open an applet' })).toBeVisible();
-  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: 'Switch to Pulse' }).click();
+  const bar = page.locator('.status-bar');
+  const tabs = bar.getByRole('list', { name: 'Open windows' });
+  const pulse = tabs.getByRole('button', { name: 'Pulse' });
+  await expect(pulse).toHaveAttribute('aria-current', 'true');
+  await bar.getByRole('button', { name: 'Open an applet' }).click();
+  await page.getByRole('listitem').filter({ hasText: 'Notes' }).getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(tabs.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-current', 'true');
+  const pulseFrame = page.frameLocator('iframe[title="Pulse applet"]').locator('#granted');
+  await pulseFrame.evaluate((node) => { node.dataset.tabSwitch = 'kept'; });
+  await pulse.click();
+  await expect(pulse).toHaveAttribute('aria-current', 'true');
+  await expect(pulseFrame).toHaveAttribute('data-tab-switch', 'kept');
+  await tabs.getByRole('button', { name: 'Notes' }).click();
+  await page.getByRole('button', { name: 'Close Notes' }).click();
   await expect(menu).toHaveAttribute('aria-expanded', 'false');
   for (const [entry, heading, role, name] of [[/^Guard/, 'Guard', 'dialog', 'Guard'], [/^Settings$/, 'Settings', 'region', 'Settings window']] as const) {
     await menu.click();
@@ -106,25 +118,49 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
 });
 
-test('a folded bar restores Settings from the menu dock', async ({ page }) => {
+test('a folded bar restores Settings from its tab', async ({ page }) => {
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
-  const menu = page.getByRole('button', { name: /^Menu/ });
-  await expect(menu).toBeVisible();
   const settings = await openSettings(page);
   await settings.getByRole('button', { name: 'Minimise Settings' }).click();
   await expect(settings).toBeHidden();
-  const dock = page.getByRole('list', { name: 'Minimised windows' });
-  await expect(dock).toHaveCount(0);
-
-  await menu.click();
-  const sheet = page.getByRole('navigation', { name: 'Shell menu' });
-  await expect(sheet.getByText('Minimised windows', { exact: true })).toBeVisible();
-  await expectReachable(page, 'folded menu with a minimised window');
-  const restore = sheet.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Settings', exact: true });
+  const restore = page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Settings', exact: true });
   await expect(restore).toBeInViewport({ ratio: 1 });
-  await restore.click();
+  await restore.press('Enter');
   await expect(settings).toBeVisible();
-  await expect(sheet).toBeHidden();
-  await expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await expect(restore).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('button', { name: /^Menu/ })).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('the tabs scroll sideways without moving Open or Menu', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 600 });
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  const bar = page.locator('.status-bar');
+  const menu = bar.getByRole('button', { name: /^Menu/ });
+  await openSettings(page);
+  const launch = bar.getByRole('button', { name: 'Open an applet' });
+  await launch.click();
+  await page.getByRole('listitem').filter({ hasText: 'Notes' }).getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await launch.click();
+  await menu.click();
+  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Messages/ }).click();
+
+  const strip = bar.getByRole('list', { name: 'Open windows' });
+  const first = strip.getByRole('button').first();
+  const last = strip.getByRole('button').last();
+  await expect(strip.getByRole('button')).toHaveCount(4);
+  await strip.hover();
+  await page.mouse.wheel(-500, 0);
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await expect(last).not.toBeInViewport({ ratio: 1 });
+  await launch.focus();
+  for (let index = 0; index < 4; index++) await page.keyboard.press('Tab');
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+  await expect(launch).toBeInViewport({ ratio: 1 });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await expect(bar).toBeInViewport({ ratio: 1 });
+  await expectReachable(page, 'scrolling window tabs');
 });

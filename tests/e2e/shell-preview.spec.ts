@@ -4,6 +4,7 @@ import { expect, openSettings, restoreMinimised, test } from './fixtures';
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
 test('the preview shell signs in, runs a sample applet, shows the guard and opens messages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
   await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
@@ -66,6 +67,7 @@ async function runPulse(page: Page): Promise<FrameLocator> {
 }
 
 test('the preview asks only before destructive publishes, as the live shell does, and logs a flood', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const applet = await runPulse(page);
 
   await applet.getByRole('button', { name: 'Publish a note' }).click();
@@ -200,7 +202,7 @@ test('the layout control steps through every layout, and the windows follow with
   await startWithNotesAndPulse(page);
   const control = page.getByRole('button', { name: /^Layout:/ });
   const desk = await page.locator('.desk').boundingBox();
-  const height = desk?.height ?? 0;
+  const height = Math.floor(desk?.height ?? 0);
   const applets = page.frames().filter((frame) => frame.parentFrame() === page.mainFrame());
   expect(applets).toHaveLength(2);
   for (const applet of applets) await applet.evaluate(() => Object.assign(window, { sinceTheStart: true }));
@@ -241,7 +243,7 @@ test('the layout control steps through every layout, and the windows follow with
   for (const applet of applets) expect(await applet.evaluate(() => 'sinceTheStart' in window)).toBe(true);
 });
 
-test('a minimised window leaves the arrangement and comes back from the dock', async ({ page }) => {
+test('a minimised window leaves the arrangement and comes back from its tab', async ({ page }) => {
   await startWithNotesAndPulse(page);
   await page.getByRole('button', { name: /^Layout:/ }).click();
   await page.getByRole('button', { name: 'Minimise Notes' }).click();

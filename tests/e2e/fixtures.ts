@@ -38,17 +38,9 @@ export const test = base.extend<{ pageErrors: string[]; expectedConsoleError: Re
 
 export { expect };
 
-/**
- * Bring a minimised window back. The bar shows its chips in the dock as long as the row fits; a
- * folded bar (a phone, or a laptop that cannot hold the whole row) keeps the same dock one click
- * away in its menu, so the restore is the same action either way (D-084).
- */
+/** Bring a minimised window back from its tab in the header. */
 export async function restoreMinimised(page: Page, title: string): Promise<void> {
-  const chip = page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: title, exact: true });
-  // Minimising can fold the bar a frame after the window goes, which moves the dock into the menu.
-  await page.evaluate(() => new Promise((settled) => requestAnimationFrame(() => requestAnimationFrame(settled))));
-  if (await page.getByRole('button', { name: /^Menu/ }).isVisible()) await page.getByRole('button', { name: /^Menu/ }).click();
-  await chip.click();
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: title, exact: true }).click();
 }
 
 /** The tabs of the Settings window, in the order it lists them (D-049). */

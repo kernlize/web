@@ -68,6 +68,8 @@ export class WindowStore {
   readonly panels: readonly PanelWindow[];
   /** Every window, applet or not, as the bar names it. */
   readonly listed: readonly ListedWindow[];
+  /** The window to mark current in the header. */
+  readonly focusedId: string | null;
   readonly layout: LayoutChoice;
   /** The layout the bar's control switches to next. */
   readonly nextLayout: LayoutChoice;
@@ -93,6 +95,7 @@ export class WindowStore {
       }),
     );
     this.listed = $derived([...this.windows.map((win) => ({ id: win.id, title: win.plan.summary.title, minimised: win.minimised })), ...this.panels.map(({ id, title, minimised }) => ({ id, title, minimised }))]);
+    this.focusedId = $derived(this.#state.focusedId);
     this.layout = $derived(this.#state.layout);
     this.nextLayout = $derived(layoutAfter(manager.layouts(), this.#state.layout.id) ?? this.#state.layout);
     this.canSwitchLayout = $derived(this.nextLayout.id !== this.layout.id);

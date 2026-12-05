@@ -116,6 +116,14 @@ for (const size of WINDOWS) {
       await expectReachable(page, 'applets window');
       const settings = await openSettings(page);
       await expect(settings).toBeVisible();
+      const windows = page.getByRole('list', { name: 'Open windows' });
+      const settingsTab = windows.getByRole('button', { name: 'Settings', exact: true });
+      const appletsTab = windows.getByRole('button', { name: 'Applets', exact: true });
+      await expect(settingsTab).toHaveAttribute('aria-current', 'true');
+      await appletsTab.press('Enter');
+      await expect(appletsTab).toHaveAttribute('aria-current', 'true');
+      await settingsTab.press('Enter');
+      await expectReachable(page, 'open window tabs');
       for (const section of SETTINGS_SECTIONS) {
         await settings.getByRole('tab', { name: section }).click();
         await expect(settings.getByRole('tabpanel', { name: section })).toBeVisible();

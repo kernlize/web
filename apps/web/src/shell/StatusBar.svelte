@@ -24,7 +24,7 @@
   // Off counts nothing, so the bar shows no count beside it.
   const guardLabel = $derived(profile === 'off' ? 'Guard · off' : `Guard · ${profile} · ${guardEvents}`);
 
-  /** Below this width the bar leaves the launcher to the workspace. */
+  /** Below this width the empty workspace keeps the only launcher. */
   const COMPACT_QUERY = '(max-width: 720px)';
 
   let narrow = $state(false);
@@ -36,7 +36,7 @@
   let needed = 0;
   let menuOpen = $state(false);
   let accountOpen = $state(false);
-  const minimised = $derived(windows.listed.filter((win) => win.minimised));
+  let tabs: HTMLUListElement | undefined = $state();
   const windowCount = $derived(`${windows.listed.length} ${windows.listed.length === 1 ? 'window' : 'windows'}`);
 
   $effect(() => {
@@ -74,6 +74,10 @@
     if (!compact) menuOpen = false;
   });
 
+  $effect(() => {
+    if (windows.focusedId !== null) tabs?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
+
   function choose(action: () => void): void {
     menuOpen = false;
     accountOpen = false;
@@ -101,17 +105,6 @@
 {#snippet bell()}
   {#if notifications}<NotificationBell {notifications} {compact} onallsettings={onnotificationsettings} />{/if}
 {/snippet}
-{#snippet dock()}
-  {#if minimised.length}
-    {#if compact}<p class="shell-muted who">Minimised windows</p>{/if}
-    <ul class="dock" aria-label="Minimised windows">
-      {#each minimised as win (win.id)}
-        <li><button type="button" class="shell-button quiet" onclick={() => choose(() => windows.focus(win.id))}>{win.title}{#if windows.badgeOf(win.id)} <span class="count">{windows.badgeOf(win.id)}</span>{/if}</button></li>
-      {/each}
-    </ul>
-  {/if}
-{/snippet}
-
 <header class="status-bar" class:compact tabindex="-1" bind:this={bar}>
   <span class="wordmark" aria-hidden="true">kernl</span>
   {#if compact}
@@ -121,17 +114,10 @@
     <button type="button" class="shell-button quiet" aria-expanded={menuOpen} aria-controls="shell-menu" onclick={() => (menuOpen = !menuOpen)}><span aria-hidden="true">☰</span> Menu{#if unread} <span class="count">{unread}</span>{/if}</button>
     {#if menuOpen}
       <nav id="shell-menu" class="sheet" aria-label="Shell menu">
-        {#if windows.listed.length}
-          <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">Open an applet</button>
-        {/if}
         <p class="shell-muted who">Workspace 1 · {windowCount}</p>
         {#if windows.canSwitchLayout}
           <button type="button" class="shell-button quiet" onclick={() => choose(() => windows.setLayout(windows.nextLayout.id))}>Layout: {windows.layout.label}</button>
         {/if}
-        {#each windows.listed.filter((win) => !win.minimised) as win (win.id)}
-          <button type="button" class="shell-button quiet" aria-label="Switch to {win.title}" onclick={() => choose(() => windows.focus(win.id))}>{win.title}{#if windows.badgeOf(win.id)} <span class="count">{windows.badgeOf(win.id)}</span>{/if}</button>
-        {/each}
-        {@render dock()}
         {@render guardButton()}
         {@render firewallButton()}
         {@render messagesButton()}
@@ -141,14 +127,30 @@
         <button type="button" class="shell-button quiet" onclick={() => choose(onsignout)}>Sign out</button>
       </nav>
     {/if}
-  {:else}
-    <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">Open an applet</button>
+  {/if}
+  {#if !compact || windows.listed.length}
+    <div class="launch-and-tabs" class:populated={windows.listed.length > 0}>
+      <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{compact ? 'Open' : 'Open an applet'}</button>
+      {#if windows.listed.length}
+        <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
+          {#each windows.listed as win (win.id)}
+            {@const badge = windows.badgeOf(win.id)}
+            <li>
+              <button type="button" class="shell-button window-tab" class:minimised={win.minimised} aria-current={windows.focusedId === win.id ? 'true' : undefined} title={win.title} onclick={() => choose(() => windows.focus(win.id))}>
+                <span class="window-title">{win.title}</span>{#if badge}<span class="count">{badge}</span>{/if}
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  {/if}
+  {#if !compact}
     <div class="workspace" aria-label="Workspace">
       <span class="shell-muted">Workspace 1 · {windowCount}</span>
       {#if windows.canSwitchLayout}
         <button type="button" class="shell-button quiet" onclick={() => windows.setLayout(windows.nextLayout.id)} aria-label="Layout: {windows.layout.label}. Switch to {windows.nextLayout.label}">{windows.layout.label}</button>
       {/if}
-      {@render dock()}
     </div>
     <div class="right">
       {@render previewBadge()}
@@ -183,6 +185,7 @@
   }
 
   .status-bar.compact {
+    flex-wrap: wrap;
     gap: 0.5rem;
   }
 
@@ -209,26 +212,56 @@
     /* Let fit() measure the controls before two groups can overlap inside the bar (D-084). */
     min-width: max-content;
     white-space: nowrap;
-    flex: 1;
   }
 
-  .dock {
+  .launch-and-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: max-content;
+  }
+
+  .launch-and-tabs.populated {
+    flex: 1;
+    min-width: 11rem;
+  }
+
+  .compact .launch-and-tabs.populated {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+
+  .launch-and-tabs > .shell-button {
+    flex-shrink: 0;
+  }
+
+  .window-tabs {
     list-style: none;
-    margin: 0;
-    padding: 0 0 0 0.5rem;
     display: flex;
     gap: 0.25rem;
-    border-left: 1px solid var(--line);
+    margin: 0;
+    padding: 3px;
+    min-width: 0;
     overflow-x: auto;
   }
 
-  /* In the folded bar the dock is a list in the sheet: the chip it cannot fit in the row is still one click away. */
-  .sheet .dock {
-    display: grid;
-    gap: 0.15rem;
-    padding: 0;
-    border-left: 0;
-    overflow-x: visible;
+  .window-tab {
+    max-width: 10rem;
+    border-radius: 0.6rem 0.6rem 0.3rem 0.3rem;
+  }
+
+  .window-tab[aria-current='true'] {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+
+  .window-tab.minimised {
+    color: var(--ink-muted);
+  }
+
+  .window-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .right {
@@ -236,6 +269,7 @@
     align-items: center;
     gap: 0.25rem;
     flex-shrink: 0;
+    margin-left: auto;
   }
 
   .account summary {
