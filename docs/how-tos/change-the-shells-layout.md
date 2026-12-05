@@ -8,6 +8,8 @@ To change more than the arrangement, such as how focus, stacking or minimising w
 
 Open windows appear as tabs beside **Open an applet**, on the same row as the wordmark at every size. Select a tab to switch to that window or restore it if it was minimised. The current window is highlighted. When the strip fills, scroll it sideways or use Tab to reach the other windows. Once a window is open, the launcher and the tabs stay on the wordmark's row at every size: the strip shrinks and scrolls, and below 400px the launcher shows a **+** with the same "Open an applet" name. An empty phone keeps its single launcher in the middle of the workspace. **Menu** still holds the layout and service controls. The **preview** badge stays visible, and the empty workspace keeps its single launcher in the centre.
 
+Applets opened from the same stack share one tab. Its smaller top line names the stack; the larger line names the current member. Select the dropdown arrow or the tab itself to see the stack’s open applets, including minimised ones. Choose a name to bring that window forward. Applets opened separately keep their own tabs.
+
 The bar's layout control shows the layout in use. Each click switches to the next one and wraps to the first:
 
 | Id | Shown as | Arrangement |

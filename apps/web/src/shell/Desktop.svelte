@@ -29,7 +29,7 @@
   import StatusBar from './StatusBar.svelte';
   import { UnreadMessages } from './unread-messages.svelte';
   import WindowLayer from './WindowLayer.svelte';
-  import { panelWindowId, type WindowStore } from './window-store.svelte';
+  import { panelWindowId, type WindowStack, type WindowStore } from './window-store.svelte';
   import { panelToClose } from './windows';
 
   interface Props {
@@ -162,24 +162,25 @@
     overlay = next;
   }
 
-  function openPlan(plan: MountPlan): void {
+  function openPlan(plan: MountPlan, stack?: WindowStack): void {
     overlay = null;
     windows.close(panelWindowId(LAUNCHER));
-    windows.open(plan);
+    windows.open(plan, { stack });
   }
 
-  async function openStackMember(member: StackGrantMember, choices: GrantChoices, remember: boolean): Promise<void> {
+  async function openStackMember(member: StackGrantMember, choices: GrantChoices, remember: boolean, stack: WindowStack): Promise<void> {
     const { summary } = member;
     // A narrowing grant can stop these windows synchronously, before planning their replacement.
     const existing = windows.windows.filter((win) => (win.status === 'running' || win.status === 'mounting') && win.plan.summary.manifest.catalogId === summary.manifest.catalogId && win.plan.summary.identity.hash === summary.identity.hash);
     await openReviewedMember(kernl, member, choices, remember, async (start) => {
       const reusable = existing.find((win) => start.canReuse(win.plan));
       if (reusable) {
+        windows.joinStack(reusable.id, stack);
         windows.focus(reusable.id);
         return;
       }
       const plan = await start.plan();
-      await windows.openAndMount(plan, existing[0]?.id);
+      await windows.openAndMount(plan, existing[0]?.id, { stack });
       windows.focus(plan.windowId);
     });
   }

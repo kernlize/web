@@ -131,6 +131,42 @@ for (const size of WINDOWS) {
       }
     });
 
+    test('the stack tab lists its open members and brings the chosen window forward', async ({ page }) => {
+      await page.goto('/app/?preview=1');
+      await page.getByRole('button', { name: 'Try the preview' }).click();
+      await page.getByRole('button', { name: 'Open an applet' }).click();
+      await page.getByRole('tab', { name: 'Stacks' }).click();
+      const basics = page.getByRole('list', { name: 'Stacks' }).getByRole('listitem').filter({ hasText: 'Basics' });
+      await basics.getByRole('button', { name: 'Show applets' }).click();
+      await basics.getByRole('checkbox', { checked: false }).check();
+      await basics.getByRole('button', { name: 'Open all 2 applets in Basics' }).click();
+      await page.getByRole('article').getByRole('button', { name: 'Open all 2' }).click();
+
+      const tabs = page.getByRole('list', { name: 'Open windows' });
+      await expect(tabs.getByRole('button')).toHaveCount(1);
+      const group = tabs.getByRole('button', { name: /Basics/ });
+      await group.press('Enter');
+      await expect(group).toHaveAttribute('aria-expanded', 'true');
+      const members = page.getByRole('list', { name: 'Open applets in Basics' });
+      for (const title of ['Profiles', 'Notes']) {
+        const member = members.getByRole('button', { name: title, exact: true });
+        await expect(member).toBeInViewport({ ratio: 1 });
+        await expectReachable(page, `open stack dropdown with ${title}`);
+        await member.click();
+        await expect(group).toHaveAttribute('aria-expanded', 'false');
+        await expect(group).toContainText(title);
+        await expect(page.getByRole('region', { name: `${title} window` })).toHaveClass(/\bfocused\b/);
+        await group.click();
+      }
+      await page.keyboard.press('Escape');
+      await expect(group).toHaveAttribute('aria-expanded', 'false');
+      await page.getByRole('button', { name: 'Close Notes' }).click();
+      await expect(group).toContainText('Profiles');
+      await group.click();
+      await expect(members.getByRole('button', { name: 'Profiles', exact: true })).toBeVisible();
+      await expect(members.getByRole('button', { name: 'Notes', exact: true })).toHaveCount(0);
+    });
+
     test('the handler grant review and both grant controls are reachable', async ({ page }) => {
       await startNotesFromStack(page);
       await requestProfile(page);

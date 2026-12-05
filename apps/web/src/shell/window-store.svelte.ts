@@ -2,12 +2,13 @@
 import { tick } from 'svelte';
 import type { LayoutChoice, ManagedWindow, Rect, WindowManager, WindowManagerState } from '@kernlize/core/wm';
 import type { WindowVisibility } from '@kernlize/guard';
-import type { AppletHandle, AppletStatus, FrameLike, MountPlan } from './contract';
+import type { AppletHandle, AppletStack, AppletStatus, FrameLike, MountPlan } from './contract';
 import type { StopReport } from './stop-words';
 import { frameRect, layoutAfter } from './windows';
 
 /** A window as the shell draws it: where the manager put it, and the applet inside. */
 export interface ShellWindow extends ManagedWindow {
+  readonly stack?: WindowStack | undefined;
   readonly plan: MountPlan;
   readonly status: AppletStatus;
   /** Why the applet was stopped. */
@@ -21,11 +22,21 @@ export interface PanelWindow extends ManagedWindow {
   readonly title: string;
 }
 
+/** Stack identity is about how a window was opened, not every stack that lists its applet. */
+export type WindowStack = Pick<AppletStack, 'id' | 'title'>;
+
+interface OpenWindowOptions {
+  readonly focus?: boolean;
+  readonly stack?: WindowStack | undefined;
+}
+
 /** What the bar lists for a window, whatever is inside it. */
 export interface ListedWindow {
   readonly id: string;
+  readonly z: number;
   readonly title: string;
   readonly minimised: boolean;
+  readonly stack?: WindowStack | undefined;
 }
 
 interface Panel {
@@ -38,6 +49,7 @@ interface Panel {
 export const panelWindowId = (panel: string): string => `panel:${panel}`;
 
 interface Applet {
+  readonly stack?: WindowStack | undefined;
   readonly id: string;
   readonly plan: MountPlan;
   readonly status: AppletStatus;
@@ -94,7 +106,7 @@ export class WindowStore {
         return panel ? [{ ...placed, ...panel }] : [];
       }),
     );
-    this.listed = $derived([...this.windows.map((win) => ({ id: win.id, title: win.plan.summary.title, minimised: win.minimised })), ...this.panels.map(({ id, title, minimised }) => ({ id, title, minimised }))]);
+    this.listed = $derived([...this.windows.map((win) => ({ id: win.id, title: win.plan.summary.title, z: win.z, minimised: win.minimised, stack: win.stack })), ...this.panels.map(({ id, title, z, minimised }) => ({ id, title, z, minimised }))]);
     this.focusedId = $derived(this.#state.focusedId);
     this.layout = $derived(this.#state.layout);
     this.nextLayout = $derived(layoutAfter(manager.layouts(), this.#state.layout.id) ?? this.#state.layout);
@@ -124,19 +136,19 @@ export class WindowStore {
     return this.manager.visibilityOf(id);
   }
 
-  open(plan: MountPlan, options?: { readonly focus?: boolean }): void {
-    this.#applets = [...this.#applets, { id: plan.windowId, plan, status: 'mounting' }];
+  open(plan: MountPlan, options?: OpenWindowOptions): void {
+    this.#applets = [...this.#applets, { id: plan.windowId, plan, status: 'mounting', stack: options?.stack }];
     this.manager.open(plan.windowId, options);
   }
 
   /** Open a window (or replace one) and wait for its frame to consume the plan. */
-  async openAndMount(plan: MountPlan, replace?: string, options?: { readonly focus?: boolean }): Promise<void> {
+  async openAndMount(plan: MountPlan, replace?: string, options?: OpenWindowOptions): Promise<void> {
     const { windowId } = plan;
     let failure: { reason: unknown } | undefined;
     this.#mountFailures.set(windowId, (reason) => (failure = { reason }));
     try {
       if (replace === undefined) this.open(plan, options);
-      else await this.reload(replace, plan);
+      else await this.reload(replace, plan, options?.stack);
       // The iframe layer attaches the new frame in this update, not in open().
       await tick();
       if (failure) throw failure.reason;
@@ -173,6 +185,11 @@ export class WindowStore {
     this.manager.attach(id, handle);
   }
 
+  /** A stack review can reuse a running window without replacing its verified frame. */
+  joinStack(id: string, stack: WindowStack): void {
+    this.#update(id, { stack });
+  }
+
   focus(id: string): void {
     this.manager.focus(id);
   }
@@ -202,7 +219,7 @@ export class WindowStore {
    * The window's applet starts again under `plan`, whose window id is new: the old applet is closed,
    * the window keeps its place, and the iframe layer mounts a fresh frame for the new id.
    */
-  async reload(id: string, plan: MountPlan): Promise<void> {
+  async reload(id: string, plan: MountPlan, stack?: WindowStack): Promise<void> {
     if (!this.#has(id)) return;
     this.#handles.get(id)?.close();
     this.#handles.delete(id);
@@ -210,7 +227,7 @@ export class WindowStore {
     // The old frame's block goes first; the new frame is then drawn beside frames still in the document.
     await tick();
     if (!this.#has(id)) return;
-    this.#applets = this.#applets.map((item) => (item.id === id ? { id: plan.windowId, plan, status: 'mounting' } : item));
+    this.#applets = this.#applets.map((item) => (item.id === id ? { id: plan.windowId, plan, status: 'mounting', stack: stack ?? item.stack } : item));
     this.manager.replace(id, plan.windowId);
   }
 
@@ -236,7 +253,7 @@ export class WindowStore {
     this.manager.setPageVisible(visible);
   }
 
-  #update(id: string, change: Partial<Pick<Applet, 'status' | 'revoked'>>): void {
+  #update(id: string, change: Partial<Pick<Applet, 'status' | 'revoked' | 'stack'>>): void {
     this.#applets = this.#applets.map((item) => (item.id === id ? { ...item, ...change } : item));
   }
 }

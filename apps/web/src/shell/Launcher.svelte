@@ -14,14 +14,15 @@
   import StackReview from './StackReview.svelte';
   import StoreBrowser from './StoreBrowser.svelte';
   import ScrollBrowser from './ScrollBrowser.svelte';
+  import type { WindowStack } from './window-store.svelte';
 
   interface Props {
     kernl: ShellKernl;
     mode: BootMode;
     storage: StorageLike;
     initialAddress?: string;
-    onopen: (plan: MountPlan) => void;
-    onopenmember: (member: StackGrantMember, choice: GrantChoices, remember: boolean) => Promise<void>;
+    onopen: (plan: MountPlan, stack?: WindowStack) => void;
+    onopenmember: (member: StackGrantMember, choice: GrantChoices, remember: boolean, stack: WindowStack) => Promise<void>;
     onopenall: (problem: string | null) => void;
     /** Open Settings at the servers, where the scroll relays are. */
     onrelays?: () => void;
@@ -36,7 +37,7 @@
   // The address the shell resolves stays in state; the search field is cleared once an applet is
   // found, so a raw address is never echoed back in the summary (D-006).
   let tab = $state<Tab>('store');
-  let review = $state.raw<{ summary: AppletSummary; address: string } | null>(null);
+  let review = $state.raw<{ summary: AppletSummary; address: string; stack?: WindowStack | undefined } | null>(null);
   // A stack waiting for the person's answer: its applets are resolved and installed, none is planned yet.
   let pending = $state.raw<{ stack: AppletStack; members: readonly StackGrantMember[]; missed: number } | null>(null);
   let info = $state<string | null>(null);
@@ -54,13 +55,13 @@
   };
 
   /** Look up one applet and put it in front of the person, as the review that single applets get. */
-  async function look(pointer: AppletPointer, shown: string): Promise<void> {
+  async function look(pointer: AppletPointer, shown: string, stack?: WindowStack): Promise<void> {
     info = null;
     error = null;
     busy = true;
     try {
       const summary = await kernl.resolve(pointer);
-      review = { summary, address: pointer.kind === 'event' ? shown : summary.address };
+      review = { summary, address: pointer.kind === 'event' ? shown : summary.address, stack };
     } catch (reason) {
       error = explainOpenFailure(reason);
     } finally {
@@ -77,10 +78,10 @@
     }
   }
 
-  async function run(found: AppletSummary, address: string): Promise<void> {
+  async function run(found: AppletSummary, address: string, stack?: WindowStack): Promise<void> {
     const plan = await kernl.plan(found);
     recent = rememberRecent(storage, { address, title: found.title, publisher: found.publisher });
-    onopen(plan);
+    onopen(plan, stack);
   }
 
   /**
@@ -117,8 +118,8 @@
   }
 
   /** Open one applet of a stack on its own, through the review a single applet gets. */
-  async function openMember(_stack: AppletStack, member: StackMember): Promise<void> {
-    await look({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays }, member.ref);
+  async function openMember(stack: AppletStack, member: StackMember): Promise<void> {
+    await look({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays }, member.ref, { id: stack.id, title: stack.title });
   }
 
   /** Install every applet of a stack, opening none of them: the whole stack waits in Yours. */
@@ -146,7 +147,8 @@
   async function openPending(choices: StackChoices, remember: boolean): Promise<void> {
     const stack = pending;
     if (!stack) return;
-    const opening = await openStack(stack.members, (member, index) => onopenmember(member, choices[index]!, remember));
+    const { id, title } = stack.stack;
+    const opening = await openStack(stack.members, (member, index) => onopenmember(member, choices[index]!, remember, { id, title }));
     pending = null;
     error = missedWords({ opened: opening.opened, missed: opening.missed + stack.missed }, stack.stack) ?? null;
     if (opening.opened > 0) onopenall(error);
@@ -168,9 +170,9 @@
       onconfirm={openPending}
     />
   {:else if review}
-    {@const { summary, address } = review}
+    {@const { summary, address, stack } = review}
     {#key review}
-      <AppletReview {kernl} {summary} {storage} {onperson} action="Run" onback={() => (review = null)} onconfirm={(found) => run(found, address)} />
+      <AppletReview {kernl} {summary} {storage} {onperson} action="Run" onback={() => (review = null)} onconfirm={(found) => run(found, address, stack)} />
     {/key}
   {:else if author}
     {#if error}<p class="shell-error" role="alert">{error}</p>{/if}

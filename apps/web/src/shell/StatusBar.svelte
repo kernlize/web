@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { BootMode, Session } from './contract';
-  import type { WindowStore } from './window-store.svelte';
+  import type { ListedWindow, WindowStore } from './window-store.svelte';
+  import StackTab from './StackTab.svelte';
   import NotificationBell from './NotificationBell.svelte';
   import type { ShellNotifications } from './notifications.svelte';
 
@@ -39,6 +40,17 @@
   let tabs: HTMLUListElement | undefined = $state();
   const windowCount = $derived(`${windows.listed.length} ${windows.listed.length === 1 ? 'window' : 'windows'}`);
 
+  const groups = $derived.by(() => {
+    const grouped = new Map<string, ListedWindow[]>();
+    for (const win of windows.listed) {
+      const key = win.stack ? `stack:${win.stack.id}` : `window:${win.id}`;
+      const members = grouped.get(key);
+      if (members) members.push(win);
+      else grouped.set(key, [win]);
+    }
+    return grouped;
+  });
+
   $effect(() => {
     const query = matchMedia(COMPACT_QUERY);
     const update = (): void => {
@@ -75,12 +87,16 @@
   });
 
   $effect(() => {
-    if (windows.focusedId !== null) tabs?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (windows.focusedId !== null) tabs?.querySelector('.window-tab[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   });
 
-  function choose(action: () => void): void {
+  function closeMenus(): void {
     menuOpen = false;
     accountOpen = false;
+  }
+
+  function choose(action: () => void): void {
+    closeMenus();
     action();
   }
 </script>
@@ -109,12 +125,17 @@
     {/if}
     {#if windows.listed.length}
       <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
-        {#each windows.listed as win (win.id)}
-          {@const badge = windows.badgeOf(win.id)}
+        {#each groups as [key, members] (key)}
+          {@const win = members[0]!}
           <li>
-            <button type="button" class="shell-button window-tab" class:minimised={win.minimised} aria-current={windows.focusedId === win.id ? 'true' : undefined} title={win.title} onclick={() => choose(() => windows.focus(win.id))}>
-              <span class="window-title">{win.title}</span>{#if badge}<span class="count">{badge}</span>{/if}
-            </button>
+            {#if win.stack}
+              <StackTab title={win.stack.title} {members} {windows} onopen={closeMenus} />
+            {:else}
+              {@const badge = windows.badgeOf(win.id)}
+              <button type="button" class="shell-button window-tab" class:minimised={win.minimised} aria-current={windows.focusedId === win.id ? 'true' : undefined} title={win.title} onclick={() => choose(() => windows.focus(win.id))}>
+                <span class="window-title">{win.title}</span>{#if badge}<span class="count">{badge}</span>{/if}
+              </button>
+            {/if}
           </li>
         {/each}
       </ul>
@@ -243,13 +264,13 @@
 
   /* A tab is never wider than the room left beside the launcher and the services, so the
      strip always shows one whole tab and scrolls to the rest rather than drawing a sliver. */
-  .compact .window-tabs li {
+  .compact .window-tabs > li {
     flex: 0 0 auto;
     min-width: 0;
     max-width: 100%;
   }
 
-  .compact .window-tab {
+  .compact :global(.window-tab) {
     max-width: 100%;
   }
 
@@ -291,17 +312,17 @@
     overflow-x: auto;
   }
 
-  .window-tab {
+  .window-tabs :global(.window-tab) {
     max-width: 10rem;
     border-radius: 0.6rem 0.6rem 0.3rem 0.3rem;
   }
 
-  .window-tab[aria-current='true'] {
+  .window-tabs :global(.window-tab[aria-current='true']) {
     background: var(--accent-soft);
     border-color: var(--accent);
   }
 
-  .window-tab.minimised {
+  .window-tabs :global(.window-tab.minimised) {
     color: var(--ink-muted);
   }
 
@@ -324,7 +345,7 @@
     text-overflow: ellipsis;
   }
 
-  .count {
+  .count, .window-tabs :global(.count) {
     background: var(--accent);
     color: var(--accent-ink);
     border-radius: 999px;

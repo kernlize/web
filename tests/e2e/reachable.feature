@@ -65,3 +65,11 @@ Feature: Everything on screen is reachable
     And the top bar has no launcher button
     When the person opens an applet from the centre button
     Then they can open another applet from the bar beside the first applet tab
+
+  Scenario: Open stack members share one tab beside the launcher
+    Given I have opened applets from a stack
+    Then one tab shows the stack name above its current applet and a dropdown arrow
+    When I open the dropdown
+    Then it lists only the stack's open windows
+    When I choose a member
+    Then its window comes forward and its name appears on the tab
