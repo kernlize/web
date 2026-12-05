@@ -14,3 +14,4 @@ import './reload.ts';
 import './traffic-words.ts';
 import './remember-grants.ts';
 import './media-words.ts';
+import './signer.ts';

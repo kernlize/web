@@ -30,6 +30,7 @@ function latest(applet: RunningApplet): IntentWindow | undefined {
 interface IntentShell {
   readonly applets: Map<string, RunningApplet>;
   readonly opened: string[];
+  openerOptions?: Parameters<NonNullable<KernlHost['openApplet']>>[1];
   readonly prompts: HandlerPrompt[];
   readonly focused: string[];
   readonly blobs: Map<string, string>;
@@ -127,6 +128,7 @@ async function setUp(world: CoreWorld, { canOpen, source, domain, handler, role 
   if (canOpen) {
     host.openApplet = async (address, options) => {
       state.opened.push(address);
+      state.openerOptions = options;
       const name = decodeAddressPointer(address)?.identifier ?? '';
       if (state.opening === 'fail') throw new Error('the desktop broke');
       if (state.opening === 'remove') {
@@ -320,6 +322,10 @@ Then('{string} did not receive the request', (world: CoreWorld, name: string) =>
 
 Then('the host was asked to open {string}', (world: CoreWorld, name: string) => {
   expect(shell(world).opened.map((address) => decodeAddressPointer(address)?.identifier)).toEqual([name]);
+});
+
+Then('the host got the convention {string} from the window running {string}', (world: CoreWorld, convention: string, source: string) => {
+  expect(shell(world).openerOptions?.intent).toEqual({ handler: catalogIdOf(world, 'profiles'), convention, sourceWindowId: latest(applet(world, source))?.id });
 });
 
 async function expectNotice(world: CoreWorld, title: string, body: string): Promise<void> {

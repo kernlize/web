@@ -47,6 +47,7 @@ import './event-cache-sqlite.js';
 import './shell-event-cache.js';
 import './outbox-event-cache.js';
 import './outbox-browser-cache.js';
+import './outbox-planning.js';
 import './kernl-network.js';
 import './dm-labels.js';
 import './file-uploads.js';

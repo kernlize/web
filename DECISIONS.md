@@ -1250,6 +1250,8 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** A different policy must still ask the person before writing grants for the verified handler.
 
+**Superseded by D-087.**
+
 ## D-075 · Controllers reach an applet through the shell, live only in the window being used
 
 **Context.** NAP-GAMEPAD ([napplet/naps PR #130](https://github.com/napplet/naps/pull/130)) defines `window.napplet.gamepad`: `getGamepads()`, `available`, `focused` and `onChange()`, backed by pushed `gamepad.state` snapshots. A controller is a device at the person's desk, not an applet's, and the native API is a shared one: read directly, every frame on the page sees the same presses, so two applets running side by side both react. The proposal's isolation guarantee only holds if the runtime denies the native API, which kernl has always done (security posture rule 4, `denyNappletControllerAccess`). kehto 0.35 ships both halves: `@kehto/services` exports `createGamepadService` and `browserGamepadOptions`, `@kehto/runtime` dispatches the `gamepad` domain, and the prelude builds `napplet.gamepad` from the environment it is handed. `@napplet/core` 0.41 publishes the wire types.
@@ -1416,6 +1418,44 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** `GuardProfile` is a string. `GuardFacade` gains `profiles`, `initial` and `setting`, its `config` is `null` while off, and `Kernel.guard` is nullable. `GuardPipeline.setProfile` is `setConfig(config | null)`, and its `profile$` moved to the facade. `describeMitigations` takes `null` for off. `KernelOptions.guard.profile` is now `initial`. Scenarios that count strict's limits say the person chose strict. The guard features run with a guard; `guard-setting.feature` covers the choice, its memory, host profiles and a shell without a guard.
 
 **Reversal cost.** Low in code: the setting is one module (`packages/kernel/src/guard/setting.ts`) and the pipeline's bypass is a null check per layer. Making the guard floor again would mean amending `SOUL.md`.
+
+## D-087 · A handler missing its receiving grant is reviewed before it opens
+
+**Context.** Installing a stack records its support applets without running them. Another applet may later request a handler that has never been opened. Under D-074, the handler opened with only existing grants, so the shell could not deliver the request if the person had not already granted the handler permission to receive it.
+
+**Decision.** When an accepted intent needs a new window, resolve and verify the handler and check that it still takes the requested convention. If it lacks the receiving grant, pause delivery and ask the person to review grants for that exact release. Only approval can write grants. On approval, mount under those grants and deliver the original request; on cancellation or source closure, drop the pending review. A handler that already has the receiving grant opens without this review. An updated artifact has its own identity and does not inherit the old artifact's grants.
+
+**Consequences.** A remembered handler choice does not grant permissions. The person can open a stack's entry point and use a support applet on demand without opening it separately and retrying the request.
+
+**Reversal cost.** Remove the pending grant review from the host opener and ask the person to open and grant the handler separately before retrying. Any replacement policy must still ask the person before writing grants for the verified handler.
+
+
+## D-088 · An Outbox read stops waiting for a relay list
+
+**Context.** kehto opens a planned subscription only after `planRead` resolves and the plan is approved, so the shell's `loadRelayLists` stands in front of every author-routed read: a filter or option naming an author sends the read through that author's NIP-65 write relays. kernl answers the lookup from `identity.getRelays`, which on an `EventStore` miss runs applesauce's address loader, and that loader gives each stage ten seconds. The owner of a tree problem whose kind 10002 is on one relay outside the lookup set, with another lookup relay answering 503, spent the whole budget and then fell back to the shell's own relays — where the event was all along. Nothing in the chain bounds that wait: kehto's planned subscribe starts no timer (only the unplanned `startSubscription` does), so a caller's own deadline was the only clock, and a view that allows eight seconds for a record never saw one.
+
+**Decision.** `loadRelayLists` asks every author at once and waits at most `OUTBOX_RELAY_LOOKUP_MS` (5 s) for each answer. A list that has not arrived or whose lookup failed is treated as no list, which is the same fallback the shell already applied to someone who has published none: read from, and publish to, the relays this shell writes to. A lookup that answers late still lands in the event store, so the next read plans correctly. The cap bounds *when* the shell stops waiting, never *where* it is willing to read; it is not a policy about which relays are acceptable.
+
+**Consequences.** An author-routed read opens within the budget even when discovery is slow, at the cost of reading from the shell's relays instead of the author's for that one read. The same cap applies to publish planning, which routes the signed-in person's own events: with a warm store their list is present and nothing changes, and with a cold one their notes go to the shell's write tier, which is where an author with no published list already publishes. The ten-second stage timeout stays as it is for profiles, follow lists and every other replaceable lookup; shortening it there would give up on lookups that have no caller deadline. Upstream gap: kehto's planned path could attach fallback and hint relays immediately and add discovered ones when they resolve, as its unplanned path does; that belongs in an issue rather than a local workaround.
+
+**Reversal cost.** Low. Raise the budget, or await `identity.getRelays` directly again; the router and the fallback behaviour are unchanged.
+
+## D-089 · How people sign in is a signer module: kernl's own, or sigport
+
+**Context.** kernl's sign-in (D-080) was one Svelte component that imported kernl's identity types, detection and planner directly. [sigport](https://sigport.dev) is that sign-in taken out of kernl for any app: the same adapters, planner, error codes and account `type` strings, behind a headless core. An implementer of a kernl shell should be able to sign in through either one, with no difference a person can see or feel. D-062 keeps signers and the account manager away from `KernlModule`, so this seam cannot be a kernel module.
+
+**Decision.**
+
+- **A signer module is a shell part.** `SignerModule` (`apps/web/src/shell/signers/contract.ts`) holds the identity types it restores (`accounts(storage)`, handed to `createKernl` as `accounts`, the kernel's existing seam), how a restored identity is unlocked (`unlockOf`: `password`, `prompt` or nothing), and a session behind every row of the sign-in screen: the plan, one-click connects, passkeys, the remote signer's code and pairing, read-only, a new local identity, and unlocking. `kernlSigner` is the old behaviour, moved without change; `sigportSigner` runs sigport's adapters and planner.
+- **The screen stays the shell's.** `SignIn.svelte` draws the same markup over whichever session it is given, so visual parity holds by construction and a signer cannot change the look. sigport's own panel (`<sigport-signin>`) is not used, and skinning it to match kernl's screen was not attempted; sigport's headless core is the seam it documents for an app that draws its own screen.
+- **The choice.** `?signer=` on the page, else `PUBLIC_KERNL_SIGNER` in the build, else `kernl`. A name the shell does not know is ignored. Each signer is its own chunk, so a shell carries only the one it uses.
+- **Identities carry over.** sigport's account manager keeps them under kernl's keys (`kernl:accounts:v1`) with sigport's classes for the same `type` strings, and its passkey adapter is given kernl's derivation. Identities made through either signer are restored, unlocked and signed with by the other.
+- **Where kernl reaches into sigport.** sigport's read-only adapter finds people with the shell's `people.locate`, which takes every case and an `nprofile`'s relays. OKX Wallet, which sigport dropped (sigport/sigport#15), is a sigport adapter over kernl's own `OkxIdentity`, so the row and its saved identities stay kernl's. Reason codes are put into the shell's words by the screen, as before; any code it does not know reads "That did not work."
+- **Proof.** `shell-signer.feature` checks that both signers list the same ways in, across eight browsers, and that identities and passkey keys carry over in both directions. `sign-in-options-live.spec.ts` runs every live sign-in test through both. `signer-parity-live.spec.ts` checks that every sign-in screen, light and dark and on a phone, is the same picture through both: text antialiasing varies from load to load, so each signer is loaded until a sigport picture matches a kernl one with no pixel apart. Identities kept by either signer, wallets and Snaps included, are restored by the other in the same saved form.
+
+**Consequences.** `boot` takes the signer and returns it in `Booted`. `Shell` restores a session with `signer.unlockOf` in place of the kernel's `needsUnlock`. `@sigport/core` comes from npm. applesauce-signers 7.3 and applesauce-relay 7.2 are now the single copies in the lockfile, which sigport needs.
+
+**Reversal cost.** Low. Deleting `signers/sigport.ts`, its loader entry and the vendored tarballs leaves kernl's signer behind the same seam.
 
 ## D-090 · Outbox replay requires the same identity and an approved source relay
 
