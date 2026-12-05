@@ -1,11 +1,10 @@
 import type { IAccount } from 'applesauce-accounts';
-import { ReadonlyAccount } from 'applesauce-accounts/accounts';
-import { createAccounts, planSignIn, type ActionContext, type Adapter, type AppInfo, type Availability, type Detected, type PageScope, type PlannedOption, type View } from '@sigport/core';
+import { OkxIdentity } from '@kernlize/core';
+import { createAccounts, defineAdapter, planSignIn, providerState, type ActionContext, type Adapter, type AppInfo, type Availability, type Detected, type PageScope, type PlannedOption, type View } from '@sigport/core';
 import { extension } from '@sigport/core/adapters/extension';
 import { guest } from '@sigport/core/adapters/guest';
 import { local } from '@sigport/core/adapters/local';
 import { metamask } from '@sigport/core/adapters/metamask';
-import { okx } from '@sigport/core/adapters/okx';
 import { onekey } from '@sigport/core/adapters/onekey';
 import { passkey } from '@sigport/core/adapters/passkey';
 import { readonly } from '@sigport/core/adapters/readonly';
@@ -39,6 +38,23 @@ const METHOD_OF: Readonly<Record<string, SignInMethod>> = {
  */
 const passkeys = passkey({ ...KERNL_PASSKEY, defaultName: 'kernl' });
 const locals = local({ minPassword: MIN_PASSWORD });
+/**
+ * OKX Wallet, which kernl still offers and sigport dropped (sigport/sigport#15): a sigport adapter
+ * over kernl's own OKX identity, so the row, its states and the identities it keeps stay kernl's.
+ */
+export const okx = (): Adapter =>
+  defineAdapter({
+    id: 'okx',
+    kind: 'wallet',
+    label: 'OKX Wallet',
+    note: 'Key from your wallet',
+    links: { info: 'https://web3.okx.com/build/docs/sdks/chains/nostr/provider', download: 'https://web3.okx.com/download' },
+    notes: { missing: 'Not installed', outdated: 'Needs an update', unsupported: "Can't sign here" },
+    accounts: [OkxIdentity],
+    detect: ({ scope }) => providerState((scope as { okxwallet?: { nostr?: unknown } }).okxwallet?.nostr as never),
+    connect: () => OkxIdentity.connect(),
+  });
+
 const ADAPTERS: readonly Adapter[] = [
   extension({ apps: false }),
   remote({ apps: false }),
@@ -110,7 +126,9 @@ export function rowsOf(options: readonly PlannedOption[]): SignInOption[] {
   return options.flatMap((option) => {
     const method = METHOD_OF[option.id];
     if (!method) return [];
-    return [{ method, emphasis: option.emphasis, usable: option.usable, ...(option.state ? { state: option.state } : {}), ...(option.link ? { link: option.link } : {}) }];
+    // `possible` is OneKey over USB, which kernl's list does not offer and these adapters are not given.
+    const state = option.state as SignInOption['state'];
+    return [{ method, emphasis: option.emphasis, usable: option.usable, ...(state ? { state } : {}), ...(option.link ? { link: option.link } : {}) }];
   });
 }
 
@@ -170,9 +188,8 @@ function open(screen: SignerContext): SignerSession {
         throw reason;
       }
     },
-    // kernl finds a person by every form it accepts and asks the relays an nprofile names; sigport's
-    // read-only adapter takes neither, so the identity is located by the shell (sigport/sigport#17).
-    readonly: async (person) => ReadonlyAccount.fromPubkey(await screen.kernl.people.locate(person)),
+    // sigport's read-only adapter, finding the person the way the shell does: every form kernl accepts, and the relays an nprofile names.
+    readonly: (person) => act(readonly({ locate: (input) => screen.kernl.people.locate(input) }), 'continue', { person }),
     createLocal: (password, confirm) => act(locals, 'create', { password, confirm }),
     async unlock(account, password) {
       if (passkeys.unlock.needs(account)) return passkeys.unlock.run(account);
