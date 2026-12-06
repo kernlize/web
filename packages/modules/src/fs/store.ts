@@ -19,14 +19,15 @@ export const FILES_PERMISSIONS: readonly FsPermission[] = Object.freeze(['read',
 
 /**
  * The limits the files backend advertises and enforces: a mebibyte per read or write, sixteen
- * watches per window.
+ * watches per window, and eight requests in flight, which is the strictest guard profile's ingress
+ * burst: past it the guard drops an envelope unanswered, so an applet must know to wait.
  *
  * @example
  * ```ts
  * FILES_LIMITS.maxReadBytes; // 1048576
  * ```
  */
-export const FILES_LIMITS: Readonly<Required<Pick<FsLimits, 'maxReadBytes' | 'maxWriteBytes' | 'maxWatchCount'>>> = Object.freeze({ maxReadBytes: 1 << 20, maxWriteBytes: 1 << 20, maxWatchCount: 16 });
+export const FILES_LIMITS: Readonly<Required<Pick<FsLimits, 'maxReadBytes' | 'maxWriteBytes' | 'maxWatchCount' | 'maxInFlightRequests'>>> = Object.freeze({ maxReadBytes: 1 << 20, maxWriteBytes: 1 << 20, maxWatchCount: 16, maxInFlightRequests: 8 });
 
 const isOffset = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 
@@ -71,11 +72,12 @@ async function commit(handle: FileHandleLike, bytes: Uint8Array, keep: boolean, 
  * The files tree over a directory handle: the origin-private file system in a browser, an
  * in-memory tree in tests. Mutations are serialised, so the authorization kehto settled still holds
  * at commit, two appends never interleave, and a recursive removal sees a tree nothing else is
- * changing. Each committed change is reported to `watches`.
+ * changing. Each committed change is reported to `watches`. The write limit is the applet side's to
+ * enforce, so the shell can bring in a file of any size.
  *
  * @param root - Opens the directory the files live in.
  * @param watches - Told about every committed change.
- * @param limits - The byte limits to enforce.
+ * @param limits - The read limit to enforce.
  * @returns The store.
  * @example
  * ```ts
@@ -119,7 +121,6 @@ export function createFilesStore(root: () => Promise<DirectoryHandleLike>, watch
     },
     async write(segments, bytes, options = {}) {
       const { mode, offset } = writeStart(options);
-      if (bytes.length > limits.maxWriteBytes) throw new FsServiceError('too-large');
       if (segments.length === 0) throw new FsServiceError('not-a-file');
       return alone(async (directory) => {
         const { parent, name } = await parentAndName(directory, segments);

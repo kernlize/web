@@ -16,7 +16,7 @@ const FILE_MANAGER = `<!doctype html><html><head><meta charset="utf-8"><title>Fi
 <style>body{font:14px system-ui;margin:12px}button{margin:2px}#list,#out{font-family:monospace;white-space:pre}</style></head><body>
 <h1>File manager</h1>
 <p><button id="info">Roots</button><button id="note">New note</button><button id="refresh">List</button>
-<button id="open">Open…</button><button id="save">Save as…</button><button id="remove">Delete note</button></p>
+<button id="open">Open…</button><button id="save">Save as…</button><button id="remove">Delete note</button><button id="big">Write a mebibyte</button><button id="burst">List at once</button></p>
 <p id="out">ready</p><p id="list"></p><script>
 const fs = window.napplet.fs;
 const out = (text) => { document.getElementById('out').textContent = text; };
@@ -53,6 +53,21 @@ document.getElementById('save').onclick = async () => {
     const picked = await fs.pickSaveFile({ suggestedName: 'copy.txt' });
     await fs.write(picked.entries[0].path, b64('A copy'));
     out('saved to ' + picked.entries[0].path); await refresh();
+  } catch (error) { fail(error); }
+};
+document.getElementById('big').onclick = async () => {
+  try {
+    const bytes = new Uint8Array(1 << 20).fill(65);
+    let binary = ''; for (let at = 0; at < bytes.length; at += 8192) binary += String.fromCharCode(...bytes.subarray(at, at + 8192));
+    const result = await fs.write('/files/big.bin', btoa(binary));
+    out('wrote ' + result.bytesWritten + ' bytes');
+  } catch (error) { fail(error); }
+};
+document.getElementById('burst').onclick = async () => {
+  try {
+    const { limits } = await fs.info();
+    const all = await Promise.all(Array.from({ length: limits.maxInFlightRequests }, () => fs.list('/files')));
+    out('listed ' + all.length + ' times at once');
   } catch (error) { fail(error); }
 };
 document.getElementById('remove').onclick = () => fs.remove('/files/notes/hello.txt').then(() => { out('deleted'); return refresh(); }, fail);
@@ -160,4 +175,9 @@ test('the files outlive a reload, kept in this browser', async ({ page }) => {
   frame = await runApplet(page, applet);
   await frame.locator('#refresh').click();
   await expect(frame.locator('#list')).toHaveText('notes/\n  hello.txt (27 B)');
+  // The largest write the files advertise, and as many listings at once as they advertise, all get through the guard.
+  await frame.locator('#big').click();
+  await expect(frame.locator('#out')).toHaveText('wrote 1048576 bytes', { timeout: 15_000 });
+  await frame.locator('#burst').click();
+  await expect(frame.locator('#out')).toHaveText('listed 8 times at once', { timeout: 15_000 });
 });

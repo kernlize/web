@@ -124,7 +124,9 @@ export function createFilesBackend(options: FilesBackendOptions): FsBackend {
     async write(windowId, path, data, writeOptions) {
       admit(options, windowId);
       const segments = inside(parsePath(path));
-      return store.write(segments, decodeBase64(data), writeOptions);
+      const bytes = decodeBase64(data);
+      if (bytes.length > FILES_LIMITS.maxWriteBytes) throw new FsServiceError('too-large');
+      return store.write(segments, bytes, writeOptions);
     },
     async mkdir(windowId, path, mkdirOptions) {
       admit(options, windowId);

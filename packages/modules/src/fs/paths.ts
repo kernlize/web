@@ -11,8 +11,9 @@ import { FsServiceError } from '@kehto/services';
  */
 export const FILES_ROOT = '/files';
 
-// C0 and C1 controls, and the bidirectional formatting characters NAP-FS names as invalid.
-const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩]/u;
+// C0 and C1 controls and the bidirectional formatting characters NAP-FS names as invalid; `%`, `?` and `#`
+// too, because kehto refuses them in every applet path, so a name holding one could be listed but never opened.
+const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩%?#]/u;
 
 /** A path checked against the NAP-FS path model, as segments below the visible root. */
 export interface VirtualPath {
@@ -24,7 +25,7 @@ export interface VirtualPath {
 
 /**
  * Parse an applet's path under kernl's one policy: NFC normalisation, exact case, no control or
- * bidirectional formatting characters, no empty, `.` or `..` segments, `/` as the only separator.
+ * bidirectional formatting characters, no `%`, `?` or `#`, no empty, `.` or `..` segments, `/` as the only separator.
  * kehto already refused the shapes that never reach a backend; this is the rest of the model.
  *
  * @param value - The path the applet sent.

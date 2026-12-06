@@ -32,7 +32,7 @@ describe('paths', () => {
     expect(parsePath('/')).toEqual({ path: '/', segments: [] });
   });
 
-  it.each([[42], ['files'], ['/files/'], ['/files//a'], ['/files/./a'], ['/files/../a'], ['/files\\a'], ['/files/a\u0007'], ['/files/‮name'], ['/files/a\u0085']])('refuses %j', (value) => {
+  it.each([[42], ['files'], ['/files/'], ['/files//a'], ['/files/./a'], ['/files/../a'], ['/files\\a'], ['/files/a\u0007'], ['/files/‮name'], ['/files/a\u0085'], ['/files/50%'], ['/files/a?b'], ['/files/#1']])('refuses %j', (value) => {
     expect(() => parsePath(value)).toThrow(FsServiceError);
   });
 
@@ -114,7 +114,6 @@ describe('the files store', () => {
     expect(await reason(store.write(['a.txt'], text('x'), { ifRevision: 'r1' }))).toBe('unsupported');
     expect(await reason(store.write(['a.txt'], text('x'), { ifAbsent: true }))).toBe('conflict');
     expect(await reason(store.write(['a.txt'], text('x'), { mode: 'patch', offset: 9 }))).toBe('conflict');
-    expect(await reason(store.write(['a.txt'], new Uint8Array(FILES_LIMITS.maxWriteBytes + 1)))).toBe('too-large');
     expect(await reason(store.write([], text('x')))).toBe('not-a-file');
     expect(await reason(store.write(['missing', 'a.txt'], text('x')))).toBe('not-found');
     expect(words((await store.read(['a.txt'])).data)).toBe('one');

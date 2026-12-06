@@ -111,7 +111,7 @@ export function createHost(deps: HostDeps): KernlHost {
       const report = describeStop(reason, details, Date.now());
       deps.windows.markRevoked(windowId, report);
       // A stopped applet's questions go with it, each answered with its refusal (#74).
-      for (const queue of [deps.consent, deps.firewall, deps.appletLinks, deps.handlers, deps.replies, deps.settings, deps.permissions]) queue.model.dismissWindow(windowId);
+      for (const queue of [deps.consent, deps.firewall, deps.appletLinks, deps.handlers, deps.replies, deps.settings, deps.permissions, deps.picks]) queue.model.dismissWindow(windowId);
       deps.notifier.raise('shell.applet-stopped', { title: `${title} was stopped`, body: report.words, windowId });
     },
   };

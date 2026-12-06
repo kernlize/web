@@ -83,6 +83,7 @@ describe('the files backend', () => {
     await backend.remove('w1', '/files/docs', true);
     expect(await backend.list('w1', '/files')).toEqual([]);
     expect(await reason(backend.write('w1', '/files/c.txt', 'not base64!'))).toBe('invalid-data');
+    expect(await reason(backend.write('w1', '/files/big.bin', encodeBase64(new Uint8Array(FILES_LIMITS.maxWriteBytes + 1))))).toBe('too-large');
     await backend.mkdir('w1', '/files/solo');
     expect(await reason(backend.remove('w1', '/files/solo/missing'))).toBe('not-found');
   });
@@ -196,10 +197,12 @@ describe('the switch and the shell\'s files', () => {
     const shell = shellFiles(store);
     const bytes = new TextEncoder().encode('x');
     expect(await shell.importFile('/files', 'photo.png', bytes)).toBe('/files/photo.png');
+    expect(await shell.importFile('/files', 'large.bin', new Uint8Array(FILES_LIMITS.maxWriteBytes * 3))).toBe('/files/large.bin');
+    await expect(shell.importFile('/files', 'report #2.pdf', bytes)).rejects.toThrow('invalid:path');
     expect(await shell.importFile('/files', 'photo.png', bytes)).toBe('/files/photo (2).png');
     await shell.mkdir('/files/README');
     expect(await shell.importFile('/files', 'README', bytes)).toBe('/files/README (2)');
-    expect((await shell.list('/files')).map((entry) => entry.name).sort()).toEqual(['README', 'README (2)', 'photo (2).png', 'photo.png']);
+    expect((await shell.list('/files')).map((entry) => entry.name).sort()).toEqual(['README', 'README (2)', 'large.bin', 'photo (2).png', 'photo.png']);
     await expect(shell.list('/elsewhere')).rejects.toThrow('invalid:path');
     await expect(shell.list('relative')).rejects.toThrow('invalid:path');
     await expect(shell.importFile('/files', 'a/b', bytes)).rejects.toThrow('invalid:path');
