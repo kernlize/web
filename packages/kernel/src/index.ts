@@ -146,5 +146,5 @@ export { createMemorySecrets, createStorageSecrets, type SecretsDescription, typ
 export { addressOf } from './applets/address.js';
 export { asFilters } from './applesauce/relay-hooks.js';
 export { bindingMethod, supportsDomainBindings, type BoundPreludeOptions, type DomainBinding, type DomainBindingMethod } from './applets/domain-bindings.js';
-export type { DownloadQuestion, DownloadQuestionLine, UploadDetails } from './asks/facts.js';
+export type { DownloadQuestion, DownloadQuestionLine, FilePickAnswer, FilePickMode, FilePickQuestion, UploadDetails } from './asks/facts.js';
 export type { HandlerDefaults, HandlerPreferences, InstalledApplet, InstalledContract } from './intents-contract.js';

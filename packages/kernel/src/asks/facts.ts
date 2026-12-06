@@ -25,3 +25,25 @@ export interface UploadDetails {
   readonly sha256: string;
   readonly servers: readonly string[];
 }
+
+/** What a picker an applet opened asks the person for: one file, several, a folder, or where to save. */
+export type FilePickMode = 'file' | 'files' | 'directory' | 'save';
+
+/**
+ * What the person is shown when an applet asks them to pick from their files (NAP-FS). Everything
+ * but `mode` is the applet's advisory hint, never authority: the shell decides what is picked.
+ */
+export interface FilePickQuestion {
+  readonly mode: FilePickMode;
+  /** The name the applet suggests for a file it saves. */
+  readonly suggestedName?: string;
+  /** The applet's own words for what it wants. */
+  readonly description?: string;
+  /** File types the applet says it takes, as extensions such as `.md` or types such as `text/plain`. */
+  readonly accept?: readonly string[];
+}
+
+/** What the person picked: paths in the shell's files, such as `/files/notes.md`. */
+export interface FilePickAnswer {
+  readonly paths: readonly string[];
+}
