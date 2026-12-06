@@ -30,11 +30,14 @@
 
   let narrow = $state(false);
   // Wider than a phone the full bar can still not fit (a long name, every service, a preview badge);
-  // then it folds too, so nothing on it is ever pushed past the edge of the window (D-084).
+  // then it drops words before it folds, so a crowded desktop keeps every control (D-084).
+  let tight = $state(false);
   let crowded = $state(false);
   const compact = $derived(narrow || crowded);
   let bar: HTMLElement | undefined = $state();
-  let needed = 0;
+  // The width each wider layout asked for, so the bar only leaves a state that has room for it.
+  let fullNeeded = 0;
+  let tightNeeded = 0;
   let menuOpen = $state(false);
   let accountOpen = $state(false);
   let tabs: HTMLUListElement | undefined = $state();
@@ -61,20 +64,38 @@
     return () => query.removeEventListener('change', update);
   });
 
-  /** Fold when the full bar overflows; unfold once the bar is as wide as the full bar needed. */
+  /**
+   * A bar that does not fit drops words before it folds: the wordmark and the launcher's label go
+   * first, then the controls fold into Menu. Each state is left only at a width that holds the
+   * wider layout it returns to, so the bar cannot flip between two layouts that each want the room
+   * the other frees (D-084).
+   */
   function fit(): void {
-    if (!bar) return;
-    if (!crowded && !narrow && bar.scrollWidth > bar.clientWidth + 1) {
-      needed = bar.scrollWidth;
-      crowded = true;
-    } else if (crowded && bar.clientWidth >= needed) {
-      crowded = false;
+    if (!bar || narrow) return;
+    const overflows = bar.scrollWidth > bar.clientWidth + 1;
+    if (crowded) {
+      if (bar.clientWidth >= tightNeeded) crowded = false;
+      return;
     }
+    if (!tight) {
+      if (!overflows) return;
+      fullNeeded = bar.scrollWidth;
+      tight = true;
+      return;
+    }
+    if (overflows) {
+      tightNeeded = bar.scrollWidth;
+      crowded = true;
+      return;
+    }
+    if (bar.clientWidth >= fullNeeded) tight = false;
   }
 
   $effect(() => {
-    // Folding swaps the bar's children, so the observer follows `compact` and watches the new ones.
+    // Dropping words and folding both swap the bar's children, so the observer follows `compact`
+    // and `tight` and watches the new ones.
     void compact;
+    void tight;
     if (!bar) return;
     const observer = new ResizeObserver(fit);
     observer.observe(bar);
@@ -121,7 +142,7 @@
 {#snippet launchAndTabs()}
   <div class="launch-and-tabs" class:populated={windows.listed.length > 0}>
     {#if !compact || !narrow || windows.listed.length > 0}
-      <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet">{#if compact}<span class="launch-word">Open</span><span class="launch-plus" aria-hidden="true">+</span>{:else}Open an applet{/if}</button>
+      <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet"><span class="launch-word">{compact ? 'Open' : 'Open an applet'}</span><span class="launch-plus" aria-hidden="true">+</span></button>
     {/if}
     {#if windows.listed.length}
       <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
@@ -145,7 +166,7 @@
 {#snippet bell()}
   {#if notifications}<NotificationBell {notifications} {compact} onallsettings={onnotificationsettings} />{/if}
 {/snippet}
-<header class="status-bar" class:compact tabindex="-1" bind:this={bar}>
+<header class="status-bar" class:compact class:tight tabindex="-1" bind:this={bar}>
   <span class="shell-wordmark" aria-hidden="true">kernl</span>
   {#if compact}
     {@render launchAndTabs()}
@@ -242,9 +263,10 @@
   }
 
   .launch-and-tabs.populated {
-    flex: 1;
-    /* The full row still holds at 1280 with two tabs: the strip gives up its room first (D-084). */
-    min-width: 6rem;
+    /* Room for the launcher and every tab: the strip never shrinks to a sliver, so a bar that
+       cannot hold them drops words and then folds rather than hiding a tab (D-084). */
+    flex: 1 0 auto;
+    min-width: max-content;
   }
 
   /* A folded bar keeps the launcher and the tabs on the wordmark's row; the strip
@@ -288,6 +310,24 @@
 
   .launch-plus {
     display: none;
+  }
+
+  /* A crowded bar keeps every control and drops the words that repeat what is already on screen:
+     the wordmark, and the launcher's label becomes the plus it already carries (D-084). */
+  .status-bar.tight:not(.compact) {
+    gap: 0.5rem;
+  }
+
+  .status-bar.tight:not(.compact) .shell-wordmark {
+    display: none;
+  }
+
+  .status-bar.tight:not(.compact) .launch-word {
+    display: none;
+  }
+
+  .status-bar.tight:not(.compact) .launch-plus {
+    display: inline;
   }
 
   /* Narrower than a tab and the word: the launcher keeps its meaning as a plus, and the

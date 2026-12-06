@@ -10,6 +10,8 @@ Open windows appear as tabs beside **Open an applet**, on the same row as the wo
 
 Applets opened from the same stack share one tab. Its smaller top line names the stack; the larger line names the current member. Select the dropdown arrow or the tab itself to see the stack’s open applets, including minimised ones. Choose a name to bring that window forward. Applets opened separately keep their own tabs.
 
+A bar that runs out of room spends words, never controls. It first drops the wordmark and turns the launcher into the **+** it already carries, keeping the same "Open an applet" name, so a laptop that cannot hold a long name and every service still shows the guard, the layout control, the services and both tabs whole. Only when the controls themselves no longer fit does the bar fold them into **Menu**, with the tabs left on the bar.
+
 The bar's layout control shows the layout in use. Each click switches to the next one and wraps to the first:
 
 | Id | Shown as | Arrangement |

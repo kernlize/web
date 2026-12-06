@@ -181,3 +181,44 @@ for (const size of WINDOWS) {
     });
   });
 }
+
+/**
+ * A crowded bar spends its words first: the wordmark and the launcher's label go, and every
+ * control plus every tab stays whole. Only a bar that cannot hold the controls folds into Menu,
+ * and the tabs stay on the bar when it does (D-084).
+ */
+test.describe('a crowded wide bar', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('drops words before a control or a tab, and folds only when the controls no longer fit', async ({ page }) => {
+    await page.goto('/app/?preview=1');
+    await page.getByRole('button', { name: 'Try the preview' }).click();
+    for (const title of ['Pulse', 'Notes']) {
+      await page.locator('.status-bar').getByRole('button', { name: 'Open an applet' }).click();
+      await page.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Open' }).click();
+      await page.getByRole('button', { name: 'Run' }).click();
+      await expect(page.getByRole('button', { name: `Close ${title}` })).toBeVisible();
+    }
+
+    const bar = page.locator('.status-bar');
+    const tabs = bar.getByRole('list', { name: 'Open windows' });
+    for (const title of ['Pulse', 'Notes']) await expect(tabs.getByRole('button', { name: title })).toBeInViewport({ ratio: 1 });
+    // The words give way, never a control: the launcher keeps its name, the services stay on the bar.
+    await expect(bar.locator('.shell-wordmark')).toBeHidden();
+    await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeInViewport({ ratio: 1 });
+    for (const name of [/^Guard:/, /^Firewall$/, /^Messages, /, /^Downloads$/]) await expect(bar.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByLabel('Workspace')).toContainText('2 windows');
+    await expect(bar.getByRole('button', { name: /^Layout:/ })).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
+    await expectReachable(page, 'crowded wide bar with two tabs');
+
+    // Past what the controls need, the bar folds them and the tabs stay where they were.
+    await page.setViewportSize({ width: 1024, height: 720 });
+    const menu = bar.getByRole('button', { name: /^Menu/ });
+    await expect(menu).toBeVisible();
+    for (const title of ['Pulse', 'Notes']) await expect(tabs.getByRole('button', { name: title })).toBeInViewport({ ratio: 1 });
+    await expectReachable(page, 'folded bar on a narrow laptop');
+    await menu.click();
+    await expect(page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Settings$/ })).toBeInViewport({ ratio: 1 });
+  });
+});

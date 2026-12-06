@@ -52,6 +52,14 @@ Feature: Everything on screen is reachable
     Then they can reach that window's tab
     And the launcher and Menu stay visible
 
+  Scenario: A crowded bar drops words before it drops a control
+    Given two applets are open in a window wide enough to keep the bar whole
+    Then both tabs sit whole beside the launcher
+    And the launcher, the guard, the layout control and every service stay on the bar
+    And the wordmark and the launcher's label give way for them
+    When the window narrows past what the controls need
+    Then the bar folds them into one menu, and the tabs stay on the bar
+
   Scenario: Workspace controls stay reachable as a phone rotates
     Given a landscape phone with the preview open
     When the person opens Menu
