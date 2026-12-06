@@ -6,6 +6,7 @@ import type { FirewallQueue } from './firewall-queue.svelte';
 import type { HandlerQueue } from './handler-queue.svelte';
 import type { NoticeStore } from './notice-store.svelte';
 import type { NotifyPermissionQueue } from './notify-queue.svelte';
+import type { FilePickQueue } from './file-pick-queue.svelte';
 import type { ShellNotifier } from './shell-notices';
 import type { ReplyQueue } from './reply-queue.svelte';
 import type { SettingsQueue } from './settings-queue.svelte';
@@ -24,6 +25,7 @@ interface HostDeps {
   readonly handlers: Pick<HandlerQueue, 'model'>;
   readonly replies: Pick<ReplyQueue, 'model'>;
   readonly permissions: Pick<NotifyPermissionQueue, 'model'>;
+  readonly picks: Pick<FilePickQueue, 'model'>;
   /** Where the shell's own notices go once the kernel is up (D-081). */
   readonly notifier: ShellNotifier;
   readonly opener: AppletOpener;
@@ -85,6 +87,7 @@ function asksFor(deps: HostDeps): AskRenderers {
     'messaging.choose-reply': deps.replies.model,
     'settings.present': deps.settings.model,
     'notify.permission': deps.permissions.model,
+    'fs.pick': deps.picks.model,
   });
 }
 

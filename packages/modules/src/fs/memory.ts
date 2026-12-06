@@ -92,7 +92,7 @@ export function createMemoryFolder(name = 'files', now: () => number = Date.now)
       children.delete(child);
     },
     async *entries() {
-      yield* [...children.entries()];
+      yield* children.entries();
     },
   };
   return folder;

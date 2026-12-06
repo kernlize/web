@@ -7,7 +7,7 @@ kernl's modules over the kernel ([D-068](../decisions.md#d-068)). Each opinion i
 | npm | `@kernlize/modules` |
 | JSR | `@kernl/modules` |
 | Version | `0.7.1` |
-| Entry | `./dist/index.js`, types `./dist/index.d.ts`; one entry per module (`./bridges`, `./cache`, `./catalog`, `./directory`, `./scrolls`, `./downloads`, `./gamepad`, `./intents`, `./keys`, `./mailboxes`, `./messaging`, `./messaging/groups`, `./messaging/ratchet`, `./multiplayer`, `./notifications`, `./people`, `./profiles`, `./settings`, `./social`, `./stacks`, `./theme`, `./uploads`, `./wm`) |
+| Entry | `./dist/index.js`, types `./dist/index.d.ts`; one entry per module (`./bridges`, `./cache`, `./catalog`, `./directory`, `./scrolls`, `./downloads`, `./fs`, `./gamepad`, `./intents`, `./keys`, `./mailboxes`, `./messaging`, `./messaging/groups`, `./messaging/ratchet`, `./multiplayer`, `./notifications`, `./people`, `./profiles`, `./settings`, `./social`, `./stacks`, `./theme`, `./uploads`, `./wm`) |
 | Dependencies | `@kernlize/kernel` and the three leaf packages (`workspace:^`), `@kehto/*`, `applesauce-*`, `@internet-privacy/marmot-ts`, `nostr-double-ratchet`, `@sqlite.org/sqlite-wasm`, `blossom-client-sdk`, `rxjs` |
 | Peer dependencies | `@napplet/core`, `@napplet/nap`, `@napplet/shim`, `nostr-tools` |
 | Side effects | none |
@@ -42,6 +42,7 @@ The ratchet and group providers are their own entries, `@kernlize/modules/messag
 ## Stacks and controller input
 
 - [`@kernlize/modules/stacks`](../concepts/store-and-intents.md#stacks) provides `stacksModule()` and read-only `loadStacks` and `streamStacks` helpers. The module uses the kernel’s shared store and reads through the cache module when present.
+- `@kernlize/modules/fs` provides `fsModule(options?)`, the `fs` domain (NAP-FS) over one shared `/files` root in the browser's origin-private file system, plus `createFilesBackend`, `createFilesStore`, `createTreeWatches`, `createMemoryFolder`, `canKeepFiles` and `openOriginFolder`. The domain is offered only once the person switched it on (`kernl.fs.setEnabled(true)`, kept under `FILES_SETTING_KEY`) and only where `canKeepFiles()` holds; switching off refuses every applet at once. Pickers go to the host's `fs.pick` renderer, and without one every picker is cancelled (D-090).
 - `@kernlize/modules/gamepad` provides `gamepadModule(settings?)` and `createControllerService`. Only the granted, focused applet receives live controller readings; omit the module or set `offer: false` to disable it.
 
 [API reference](../api/modules/_kernlize_modules.html){target="_self"}

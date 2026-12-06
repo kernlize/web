@@ -5,6 +5,7 @@
   import DownloadsSection from './DownloadsSection.svelte';
   import GeneralSection from './GeneralSection.svelte';
   import MediaSection from './MediaSection.svelte';
+  import FilesSection from './FilesSection.svelte';
   import NotificationsSection from './NotificationsSection.svelte';
   import MeetingSettings from './MeetingSettings.svelte';
   import MessagingSettings from './MessagingSettings.svelte';
@@ -100,6 +101,8 @@
               <MeetingSettings {kernl} />
             {:else if item.id === 'media'}
               <MediaSection {kernl} {mode} />
+            {:else if item.id === 'files'}
+              <FilesSection {kernl} {mode} />
             {:else}
               <DownloadsSection {kernl} {mode} {downloads} />
             {/if}

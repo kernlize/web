@@ -94,11 +94,14 @@ test('sections switch by click and by keyboard, one showing at a time, and what 
   await page.keyboard.press('ArrowDown');
   await expect(section(settings, 'Downloads').getByRole('heading', { name: 'Bridges' })).toBeVisible();
   await page.keyboard.press('End');
-  await expect(section(settings, 'Media').getByRole('heading', { name: 'Media' })).toBeVisible();
+  await expect(section(settings, 'Files').getByRole('heading', { name: 'Files' })).toBeVisible();
+  await expect(section(settings, 'Files')).toContainText('The preview keeps no files.');
   await page.keyboard.press('ArrowDown');
   await expect(tab(settings, 'General')).toBeFocused();
   await page.keyboard.press('ArrowUp');
-  await expect(tab(settings, 'Media')).toBeFocused();
+  await expect(tab(settings, 'Files')).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(section(settings, 'Media').getByRole('heading', { name: 'Media' })).toBeVisible();
   await page.keyboard.press('Home');
   await expect(tab(settings, 'General')).toHaveAttribute('aria-selected', 'true');
   await expect(settings.getByRole('tab', { selected: true })).toHaveCount(1);

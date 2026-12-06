@@ -25,6 +25,8 @@
   import { NoticeStore } from './notice-store.svelte';
   import NotifyPermissionDialog from './NotifyPermissionDialog.svelte';
   import { NotifyPermissionQueue } from './notify-queue.svelte';
+  import { FilePickQueue } from './file-pick-queue.svelte';
+  import FilePicker from './FilePicker.svelte';
   import { ShellNotifications } from './notifications.svelte';
   import { createShellNotifier } from './shell-notices';
   import ReplyChooser from './ReplyChooser.svelte';
@@ -51,10 +53,11 @@
   const replies = new ReplyQueue();
   const settings = new SettingsQueue();
   const permissions = new NotifyPermissionQueue();
+  const picks = new FilePickQueue();
   const notifier = createShellNotifier(notices);
   const opener: AppletOpener = {};
   const shortcuts: ShortcutRunner = {};
-  const host = createHost({ storage, consent, firewall, appletLinks, settings, permissions, notifier, notices, windows, handlers, replies, opener, shortcuts });
+  const host = createHost({ storage, consent, firewall, appletLinks, settings, permissions, picks, notifier, notices, windows, handlers, replies, opener, shortcuts });
   /** The bell, its list and the pop-ups, once the shell is up with a notifications module (D-081). */
   let notifications = $state.raw<ShellNotifications | undefined>(undefined);
 
@@ -72,7 +75,7 @@
     if (intentReviews.current && !intentReviews.busy && document.activeElement instanceof HTMLIFrameElement) root?.focus();
   });
 
-  const reviewPaused = $derived(!!(consent.current || permissions.current || notifications?.open || firewall.current || replies.current || settings.current || appletLinks.current));
+  const reviewPaused = $derived(!!(consent.current || permissions.current || picks.current || notifications?.open || firewall.current || replies.current || settings.current || appletLinks.current));
   const phase = $derived(failure !== null ? 'failed' : booted === null ? 'boot' : session === null ? 'signin' : 'desktop');
   const consentTitle = $derived(consent.current ? windows.windows.find((win) => win.plan.summary.identity.hash === consent.current?.summary.applet.hash)?.plan.summary.title ?? 'An applet' : '');
 
@@ -160,6 +163,7 @@
   function dismiss(): boolean {
     if (consent.current) consent.answer(false);
     else if (permissions.current) permissions.answer(undefined);
+    else if (picks.current) picks.answer(undefined);
     else if (notifications?.open) notifications.center.close();
     else if (firewall.current) firewall.answer(undefined);
     else if (replies.current) replies.answer(undefined);
@@ -183,7 +187,7 @@
   // A key an applet had no shortcut for comes back through the core, so these work while an applet has focus.
   // A dialog holds the keyboard while it is open, so a key an applet sends then was not typed by the person (D-054).
   shortcuts.run = (key) => {
-    if (!(consent.current || permissions.current || firewall.current || replies.current || settings.current || appletLinks.current || intentReviews.current || handlers.current)) runShortcut(key);
+    if (!(consent.current || permissions.current || picks.current || firewall.current || replies.current || settings.current || appletLinks.current || intentReviews.current || handlers.current)) runShortcut(key);
   };
 
   function onKeydown(event: KeyboardEvent): void {
@@ -199,6 +203,7 @@
     while (replies.current) replies.answer(undefined);
     while (settings.current) settings.close();
     while (permissions.current) permissions.answer(undefined);
+    while (picks.current) picks.answer(undefined);
     notifications?.center.close();
     await booted?.kernl.logout();
     // A throwaway identity is not offered again: its key goes with the session (D-044).
@@ -231,6 +236,12 @@
   {#if booted && session && replies.current}
     {#key replies.current}
       <ReplyChooser kernl={booted.kernl} prompt={replies.current} onanswer={(answer) => replies.answer(answer)} />
+    {/key}
+  {/if}
+
+  {#if booted && session && picks.current && booted.kernl.fs}
+    {#key picks.current}
+      <FilePicker ask={picks.current} files={booted.kernl.fs} onanswer={(answer) => picks.answer(answer)} />
     {/key}
   {/if}
 

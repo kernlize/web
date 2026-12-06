@@ -20,7 +20,7 @@ function files(world: CoreWorld): FilesScratch {
 }
 
 function api(world: CoreWorld): KernlFiles {
-  return (k(world).kernl as unknown as { fs: KernlFiles }).fs;
+  return k(world).kernl.fs;
 }
 
 /** The last result of a type the applet received, waiting a little for it to arrive. */
