@@ -16,7 +16,7 @@ const FILE_MANAGER = `<!doctype html><html><head><meta charset="utf-8"><title>Fi
 <style>body{font:14px system-ui;margin:12px}button{margin:2px}#list,#out{font-family:monospace;white-space:pre}</style></head><body>
 <h1>File manager</h1>
 <p><button id="info">Roots</button><button id="note">New note</button><button id="refresh">List</button>
-<button id="open">Open…</button><button id="save">Save as…</button><button id="remove">Delete note</button><button id="big">Write a mebibyte</button><button id="burst">List at once</button></p>
+<button id="open">Open…</button><button id="save">Save as…</button><button id="remove">Delete note</button><button id="folder">Folder…</button><button id="many">Several…</button><button id="big">Write a mebibyte</button><button id="burst">List at once</button></p>
 <p id="out">ready</p><p id="list"></p><script>
 const fs = window.napplet.fs;
 const out = (text) => { document.getElementById('out').textContent = text; };
@@ -55,6 +55,8 @@ document.getElementById('save').onclick = async () => {
     out('saved to ' + picked.entries[0].path); await refresh();
   } catch (error) { fail(error); }
 };
+document.getElementById('folder').onclick = () => fs.pickDirectory().then((picked) => out('folder ' + picked.entries[0].path), fail);
+document.getElementById('many').onclick = () => fs.pickFiles().then((picked) => out('picked ' + picked.entries.map((entry) => entry.path).join(' ')), fail);
 document.getElementById('big').onclick = async () => {
   try {
     const bytes = new Uint8Array(1 << 20).fill(65);
@@ -152,6 +154,23 @@ test('files are off until switched on in Settings, then an applet saves, lists, 
   await save.getByRole('button', { name: 'Save' }).click();
   await expect(frame.locator('#out')).toHaveText('saved to /files/notes/copy.txt');
 
+  await frame.locator('#folder').click();
+  const folder = page.getByRole('dialog', { name: 'Choose a folder' });
+  await folder.getByRole('button', { name: /^notes/ }).click();
+  await proof(page, '10-shell-picker-choose-a-folder');
+  await folder.getByRole('button', { name: 'Use this folder' }).click();
+  await expect(frame.locator('#out')).toHaveText('folder /files/notes');
+
+  await frame.locator('#many').click();
+  const many = page.getByRole('dialog', { name: 'Choose files' });
+  await many.getByRole('button', { name: /^from-device\.txt/ }).click();
+  await many.getByRole('button', { name: /^notes/ }).click();
+  await many.getByRole('button', { name: /^hello\.txt/ }).click();
+  await many.getByRole('button', { name: /^copy\.txt/ }).click();
+  await proof(page, '11-shell-picker-choose-files');
+  await many.getByRole('button', { name: 'Choose' }).click();
+  await expect(frame.locator('#out')).toHaveText('picked /files/from-device.txt /files/notes/hello.txt /files/notes/copy.txt');
+
   await frame.locator('#open').click();
   await page.getByRole('dialog', { name: 'Choose a file' }).getByRole('button', { name: 'Cancel' }).click();
   await expect(frame.locator('#out')).toHaveText('refused: cancelled');
@@ -180,4 +199,25 @@ test('the files outlive a reload, kept in this browser', async ({ page }) => {
   await expect(frame.locator('#out')).toHaveText('wrote 1048576 bytes', { timeout: 15_000 });
   await frame.locator('#burst').click();
   await expect(frame.locator('#out')).toHaveText('listed 8 times at once', { timeout: 15_000 });
+});
+
+test('the preview keeps no files, and says so in Settings', async ({ page }) => {
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  const settings = await openSettings(page, 'Files');
+  await expect(settings.getByRole('tabpanel', { name: 'Files' })).toContainText('The preview keeps no files.');
+  await expect(settings.getByRole('checkbox')).toHaveCount(0);
+  await proof(page, '12-settings-files-preview');
+});
+
+test('a browser that cannot write its private files is told so, with nothing to switch', async ({ page }) => {
+  // Older Safari: the origin-private file system without a page-side writer.
+  await page.addInitScript(() => {
+    delete (FileSystemFileHandle.prototype as { createWritable?: unknown }).createWritable;
+  });
+  await signIn(page);
+  const settings = await openSettings(page, 'Files');
+  await expect(settings.getByRole('tabpanel', { name: 'Files' })).toContainText('This browser cannot keep files.');
+  await expect(settings.getByRole('checkbox')).toHaveCount(0);
+  await proof(page, '13-settings-files-unsupported-browser');
 });
