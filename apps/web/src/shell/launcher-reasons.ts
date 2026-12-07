@@ -5,6 +5,7 @@
  */
 const ERRORS: Readonly<Record<string, string>> = {
   'invalid:pointer': 'That does not look like an applet address.',
+  'unavailable:stack': 'No stack was found at that address. Check it and try again.',
   'invalid:unresolved': 'The applet could not be prepared. Look it up again.',
   'invalid:frame-detached': 'The applet window closed before the applet could start.',
   'invalid:domain': 'This shell cannot provide something that was switched on for this applet. Look it up again.',
