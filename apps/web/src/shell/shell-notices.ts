@@ -6,11 +6,10 @@ export const SHELL_NOTICE_KINDS: readonly NoticeKind[] = Object.freeze([
   Object.freeze({ id: 'shell.applet-stopped', label: 'Stopped applets', defaultPriority: 'high' as NotificationPriority }),
   Object.freeze({ id: 'shell.sign-in-failed', label: 'Sign-in problems' }),
   Object.freeze({ id: 'shell.problem', label: 'Things that could not be done' }),
-  Object.freeze({ id: 'shell.file-ready', label: 'Files ready to save' }),
 ]);
 
 /** One of the shell's own notice kinds. */
-export type ShellNoticeKind = 'shell.applet-stopped' | 'shell.sign-in-failed' | 'shell.problem' | 'shell.file-ready';
+export type ShellNoticeKind = 'shell.applet-stopped' | 'shell.sign-in-failed' | 'shell.problem';
 
 /** Where the shell's own notices go: the kernel once it is up, the toasts before. */
 export interface ShellNotifier {

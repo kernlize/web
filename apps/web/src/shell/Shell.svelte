@@ -27,7 +27,7 @@
   import { NotifyPermissionQueue } from './notify-queue.svelte';
   import { FilePickQueue } from './file-pick-queue.svelte';
   import FilePicker from './FilePicker.svelte';
-  import { createDeviceSaves } from './device-saves';
+  import { createDeviceSaves, type ReadySave } from './device-saves';
   import { ShellNotifications } from './notifications.svelte';
   import { createShellNotifier } from './shell-notices';
   import ReplyChooser from './ReplyChooser.svelte';
@@ -62,7 +62,9 @@
     Object.assign(document.createElement('a'), { href: url, download: name }).click();
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
-  const saves = createDeviceSaves({ raise: (notice) => notifier.raise('shell.file-ready', notice), download });
+  /** Files an applet wrote where the browser has no save picker, waiting for the person to save them (D-090). */
+  let readySaves = $state.raw<readonly ReadySave[]>([]);
+  const saves = createDeviceSaves({ onchange: (ready) => (readySaves = ready), download });
   const opener: AppletOpener = {};
   const shortcuts: ShortcutRunner = {};
   const host = createHost({ storage, consent, firewall, appletLinks, settings, permissions, picks, notifier, notices, windows, handlers, replies, opener, shortcuts });
@@ -282,7 +284,7 @@
   {#if consent.current}
     <ConsentDialog prompt={consent.current} appletTitle={consentTitle} accountKey={session?.pubkey} onanswer={(allowed) => consent.answer(allowed)} />
   {/if}
-  <Notices {notices} {notifications} />
+  <Notices {notices} {notifications} saves={readySaves} onsave={(id) => void saves.save(id)} ondiscard={(id) => saves.dismiss(id)} />
 </div>
 
 <style>

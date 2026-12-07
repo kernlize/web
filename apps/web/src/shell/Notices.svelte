@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { ReadySave } from './device-saves';
   import type { NoticeStore } from './notice-store.svelte';
   import type { ShellNotifications } from './notifications.svelte';
 
@@ -6,12 +7,29 @@
     notices: NoticeStore;
     /** The notifications module's pop-ups, once the shell is up. */
     notifications?: ShellNotifications | undefined;
+    /** Files an applet wrote that the person can save to their device now (D-090). */
+    saves?: readonly ReadySave[];
+    onsave?: (id: number) => void;
+    ondiscard?: (id: number) => void;
   }
 
-  const { notices, notifications }: Props = $props();
+  const { notices, notifications, saves = [], onsave, ondiscard }: Props = $props();
+  const size = (bytes: number): string => (bytes < 1024 ? `${bytes} B` : bytes < 1 << 20 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / (1 << 20)).toFixed(1)} MB`);
 </script>
 
 <div class="notices" aria-live="polite" aria-relevant="additions">
+  {#each saves as file (file.id)}
+    <article class="notice" data-ready-save={file.name}>
+      <div class="text">
+        <strong>{file.name}</strong>
+        <p>Ready to save · {size(file.size)}</p>
+      </div>
+      <button type="button" class="shell-button quiet" onclick={() => ondiscard?.(file.id)} aria-label="Discard {file.name}">×</button>
+      <div class="actions">
+        <button type="button" class="shell-button small" onclick={() => onsave?.(file.id)} aria-label="Save {file.name}">Save</button>
+      </div>
+    </article>
+  {/each}
   {#each notifications?.popups ?? [] as popup (popup.id)}
     <article class="notice popup" class:warning={popup.priority === 'high' || popup.priority === 'urgent'} data-notification-id={popup.id}>
       <button type="button" class="text open" onclick={() => notifications?.center.activate(popup.id)} aria-label="Open notification: {popup.title}">

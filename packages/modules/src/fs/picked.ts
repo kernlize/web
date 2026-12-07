@@ -99,8 +99,12 @@ export function readOnlyFolder(name: string, files: Iterable<PickedFile>): Direc
     const [head, ...rest] = path;
     if (head === undefined) continue;
     const segment = safeSegment(head);
-    if (rest.length > 0) folders.set(segment, [...(folders.get(segment) ?? []), { path: rest, file }]);
-    else {
+    if (rest.length > 0) {
+      const inner = folders.get(segment) ?? [];
+      inner.push({ path: rest, file });
+      folders.set(segment, inner);
+    }
+    if (rest.length === 0) {
       const free = freeName(children, segment);
       children.set(free, readOnlyFile(free, file));
     }

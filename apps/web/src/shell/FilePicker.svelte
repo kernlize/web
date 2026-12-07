@@ -40,6 +40,11 @@
   /** Whether the browser's picker was opened for the person, so closing it answers the applet. */
   let unasked = false;
   let opened = false;
+  /** False once this dialog has gone: the browser's picker can outlive it, and must not answer the next question. */
+  let here = true;
+  $effect(() => () => {
+    here = false;
+  });
 
   $effect(() => {
     name = ask.facts.suggestedName ?? 'untitled';
@@ -84,6 +89,7 @@
 
   /** Show the applet what the person picked from their device, and answer with where it is. */
   function hand(handles: readonly HandleLike[]): void {
+    if (!here) return;
     try {
       onanswer({ paths: files.mount(ask.windowId ?? '', mode, handles) });
     } catch {
@@ -93,7 +99,7 @@
 
   /** The person closed the browser's picker without picking. */
   function declined(): void {
-    if (unasked) onanswer(undefined);
+    if (here && unasked) onanswer(undefined);
   }
 
   /** Open the browser's own picker. */
@@ -106,7 +112,9 @@
   function fromDevice(list: File[]): void {
     if (list.length === 0) declined();
     else if (mode !== 'directory') hand(list.map((file) => readOnlyFile(file.name, file)));
-    else hand([readOnlyFolder(list[0]!.webkitRelativePath.split('/')[0] || 'folder', list.map((file) => ({ path: file.webkitRelativePath.split('/').slice(1), file })))]);
+    // A phone's picker hands over loose files where a folder was asked for.
+    else if (!list[0]!.webkitRelativePath) problem = 'This browser cannot pick a folder.';
+    else hand([readOnlyFolder(list[0]!.webkitRelativePath.split('/')[0]!, list.map((file) => ({ path: file.webkitRelativePath.split('/').slice(1), file })))]);
   }
 
   async function bring(list: File[]): Promise<void> {
@@ -186,7 +194,7 @@
       {#if view === 'shared'}
         <button type="button" class="shell-button primary" disabled={!ready} onclick={choose}>{mode === 'save' ? 'Save' : mode === 'directory' ? 'Use this folder' : 'Choose'}</button>
       {:else if view === 'device' && named}
-        <button type="button" class="shell-button primary" disabled={!nameOk} onclick={() => hand([saves.create(name.trim(), ask.windowId ?? '')])}>Save</button>
+        <button type="button" class="shell-button primary" disabled={!nameOk} onclick={() => hand([saves.create(name.trim())])}>Save</button>
       {:else if view === 'device'}
         <button type="button" class="shell-button primary" onclick={browse}>{mode === 'save' ? 'Save…' : 'Browse…'}</button>
       {/if}

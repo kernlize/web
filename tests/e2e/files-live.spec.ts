@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Download, FileChooser, FrameLocator, Page } from '@playwright/test';
-import { expect, openSettings, test } from './fixtures';
+import { expect, expectReachable, openSettings, test } from './fixtures';
 import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from './live-network';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
@@ -234,16 +234,52 @@ test('a browser with no save picker: the person names the file, then saves it on
   await save.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(frame.locator('#out')).toHaveText('saved 3 pieces to /picked/pieces.txt');
 
-  const ready = page.locator('article[data-notification-id]').filter({ hasText: 'pieces.txt is ready' });
-  await expect(ready).toHaveCount(1);
+  // Nothing downloads on its own: the file waits, whole, for the person to save it.
+  const ready = page.locator('article[data-ready-save="pieces.txt"]');
+  await expect(ready).toContainText('Ready to save · 13 B');
   expect(downloads).toHaveLength(0);
-  await proof(page, '06-device-save-ready-notice');
+  await expectReachable(page, 'a file ready to save');
+  await proof(page, '06-device-save-ready-to-save');
   const download = page.waitForEvent('download');
-  await ready.getByRole('button', { name: 'Save', exact: true }).click();
+  await ready.getByRole('button', { name: 'Save pieces.txt' }).click();
   const saved = await download;
   expect(saved.suggestedFilename()).toBe('pieces.txt');
   expect(await readFile(await saved.path(), 'utf8')).toBe('one,two,three');
+  await expect(ready).toHaveCount(0);
   expect(downloads).toHaveLength(1);
+
+  // Written again, it is offered again; put aside, it goes without a download.
+  await frame.locator('#pieces').click();
+  await page.getByRole('dialog', { name: 'Save a file' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(frame.locator('#out')).toHaveText('saved 3 pieces to /picked/pieces (2).txt');
+  await ready.getByRole('button', { name: 'Discard pieces.txt' }).click();
+  await expect(ready).toHaveCount(0);
+  expect(downloads).toHaveLength(1);
+});
+
+test('where the applet\'s click does not count in the shell, the dialog\'s own button opens the browser\'s picker', async ({ page }) => {
+  // A browser that does not pass the applet's click up to the page that holds it.
+  await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'userActivation', { get: () => ({ isActive: false, hasBeenActive: false }) });
+  });
+  await stubSavePicker(page);
+  const applet = await signIn(page);
+  const frame = await runApplet(page, applet);
+  let choosers = 0;
+  page.on('filechooser', () => (choosers += 1));
+  await frame.locator('#open').click();
+  const dialog = page.getByRole('dialog', { name: 'Choose a file' });
+  await expect(dialog.getByRole('button', { name: 'Browse…' })).toBeVisible();
+  expect(choosers).toBe(0);
+  await proof(page, '19-device-picker-waits-for-browse');
+  const chooser = await browserPicker(page, () => dialog.getByRole('button', { name: 'Browse…' }).click());
+  await chooser.setFiles(deviceFile('from-device.txt', 'Brought in from the device'));
+  await expect(frame.locator('#out')).toHaveText('opened /picked/from-device.txt [read]: Brought in from the device');
+
+  await frame.locator('#save').click();
+  await page.getByRole('dialog', { name: 'Save a file' }).getByRole('button', { name: 'Save…' }).click();
+  await expect(frame.locator('#out')).toHaveText('saved to /picked/copy.txt');
+  expect(await onDevice(page, 'copy.txt')).toBe('A copy');
 });
 
 test('shared files switched on in Settings are there at once, and the picker asks which place', async ({ page }) => {
