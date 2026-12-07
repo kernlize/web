@@ -183,4 +183,4 @@ export { createKernlDownloads, describeDownloadQuestion, DOWNLOAD_DOMAINS, type 
 export { gamepadModule, createControllerService, type ControllerDeps, type ControllerSettings } from './gamepad/index.js';
 export { fsModule, canKeepFiles, FILES_SETTING_KEY, type FsModuleOptions, type KernlFiles } from './fs/index.js';
 export { stacksModule, DEFAULT_STACK_ID, STACK_KIND, STACK_START_TAG, newestStacks, toAppletStack, type AppletStack, type StackMember } from './stacks/index.js';
-export { STACK_EMIT_MS, STACK_LIMIT, STACK_SETTLE_MS, STACK_TIMEOUT_MS, loadStacks, stackRelays, streamStacks, type AppletStacks, type LoadStacksOptions } from './stacks/index.js';
+export { STACK_EMIT_MS, STACK_FIND_TIMEOUT_MS, STACK_LIMIT, STACK_SETTLE_MS, STACK_TIMEOUT_MS, findStack, loadStacks, stackRelays, streamStacks, type AppletStacks, type FindStackOptions, type LoadStacksOptions, type StackPointer } from './stacks/index.js';
