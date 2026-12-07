@@ -11,6 +11,7 @@
   import { stackMembers, startingStackChoices, type StackChoices, type StackGrantMember } from './stack-grants';
   import type { GrantChoices } from '@kernlize/ui-model';
   import { installStack, missedWords, openStack, resolveStack } from './stack-opening';
+  import { entryPointsOf, isStackPointer, stackPointerOf, type StackAddress } from './stack-link';
   import StackReview from './StackReview.svelte';
   import StoreBrowser from './StoreBrowser.svelte';
   import ScrollBrowser from './ScrollBrowser.svelte';
@@ -70,10 +71,41 @@
 
   async function resolve(target: string): Promise<void> {
     const address = target.trim();
+    let pointer: AppletPointer;
     try {
-      await look(kernl.decodePointer(address), address);
+      pointer = kernl.decodePointer(address);
     } catch (reason) {
       error = explainOpenFailure(reason);
+      return;
+    }
+    if (isStackPointer(pointer)) {
+      await openStackAddress(pointer);
+      return;
+    }
+    await look(pointer, address);
+  }
+
+  /**
+   * A stack shared as a link: look it up by its address and put the stack's own review in front of
+   * the person, with the applets its publisher marked to start ticked. The same screen, the same
+   * rule and the same consent as the Stacks tab, so a link can open nothing the tab would not (D-090).
+   */
+  async function openStackAddress(pointer: StackAddress): Promise<void> {
+    info = null;
+    error = null;
+    busy = true;
+    tab = 'stacks';
+    try {
+      const stack = await kernl.stacks.find(stackPointerOf(pointer));
+      if (!stack) {
+        error = explainOpenFailure('unavailable:stack');
+        return;
+      }
+      await pickStack(stack, entryPointsOf(stack));
+    } catch (reason) {
+      error = explainOpenFailure(reason);
+    } finally {
+      busy = false;
     }
   }
 

@@ -2,6 +2,7 @@
   import type { AppletStack, ShellKernl, StackMember } from './contract';
   import PersonName from './PersonName.svelte';
   import { abbreviate } from './contract';
+  import { entryPointsOf } from './stack-link';
   import { stackInstallLabel, stackInstallWords, stackOpenLabel, stackOpenWords } from './stack-words';
 
   interface Props {
@@ -47,11 +48,8 @@
   /** A member named the way its publisher named it: the manifest's `d`, or its key for a root applet. */
   const memberWords = (member: StackMember): string => (member.identifier === '' ? abbreviate(member.pubkey) : member.identifier);
 
-  /** A stack's entry points, or every applet when its publisher marked none. */
-  function defaultsOf(stack: AppletStack): readonly string[] {
-    const marked = stack.members.filter((member) => member.start);
-    return (marked.length > 0 ? marked : stack.members).map((member) => member.ref);
-  }
+  /** The applets to tick: the stack's entry points, or every member when its publisher marked none (D-073). */
+  const defaultsOf = (stack: AppletStack): readonly string[] => entryPointsOf(stack).map((member) => member.ref);
 
   const chosenOf = (stack: AppletStack): readonly string[] => ticks[stack.id] ?? defaultsOf(stack);
   const isMarked = (stack: AppletStack): boolean => stack.members.some((member) => member.start);
