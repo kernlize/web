@@ -27,6 +27,7 @@
   import { NotifyPermissionQueue } from './notify-queue.svelte';
   import { FilePickQueue } from './file-pick-queue.svelte';
   import FilePicker from './FilePicker.svelte';
+  import { createDeviceSaves } from './device-saves';
   import { ShellNotifications } from './notifications.svelte';
   import { createShellNotifier } from './shell-notices';
   import ReplyChooser from './ReplyChooser.svelte';
@@ -55,6 +56,13 @@
   const permissions = new NotifyPermissionQueue();
   const picks = new FilePickQueue();
   const notifier = createShellNotifier(notices);
+  /** Hand the browser a file to save on the device. */
+  function download(name: string, bytes: Uint8Array): void {
+    const url = URL.createObjectURL(new Blob([bytes as BlobPart]));
+    Object.assign(document.createElement('a'), { href: url, download: name }).click();
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  }
+  const saves = createDeviceSaves({ raise: (notice) => notifier.raise('shell.file-ready', notice), download });
   const opener: AppletOpener = {};
   const shortcuts: ShortcutRunner = {};
   const host = createHost({ storage, consent, firewall, appletLinks, settings, permissions, picks, notifier, notices, windows, handlers, replies, opener, shortcuts });
@@ -241,7 +249,7 @@
 
   {#if booted && session && picks.current && booted.kernl.fs}
     {#key picks.current}
-      <FilePicker ask={picks.current} files={booted.kernl.fs} onanswer={(answer) => picks.answer(answer)} />
+      <FilePicker ask={picks.current} files={booted.kernl.fs} {saves} onanswer={(answer) => picks.answer(answer)} />
     {/key}
   {/if}
 
