@@ -10,6 +10,8 @@
     /** The applets of the stack that could be resolved, in the stack's order. */
     members: readonly StackGrantMember[];
     choices: StackChoices;
+    /** Applets installed when the person confirms but given no window; a stack from a link says so before they answer. */
+    installs?: number;
     /** Where "Remember grants" is kept. */
     storage?: StorageLike;
     onback: () => void;
@@ -17,7 +19,7 @@
     onconfirm: (choices: StackChoices, remember: boolean) => Promise<void>;
   }
 
-  const { stack, members, choices: start, storage, onback, onconfirm }: Props = $props();
+  const { stack, members, choices: start, installs = 0, storage, onback, onconfirm }: Props = $props();
 
   let choices = $state.raw<StackChoices>(start);
   let remember = $state(storage ? readRemember(storage) : true);
@@ -51,6 +53,9 @@
     <p class="shell-muted">{heading}: {members.map((member) => member.summary.title).join(', ')}.</p>
   </header>
   <p class="shell-muted">Each permission is asked for once for the whole stack.</p>
+  {#if installs > 0}
+    <p class="shell-muted">{installs === 1 ? 'One more applet is' : `${installs} more applets are`} installed when you confirm, without a window.</p>
+  {/if}
   {#if groups.length}
     <GrantList {groups} onchange={(row: GrantRow, group, on) => change(row.domain, group, on)} />
   {:else}

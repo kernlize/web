@@ -183,3 +183,32 @@ test('a stack’s address opens the stack itself, with only its publisher’s en
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await expect(await installedInYours(page)).toHaveText(['Notes', 'Profiles']);
 });
+
+// A link is not consent: following one resolves the stack and shows its review, and backing out leaves
+// Yours, and the intent handlers, exactly as they were.
+test('backing out of a stack’s address installs nothing', async ({ page }) => {
+  const notes = signApplet({ servers: [BLOBS], title: 'Notes', requires: [], optional: [] });
+  const profiles = signApplet({ servers: [BLOBS], title: 'Profiles', requires: [], optional: [], html: '<!doctype html><title>Profiles</title>' });
+  const members = [notes, profiles].map(({ pubkey }) => `35129:${pubkey}:feed`);
+  const stack = finalizeEvent({
+    kind: 30267,
+    created_at: 1_790_000_000,
+    content: '',
+    tags: [['d', 'basics'], ['title', 'Basics'], ...members.map((address) => ['a', address, RELAY]), ['start', members[0]!]],
+  }, generateSecretKey());
+  const relays = { ...generalRelays('empty'), [RELAY_HOST]: 'holds', 'relay.ditto.pub': 'empty', 'relay.nostr.com': 'empty' } as const;
+  await fakeNetwork(page, [notes, profiles], relays, { [new URL(BLOBS).hostname]: 'has' }, [stack]);
+  await installSignerExtension(page);
+  await page.goto(`/app/?open=${encodeURIComponent(`30267:${stack.pubkey}:basics`)}`);
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
+
+  const review = page.getByRole('article');
+  await expect(review).toContainText('1 applet in Basics: Notes.');
+  // What the link would install behind the applet that opens is said before the person answers.
+  await expect(review).toContainText('One more applet is installed when you confirm, without a window.');
+  await review.getByRole('button', { name: 'Back' }).click();
+
+  await expect(await installedInYours(page)).toHaveCount(0);
+  await expect(page.getByRole('status')).toHaveCount(0);
+  await expect(page.locator('section.window[data-status]')).toHaveCount(0);
+});
