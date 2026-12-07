@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import type { AppletPointer, AppletStack, StackMember } from './contract';
-import { entryPointsOf, isStackPointer, stackPointerOf } from './stack-link';
+import { entryPointsOf, isStackPointer, stackAddress, stackLink, stackPointerOf } from './stack-link';
 
 const PUBLISHER = 'a'.repeat(64);
 const OTHER = 'b'.repeat(64);
 
-const stackAddress: AppletPointer = { kind: 'address', pubkey: PUBLISHER, identifier: 'napplets', eventKind: 30267, relays: ['wss://relay.napplet.soy'] };
+const stackPointer: AppletPointer = { kind: 'address', pubkey: PUBLISHER, identifier: 'napplets', eventKind: 30267, relays: ['wss://relay.napplet.soy'] };
 const appletAddress: AppletPointer = { kind: 'address', pubkey: PUBLISHER, identifier: 'chat', eventKind: 35129, relays: [] };
 const rootedApplet: AppletPointer = { kind: 'address', pubkey: PUBLISHER, identifier: '', eventKind: 15129, relays: [] };
 const eventPointer: AppletPointer = { kind: 'event', id: 'c'.repeat(64), relays: [] };
@@ -25,7 +25,7 @@ const stack = (members: readonly StackMember[]): AppletStack => ({ id: `${PUBLIS
 
 describe('isStackPointer', () => {
   test('a set address names a stack, whatever the address carries', () => {
-    expect(isStackPointer(stackAddress)).toBe(true);
+    expect(isStackPointer(stackPointer)).toBe(true);
   });
 
   test('an applet’s address, a pinned event and a built-in are not stacks', () => {
@@ -59,5 +59,24 @@ describe('entryPointsOf', () => {
 
   test('a stack with no applet in it opens nothing', () => {
     expect(entryPointsOf(stack([]))).toEqual([]);
+  });
+});
+
+describe('stackAddress', () => {
+  test('is the kind a stack is published under and the stack’s own id', () => {
+    expect(stackAddress(stack([]))).toBe(`30267:${PUBLISHER}:napplets`);
+  });
+});
+
+describe('stackLink', () => {
+  test('is the shell’s app page with the address in `?open=`, ready to paste', () => {
+    expect(stackLink(stack([]), 'https://kernl.run')).toBe(`https://kernl.run/app/?open=30267%3A${PUBLISHER}%3Anapplets`);
+  });
+
+  test('a `d` holding anything still makes a link that reads back as the same address', () => {
+    const odd: AppletStack = { ...stack([]), id: `${PUBLISHER}:rocket & co/notes`, identifier: 'rocket & co/notes' };
+    const link = new URL(stackLink(odd, 'https://kernl.run'));
+    expect(link.pathname).toBe('/app/');
+    expect(link.searchParams.get('open')).toBe(stackAddress(odd));
   });
 });
