@@ -1,5 +1,18 @@
 # @kernlize/ui-model
 
+## 0.7.0
+
+### Minor Changes
+
+- 6360ca6: A new ask kind, `fs.pick`: an applet's file picker, answered with paths in `/picked` or `/files`, or `undefined` to cancel. `createAskQueues` makes a queue for it (D-090).
+
+### Patch Changes
+
+- Updated dependencies [6360ca6]
+- Updated dependencies [6360ca6]
+  - @kernlize/kernel@0.10.0
+  - @kernlize/modules@0.8.0
+
 ## 0.6.1
 
 ### Patch Changes
