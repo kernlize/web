@@ -95,7 +95,7 @@ test('sections switch by click and by keyboard, one showing at a time, and what 
   await expect(section(settings, 'Downloads').getByRole('heading', { name: 'Bridges' })).toBeVisible();
   await page.keyboard.press('End');
   await expect(section(settings, 'Files').getByRole('heading', { name: 'Files' })).toBeVisible();
-  await expect(section(settings, 'Files')).toContainText('The preview keeps no files.');
+  await expect(section(settings, 'Files')).toContainText('The preview has no files.');
   await page.keyboard.press('ArrowDown');
   await expect(tab(settings, 'General')).toBeFocused();
   await page.keyboard.press('ArrowUp');

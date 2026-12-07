@@ -21,6 +21,11 @@ const WINDOWS = [
 
 const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</title></head><body></body></html>';
 
+/** An applet that asks where to save, with every hint the picker shows. */
+const SAVER = `<!doctype html><html><head><meta charset="utf-8"><title>Saver</title></head><body><button id="save">Save as…</button><script>
+document.getElementById('save').onclick = () => window.napplet.fs.pickSaveFile({ suggestedName: 'a-long-name-for-an-export-of-everything.json', description: 'Where the export of every note, list and setting should go', accept: [{ extension: '.json' }, { mime: 'application/json' }] }).catch(() => undefined);
+</script></body></html>`;
+
 async function live(page: Page): Promise<void> {
   const applet = signApplet({ servers: ['https://blobs.test'], requires: [], optional: [], html: BLANK });
   await fakeNetwork(page, applet, { 'catalogue.test': 'holds', ...generalRelays('empty') }, { 'blobs.test': 'has' });
@@ -121,6 +126,43 @@ for (const size of WINDOWS) {
         await expect(settings.getByRole('tabpanel', { name: section })).toBeVisible();
         await expectReachable(page, `Settings, ${section}`);
       }
+    });
+
+    test('the file picker is reachable in each of its states', async ({ page }) => {
+      // No save picker, so saving to the device is the state with the most on screen: a name to type.
+      await page.addInitScript(() => {
+        delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+      });
+      const applet = signApplet({ servers: ['https://blobs.test'], requires: ['fs'], optional: [], html: SAVER });
+      await fakeNetwork(page, applet, { 'catalogue.test': 'holds', ...generalRelays('empty') }, { 'blobs.test': 'has' });
+      await page.goto('/app/');
+      await createIdentity(page);
+      const settings = await openSettings(page, 'Files');
+      await settings.getByRole('checkbox', { name: 'Keep shared files in this browser' }).check();
+      await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Open an applet' }).click();
+      await page.getByRole('searchbox', { name: 'Find an applet' }).fill(applet.address(['wss://catalogue.test']));
+      await page.getByRole('button', { name: 'Look up' }).click();
+      await page.getByRole('region', { name: 'Applets window' }).getByRole('button', { name: 'Run' }).click();
+      const frame = page.frameLocator('iframe[data-window-id]').last();
+      await frame.locator('#save').click();
+      const picker = page.getByRole('dialog', { name: 'Save a file' });
+      const heading = picker.getByRole('heading', { name: 'Save a file' });
+      await expect(picker.getByRole('group', { name: 'Save to' })).toBeVisible();
+      await expectReachable(page, 'file picker, which place');
+      await wheelReaches(page, heading, picker.getByRole('button', { name: 'Cancel' }));
+      await proof(page, `file-picker-place-${size.width}x${size.height}`);
+      await picker.getByRole('button', { name: 'Shared files' }).click();
+      await expect(picker.getByRole('textbox', { name: 'Name' })).toBeVisible();
+      await expectReachable(page, 'file picker, shared files');
+      await wheelReaches(page, heading, picker.getByRole('button', { name: 'Save', exact: true }));
+      await proof(page, `file-picker-shared-${size.width}x${size.height}`);
+      await picker.getByRole('button', { name: 'Back' }).click();
+      await picker.getByRole('button', { name: 'This device' }).click();
+      await expect(picker.getByRole('textbox', { name: 'Name' })).toBeVisible();
+      await expectReachable(page, 'file picker, name a file to save');
+      await wheelReaches(page, heading, picker.getByRole('button', { name: 'Save', exact: true }));
+      await proof(page, `file-picker-device-${size.width}x${size.height}`);
     });
 
     test('the handler grant review and both grant controls are reachable', async ({ page }) => {
