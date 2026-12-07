@@ -141,9 +141,7 @@
 {/snippet}
 {#snippet launchAndTabs()}
   <div class="launch-and-tabs" class:populated={windows.listed.length > 0}>
-    {#if !compact || !narrow || windows.listed.length > 0}
-      <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet"><span class="launch-word">{compact ? 'Open' : 'Open an applet'}</span><span class="launch-plus" aria-hidden="true">+</span></button>
-    {/if}
+    <button type="button" class="shell-button primary" onclick={() => choose(onlauncher)} aria-keyshortcuts="Alt+/" aria-label="Open an applet"><span class="launch-word">{compact ? 'Open' : 'Open an applet'}</span><span class="launch-plus" aria-hidden="true">+</span></button>
     {#if windows.listed.length}
       <ul class="window-tabs" aria-label="Open windows" bind:this={tabs}>
         {#each groups as [key, members] (key)}
@@ -308,6 +306,13 @@
     flex-shrink: 0;
   }
 
+  /* Switch launchers at the same breakpoint as the desktop, without waiting for matchMedia. */
+  @media (max-width: 720px) {
+    .launch-and-tabs:not(.populated) > .shell-button {
+      display: none;
+    }
+  }
+
   .launch-plus {
     display: none;
   }
@@ -367,6 +372,7 @@
   }
 
   .window-title {
+    line-height: 1.4;
     overflow: hidden;
     text-overflow: ellipsis;
   }

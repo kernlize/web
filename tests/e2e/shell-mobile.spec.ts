@@ -99,11 +99,31 @@ test('at 390px the shell fits the screen and every panel is reachable', async ({
   await expect(page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: 'Sign out' })).toBeInViewport({ ratio: 1 });
 
   // Messages is an applet: from the menu it takes the whole width like any other window, list first.
-  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   const messages = page.frameLocator('iframe[data-window-id]').nth(1);
   await expect(messages.getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Close Messages' })).toBeInViewport({ ratio: 1 });
   await noHorizontalOverflow(page, 'messages window');
+});
+
+test('resizing an empty workspace never shows two launchers', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  const launch = page.getByRole('button', { name: 'Open an applet', exact: true });
+  await expect(page.locator('.status-bar').getByRole('button', { name: 'Open an applet' })).toBeVisible();
+  await page.evaluate(() => {
+    window.addEventListener('resize', () => {
+      const visible = [...document.querySelectorAll('button')].filter((button) =>
+        button.getClientRects().length > 0 && (button.getAttribute('aria-label') ?? button.textContent?.trim()) === 'Open an applet',
+      ).length;
+      document.body.dataset.launchersAtResize = String(visible);
+    }, { once: true });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('body')).toHaveAttribute('data-launchers-at-resize', '1');
+  await launch.click();
+  await expect(page.getByRole('searchbox', { name: 'Find an applet' })).toBeVisible();
 });
 
 test('workspace moves into Menu in landscape and returns to a wide bar', async ({ page }) => {
@@ -154,7 +174,7 @@ test('the tabs scroll sideways without moving Open or Menu', async ({ page }) =>
   await page.getByRole('button', { name: 'Run' }).click();
   await launch.click();
   await menu.click();
-  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
 
   const strip = bar.getByRole('list', { name: 'Open windows' });
   const first = strip.getByRole('button').first();

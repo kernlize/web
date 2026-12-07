@@ -48,7 +48,7 @@ test('the preview shell signs in, runs a sample applet, shows the guard and open
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Messages is an applet too: it opens in a second sealed frame beside the first (shell-messages.spec.ts walks it).
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('iframe[data-window-id]')).toHaveCount(2);
   await expect(page.frameLocator('iframe[data-window-id]').nth(1).getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
 });

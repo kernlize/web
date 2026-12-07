@@ -74,6 +74,11 @@ Feature: Everything on screen is reachable
     When the person opens an applet from the centre button
     Then they can open another applet from the bar beside the first applet tab
 
+  Scenario: Resizing an empty workspace never shows two launchers
+    Given a wide window showing the empty workspace
+    When the window shrinks to phone width
+    Then the centre launcher replaces the bar launcher without waiting for the bar to fold
+
   Scenario: Open stack members share one tab beside the launcher
     Given I have opened applets from a stack
     Then one tab shows the stack name above its current applet and a dropdown arrow

@@ -31,7 +31,7 @@ async function graceWrote(page: Page): Promise<Scene> {
   const mail = await mailbox(page, [await grace.write(account.pubkey, 'Do you still read these?', hourAgo)]);
   await page.goto(`${base}/app/`);
   await page.getByRole('button', { name: /^Browser extension/ }).click();
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   const applet = page.frameLocator('iframe[data-window-id]');
   // Nobody has a name for her here, so the conversation is listed under the start of her account id.
@@ -103,7 +103,7 @@ test('a correspondent who published a profile is listed by name, not by account 
   await mailbox(page, [await grace.write(account.pubkey, 'Do you still read these?', hourAgo), grace.profile('Grace Hopper')]);
   await page.goto(`${base}/app/`);
   await page.getByRole('button', { name: /^Browser extension/ }).click();
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   const applet = page.frameLocator('iframe[data-window-id]');
   // The shell names the people in every conversation it lists for an applet (D-031).

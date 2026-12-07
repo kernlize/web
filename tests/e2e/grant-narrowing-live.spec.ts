@@ -17,7 +17,7 @@ async function openMessages(page: Page): Promise<void> {
   await page.getByRole('textbox', { name: 'Identity' }).fill(ACCOUNT);
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.locator('[data-phase="desktop"]')).toBeVisible();
-  await page.getByRole('button', { name: /^Messages/ }).first().click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   await page.getByRole('button', { name: 'Grants for Messages' }).click();
 }

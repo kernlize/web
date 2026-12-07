@@ -390,7 +390,7 @@
   /* A phone's empty workspace keeps one big launcher in the middle, and the bar leaves the
      wordmark room until a window is open and its tabs need the row (D-084). */
   @media (max-width: 720px) {
-    .desktop:has(> :global(.status-bar.compact)) .empty p {
+    .empty p {
       display: none;
     }
 
