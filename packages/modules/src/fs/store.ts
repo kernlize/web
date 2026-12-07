@@ -2,6 +2,7 @@ import { FsServiceError } from '@kehto/services';
 import type { FsDirectoryEntry, FsLimits, FsMetadata, FsPermission, FsReadOptions, FsReadResult, FsWriteOptions, FsWriteResult } from '@napplet/core';
 import { encodeBase64 } from './base64.js';
 import type { DirectoryHandleLike, FileHandleLike } from './handles.js';
+import { filesPath } from './paths.js';
 import { assertNoCaseTwin, childOf, directoryAt, entryAt, fileAt, fsReason, guarded, isEmpty, listOf, metadataOf } from './tree.js';
 import type { TreeWatches } from './watches.js';
 
@@ -77,7 +78,7 @@ async function commit(handle: FileHandleLike, bytes: Uint8Array, keep: boolean, 
  *
  * @param root - Opens the directory the files live in.
  * @param watches - Told about every committed change.
- * @param limits - The read limit to enforce.
+ * @param pathOf - The path an applet sees for segments in this tree; a path in `/files` by default.
  * @returns The store.
  * @example
  * ```ts
@@ -85,7 +86,8 @@ async function commit(handle: FileHandleLike, bytes: Uint8Array, keep: boolean, 
  * await store.write(['notes.md'], new TextEncoder().encode('# Notes'));
  * ```
  */
-export function createFilesStore(root: () => Promise<DirectoryHandleLike>, watches: Pick<TreeWatches, 'emit'>, limits = FILES_LIMITS): FilesStore {
+export function createFilesStore(root: () => Promise<DirectoryHandleLike>, watches: Pick<TreeWatches, 'emit'>, pathOf: (segments: readonly string[]) => string = filesPath): FilesStore {
+  const limits = FILES_LIMITS;
   let opened: Promise<DirectoryHandleLike> | undefined;
   const top = (): Promise<DirectoryHandleLike> => (opened ??= guarded(root).catch((error: unknown) => {
     opened = undefined;
@@ -103,10 +105,10 @@ export function createFilesStore(root: () => Promise<DirectoryHandleLike>, watch
     async stat(segments) {
       const entry = await entryAt(await top(), segments);
       if (!entry) throw new FsServiceError('not-found');
-      return metadataOf(entry, segments, [...FILES_PERMISSIONS]);
+      return metadataOf(entry, pathOf(segments), [...FILES_PERMISSIONS]);
     },
     async list(segments) {
-      return listOf(await directoryAt(await top(), segments), segments);
+      return listOf(await directoryAt(await top(), segments), (name) => pathOf([...segments, name]));
     },
     async read(segments, options = {}) {
       const offset = options.offset ?? 0;

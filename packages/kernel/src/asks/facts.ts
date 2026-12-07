@@ -30,8 +30,9 @@ export interface UploadDetails {
 export type FilePickMode = 'file' | 'files' | 'directory' | 'save';
 
 /**
- * What the person is shown when an applet asks them to pick from their files (NAP-FS). Everything
- * but `mode` is the applet's advisory hint, never authority: the shell decides what is picked.
+ * What the person is shown when an applet asks them to pick a file, files, a folder or a place to
+ * save (NAP-FS). Everything but `mode` is the applet's advisory hint, never authority: the shell
+ * decides what is picked.
  */
 export interface FilePickQuestion {
   readonly mode: FilePickMode;
@@ -43,7 +44,10 @@ export interface FilePickQuestion {
   readonly accept?: readonly string[];
 }
 
-/** What the person picked: paths in the shell's files, such as `/files/notes.md`. */
+/**
+ * What the person picked, as the paths the applet will see: `/picked/notes.md` for something from
+ * their device, which the host showed that window first, or a path in `/files` while shared files are on.
+ */
 export interface FilePickAnswer {
   readonly paths: readonly string[];
 }

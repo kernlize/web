@@ -3,14 +3,15 @@ import type { FilePickMode, KernlModule } from '@kernlize/kernel';
 import { createFilesBackend } from '../fs/backend.js';
 import { createFilesSwitch, shellFiles, type KernlFiles } from '../fs/files.js';
 import { canKeepFiles, openOriginFolder, type DirectoryHandleLike } from '../fs/handles.js';
+import { createPickedMounts } from '../fs/picked.js';
 import { createFilesStore, FILES_LIMITS } from '../fs/store.js';
 import { createTreeWatches } from '../fs/watches.js';
 
-/** What the host sets for the person's files. */
+/** What the host sets for the shared files. */
 export interface FsModuleOptions {
-  /** Opens the folder the files live in; `kernl-files` in the origin-private file system by default. */
+  /** Opens the folder the shared files live in; `kernl-files` in the origin-private file system by default. */
   readonly directory?: () => Promise<DirectoryHandleLike>;
-  /** Whether this page can keep files; detected by default, and assumed when `directory` is given. */
+  /** Whether this page can keep shared files; detected by default, and assumed when `directory` is given. */
   readonly supported?: boolean;
 }
 
@@ -23,13 +24,15 @@ const PICK_TITLES: Readonly<Record<FilePickMode, string>> = Object.freeze({
 });
 
 /**
- * The `fs` domain over files kept in this browser (D-090): one shared `/files` root in the
- * origin-private file system, offered only once the person switched it on and only where the
- * browser can write there. Switching off refuses every applet at once; switching on is offered
- * from the next start, because the domains are fixed before the shell admits an applet (D-056).
- * The person's switch and the shell's picker helpers are `kernl.fs`.
+ * The `fs` domain (D-090). An applet the person grants it asks them to pick a file, files, a folder
+ * or a place to save, and reads or writes what they picked in place, under `/picked`, for that
+ * session. That needs nothing but a browser. Shared files are an extra the person can switch on
+ * where the browser has an origin-private file system: one `/files` root kept in this browser,
+ * which every applet with the domain sees, and which the picker then offers beside the device.
+ * Switching it on or off takes effect at once. The switch and the shell's picker helpers are
+ * `kernl.fs`.
  *
- * @param options - Where the files live and whether the page can keep them.
+ * @param options - Where the shared files live and whether the page can keep them.
  * @returns The module; its api is `KernlFiles`.
  * @example
  * ```ts
@@ -46,26 +49,27 @@ export function fsModule(options: FsModuleOptions = {}): KernlModule<'fs', Kernl
       const supported = options.supported ?? (options.directory ? true : canKeepFiles());
       const watches = createTreeWatches(FILES_LIMITS.maxWatchCount);
       const store = createFilesStore(options.directory ?? (() => openOriginFolder('kernl-files')), watches);
-      const offered = supported && toggle.enabled();
-      const service = offered ? createFsService({ backend: createFilesBackend({
+      const mounts = createPickedMounts();
+      const service = createFsService({ backend: createFilesBackend({
         store,
         watches,
-        enabled: toggle.enabled,
+        mounts,
+        shared: () => supported && toggle.enabled(),
         knows: (windowId) => context.appletOf(windowId) !== undefined,
         async pick(windowId, question) {
           const applet = context.appletOf(windowId);
           if (!applet || !context.canAsk('fs.pick')) return undefined;
           return context.ask({ kind: 'fs.pick', windowId, applet: applet.identity, facts: question, defaultText: { title: PICK_TITLES[question.mode] } });
         },
-      }) }) : undefined;
-      // Switching off ends every watch now; kehto's service forgets its ids as their windows close.
+      }) });
+      // Switching shared files off ends every watch now; kehto's service forgets its ids as their windows close.
       const off = toggle.enabled$.subscribe((on) => on || watches.closeAll());
       return {
-        services: service ? { fs: service } : {},
-        api: { supported, offered, ...toggle, ...shellFiles(store) },
+        services: { fs: service },
+        api: { supported, ...toggle, ...shellFiles(store), mount: mounts.mount },
         dispose() {
           off.unsubscribe();
-          service?.dispose();
+          service.dispose();
         },
       };
     },

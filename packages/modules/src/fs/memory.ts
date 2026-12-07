@@ -1,6 +1,7 @@
 import type { DirectoryHandleLike, FileHandleLike, FileLike, HandleLike, WritableLike } from './handles.js';
 
-const domError = (name: string): Error => Object.assign(new Error(name), { name });
+/** An error named as the browser names its own, so the store reads it the same way. */
+export const domError = (name: string): Error => Object.assign(new Error(name), { name });
 
 interface MemoryFile {
   bytes: Uint8Array;
@@ -8,7 +9,7 @@ interface MemoryFile {
 }
 
 /** A file whose writes land on `close` and never before, as the browser's do. */
-function memoryFile(name: string, state: MemoryFile, now: () => number): FileHandleLike {
+function memoryFile(name: string, state: MemoryFile, now: () => number, maxBytes = Infinity, committed: () => void = () => undefined): FileHandleLike {
   return {
     kind: 'file',
     name,
@@ -25,6 +26,7 @@ function memoryFile(name: string, state: MemoryFile, now: () => number): FileHan
           at = position;
         },
         async write(data) {
+          if (at + data.length > maxBytes) throw domError('QuotaExceededError');
           const next = new Uint8Array(Math.max(draft.length, at + data.length));
           next.set(draft);
           next.set(data, at);
@@ -36,6 +38,7 @@ function memoryFile(name: string, state: MemoryFile, now: () => number): FileHan
           open = false;
           state.bytes = draft;
           state.modified = now();
+          committed();
         },
         async abort() {
           open = false;
@@ -44,6 +47,24 @@ function memoryFile(name: string, state: MemoryFile, now: () => number): FileHan
       return writable;
     },
   };
+}
+
+/**
+ * A file the shell holds in memory until the person saves it to their device: what an applet
+ * writes where the browser has no save picker to write through. Writes land whole on close, as the
+ * browser's do, and one past `maxBytes` is refused as over quota.
+ *
+ * @param name - The file's name.
+ * @param maxBytes - The most bytes the file may hold.
+ * @param committed - Called after each write lands.
+ * @returns The file.
+ * @example
+ * ```ts
+ * const file = createBufferedFile('export.json', 64 << 20, () => console.log('ready to save'));
+ * ```
+ */
+export function createBufferedFile(name: string, maxBytes: number, committed: () => void): FileHandleLike {
+  return memoryFile(name, { bytes: new Uint8Array(), modified: Date.now() }, Date.now, maxBytes, committed);
 }
 
 /**

@@ -1,20 +1,22 @@
 import { expect } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
-import type { FilePickAnswer } from '@kernlize/core';
-import { createMemoryFolder, FILES_SETTING_KEY, type DirectoryHandleLike, type KernlFiles } from '@kernlize/modules/fs';
+import type { Ask, FilePickAnswer } from '@kernlize/core';
+import { createBufferedFile, createMemoryFolder, FILES_SETTING_KEY, readOnlyFile, type DirectoryHandleLike, type FileHandleLike, type KernlFiles } from '@kernlize/modules/fs';
 import { blobFetcher, boot, k, settle } from './kernl.js';
 import { scratch, type CoreWorld } from './world.js';
 
 interface FilesScratch {
   folder: DirectoryHandleLike;
   asked: string[];
+  /** What the person saved to their device, by name. */
+  saved: Map<string, FileHandleLike>;
 }
 
 const b64 = (value: string): string => Buffer.from(value, 'utf8').toString('base64');
 const fromB64 = (value: string): string => Buffer.from(value, 'base64').toString('utf8');
 
 function files(world: CoreWorld): FilesScratch {
-  const value = (scratch(world).files as FilesScratch | undefined) ?? { folder: createMemoryFolder(), asked: [] };
+  const value = (scratch(world).files as FilesScratch | undefined) ?? { folder: createMemoryFolder(), asked: [], saved: new Map() };
   scratch(world).files = value;
   return value;
 }
@@ -40,16 +42,27 @@ async function ask(world: CoreWorld, message: Record<string, unknown>): Promise<
   await settle();
 }
 
-function bootWithFiles(world: CoreWorld, pick?: (title: string) => FilePickAnswer | undefined): void {
+type Pick = (ask: Ask<'fs.pick'>) => FilePickAnswer | undefined;
+
+function bootWithFiles(world: CoreWorld, pick?: Pick, supported = true): void {
   const { folder, asked } = files(world);
-  const asks = pick ? { asks: { 'fs.pick': (question: { defaultText: { title: string } }) => {
+  const asks = pick ? { asks: { 'fs.pick': (question: Ask<'fs.pick'>) => {
     asked.push(question.defaultText.title);
-    return pick(question.defaultText.title);
+    return pick(question);
   } } } : {};
-  boot(world, { filesystem: { directory: async () => folder } }, { ...blobFetcher(world), ...asks });
+  boot(world, { filesystem: supported ? { directory: async () => folder } : { supported: false } }, { ...blobFetcher(world), ...asks });
 }
 
-Given('the person switched the files on', (world: CoreWorld) => {
+/** A file on the person's device, as the browser's picker hands it over. */
+function deviceFile(text: string) {
+  const bytes = new TextEncoder().encode(text);
+  return { size: bytes.length, lastModified: 1, slice: (start?: number, end?: number) => ({ arrayBuffer: async () => bytes.slice(start, end).buffer as ArrayBuffer }) };
+}
+
+/** The person picks a file from their device: the shell shows it to the window that asked, as a host's picker does. */
+const fromDevice = (world: CoreWorld, name: string): Pick => (ask) => ({ paths: api(world).mount(ask.windowId!, ask.facts.mode, [readOnlyFile(name, deviceFile('# Report'))]) });
+
+Given('the person switched shared files on', (world: CoreWorld) => {
   scratch(world).storage.setItem(FILES_SETTING_KEY, 'on');
 });
 
@@ -61,12 +74,24 @@ Given('a kernl shell whose files live in memory, where the person picks {string}
   bootWithFiles(world, () => ({ paths: [path] }));
 });
 
-Given('a kernl shell whose files live in memory, where the person cancels every picker', (world: CoreWorld) => {
-  bootWithFiles(world, () => undefined);
+Given('a kernl shell whose files live in memory, where the person picks {string} from their device', (world: CoreWorld, name: string) => {
+  bootWithFiles(world, fromDevice(world, name));
 });
 
-Given('a kernl shell over that host and pool in a browser that cannot keep files', (world: CoreWorld) => {
-  boot(world, { filesystem: { supported: false } }, blobFetcher(world));
+Given('a kernl shell in a browser that cannot keep shared files, where the person picks {string} from their device', (world: CoreWorld, name: string) => {
+  bootWithFiles(world, fromDevice(world, name), false);
+});
+
+Given('a kernl shell whose files live in memory, where the person saves to {string} on their device', (world: CoreWorld, name: string) => {
+  bootWithFiles(world, (ask) => {
+    const file = createBufferedFile(name, 1 << 20, () => undefined);
+    files(world).saved.set(name, file);
+    return { paths: api(world).mount(ask.windowId!, ask.facts.mode, [file]) };
+  });
+});
+
+Given('a kernl shell whose files live in memory, where the person cancels every picker', (world: CoreWorld) => {
+  bootWithFiles(world, () => undefined);
 });
 
 Given("the shell's files hold {string}", async (world: CoreWorld, path: string) => {
@@ -75,8 +100,8 @@ Given("the shell's files hold {string}", async (world: CoreWorld, path: string) 
   await api(world).importFile(`/files${segments.length ? `/${segments.join('/')}` : ''}`, name, new TextEncoder().encode('# Report'));
 });
 
-When('the person switches the files off', (world: CoreWorld) => {
-  api(world).setEnabled(false);
+When('the person switches shared files {word}', (world: CoreWorld, state: string) => {
+  api(world).setEnabled(state === 'on');
 });
 
 When("the applet asks for the files' roots", async (world: CoreWorld) => {
@@ -101,24 +126,35 @@ When('the applet asks the person to pick a file', async (world: CoreWorld) => {
   await ask(world, { type: 'fs.pickFile', options: { accept: [{ extension: '.md' }] } });
 });
 
-Then('the shell says the files are not switched on', (world: CoreWorld) => {
+When('the applet asks the person where to save', async (world: CoreWorld) => {
+  await ask(world, { type: 'fs.pickSaveFile', options: { suggestedName: 'export.csv' } });
+});
+
+Then('the shell says shared files are off', (world: CoreWorld) => {
   expect(api(world).enabled()).toBe(false);
-  expect(api(world).offered).toBe(false);
   expect(api(world).supported).toBe(true);
 });
 
-Then('the shell says this browser cannot keep files', (world: CoreWorld) => {
+Then('the shell says this browser cannot keep shared files', (world: CoreWorld) => {
   expect(api(world).supported).toBe(false);
-  expect(api(world).offered).toBe(false);
 });
 
-Then('the applet is told of the root {string}', async (world: CoreWorld, path: string) => {
+Then('the applet is told of the roots {string}', async (world: CoreWorld, paths: string) => {
   const info = (await resultOf(world, 'fs.info.result')).info as { roots: Array<{ path: string }> };
-  expect(info.roots.map((root) => root.path)).toEqual([path]);
+  expect(info.roots.map((root) => root.path)).toEqual(paths.split(', '));
 });
 
 Then("the applet's write committed {int} bytes", async (world: CoreWorld, bytes: number) => {
   expect((await resultOf(world, 'fs.write.result')).result).toEqual({ bytesWritten: bytes, size: bytes });
+});
+
+Then("the applet's write is refused with {string}", async (world: CoreWorld, reason: string) => {
+  expect((await resultOf(world, 'fs.write.result')).error).toBe(reason);
+});
+
+Then("the person's device holds {string} in {string}", async (world: CoreWorld, value: string, name: string) => {
+  const file = await files(world).saved.get(name)!.getFile();
+  expect(new TextDecoder().decode(await file.slice().arrayBuffer())).toBe(value);
 });
 
 Then('the applet reads back {string}', async (world: CoreWorld, value: string) => {
@@ -154,6 +190,11 @@ Then('the person was asked to {string}', (world: CoreWorld, title: string) => {
 Then('the applet was handed {string}', async (world: CoreWorld, path: string) => {
   const result = (await resultOf(world, 'fs.pickFile.result')).result as { entries: Array<{ path: string; kind: string }> };
   expect(result.entries).toEqual([expect.objectContaining({ path, kind: 'file' })]);
+});
+
+Then('the applet was handed {string} to save to', async (world: CoreWorld, path: string) => {
+  const result = (await resultOf(world, 'fs.pickSaveFile.result')).result as { entries: Array<{ path: string; permissions: string[] }> };
+  expect(result.entries).toEqual([expect.objectContaining({ path, kind: 'file', permissions: ['read', 'write', 'create'] })]);
 });
 
 Then("the applet's picker is refused with {string}", async (world: CoreWorld, reason: string) => {

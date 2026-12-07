@@ -36,7 +36,7 @@ export interface AskKinds {
    * quiet for the session. Withdrawn at the firewall's deadline.
    */
   readonly 'notify.permission': { readonly facts: { readonly kind?: NoticeKind }; readonly text: { readonly title: string; readonly body: string }; readonly answer: NotifyPermissionAnswer | undefined };
-  /** Which of the person's files an applet may use, or where it saves one (NAP-FS pickers). `undefined` cancels; with no renderer every picker is cancelled. */
+  /** Which files the person picks for an applet, or where it saves one (NAP-FS pickers). `undefined` cancels; with no renderer every picker is cancelled. */
   readonly 'fs.pick': { readonly facts: FilePickQuestion; readonly text: { readonly title: string }; readonly answer: FilePickAnswer | undefined };
 }
 

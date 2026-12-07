@@ -1,7 +1,6 @@
 import { FsServiceError } from '@kehto/services';
 import type { FsDirectoryEntry, FsError, FsMetadata } from '@napplet/core';
 import type { DirectoryHandleLike, FileHandleLike, HandleLike } from './handles.js';
-import { filesPath } from './paths.js';
 
 const DOM_ERRORS: Readonly<Record<string, FsError>> = Object.freeze({
   NotFoundError: 'not-found',
@@ -103,22 +102,21 @@ export async function isEmpty(directory: DirectoryHandleLike): Promise<boolean> 
  * What an applet may know about an entry: path, kind, and for a file its size and when it changed.
  * No revision is exposed, so `ifRevision` is refused as unsupported.
  */
-export async function metadataOf(handle: HandleLike, segments: readonly string[], permissions: FsMetadata['permissions']): Promise<FsMetadata> {
-  const path = filesPath(segments);
+export async function metadataOf(handle: HandleLike, path: string, permissions: FsMetadata['permissions']): Promise<FsMetadata> {
   if (handle.kind === 'directory') return { path, kind: 'directory', ...(permissions ? { permissions } : {}) };
   const file = await guarded(() => handle.getFile());
   return { path, kind: 'file', size: file.size, modifiedAt: file.lastModified, ...(permissions ? { permissions } : {}) };
 }
 
-/** The direct children of a directory, files with their size and date. */
-export async function listOf(directory: DirectoryHandleLike, segments: readonly string[]): Promise<FsDirectoryEntry[]> {
-  const handles = await guarded(async () => {
-    const found: HandleLike[] = [];
-    for await (const [, handle] of directory.entries()) found.push(handle);
-    return found;
+/** The direct children of a directory, files with their size and date, each under the name the directory lists it by. */
+export async function listOf(directory: DirectoryHandleLike, pathOf: (name: string) => string): Promise<FsDirectoryEntry[]> {
+  const found = await guarded(async () => {
+    const entries: Array<[string, HandleLike]> = [];
+    for await (const entry of directory.entries()) entries.push(entry);
+    return entries;
   });
-  return Promise.all(handles.map(async (handle) => {
-    const { path, kind, size, modifiedAt } = await metadataOf(handle, [...segments, handle.name], undefined);
-    return { name: handle.name, path, kind, ...(size === undefined ? {} : { size }), ...(modifiedAt === undefined ? {} : { modifiedAt }) };
+  return Promise.all(found.map(async ([name, handle]) => {
+    const { path, kind, size, modifiedAt } = await metadataOf(handle, pathOf(name), undefined);
+    return { name, path, kind, ...(size === undefined ? {} : { size }), ...(modifiedAt === undefined ? {} : { modifiedAt }) };
   }));
 }

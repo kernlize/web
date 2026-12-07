@@ -1,6 +1,7 @@
 /**
  * The part of the browser's file system handles the files backend uses, so tests and other hosts
- * can hand it any tree with the same shape. The origin-private file system's handles satisfy it.
+ * can hand it any tree with the same shape. The origin-private file system's handles satisfy it,
+ * and so does a handle from the browser's save picker.
  */
 
 /** A file's bytes and dates, as `FileSystemFileHandle.getFile()` gives them. */
@@ -47,14 +48,14 @@ interface OpfsNavigator {
 }
 
 /**
- * Whether this page can keep files for applets: it has the origin-private file system and can write
- * to it from the page (`createWritable`), which older Safari cannot.
+ * Whether this page can keep shared files for applets: it has the origin-private file system and
+ * can write to it from the page (`createWritable`), which older Safari cannot. Pickers need neither.
  *
  * @param scope - The global to look in; `globalThis` by default.
- * @returns True where the files backend works.
+ * @returns True where shared files can be kept.
  * @example
  * ```ts
- * if (canKeepFiles()) modules.push(fsModule());
+ * const sharedFilesPossible = canKeepFiles();
  * ```
  */
 export function canKeepFiles(scope: { navigator?: unknown; FileSystemFileHandle?: unknown } = globalThis): boolean {

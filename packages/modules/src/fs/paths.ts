@@ -1,8 +1,8 @@
 import { FsServiceError } from '@kehto/services';
 
 /**
- * The one root applets see: the person's files, shared by every applet the person lets use the
- * `fs` domain (D-090).
+ * The root of the files kept in this browser, shared by every applet the person lets use the
+ * `fs` domain. It is there only while the person has shared files switched on (D-090).
  *
  * @example
  * ```ts
@@ -11,9 +11,21 @@ import { FsServiceError } from '@kehto/services';
  */
 export const FILES_ROOT = '/files';
 
+/**
+ * The root of what the person picked from their device for one applet: there in every session,
+ * holding only that applet's own picks (D-090).
+ *
+ * @example
+ * ```ts
+ * PICKED_ROOT; // '/picked'
+ * ```
+ */
+export const PICKED_ROOT = '/picked';
+
 // C0 and C1 controls and the bidirectional formatting characters NAP-FS names as invalid; `%`, `?` and `#`
 // too, because kehto refuses them in every applet path, so a name holding one could be listed but never opened.
 const FORBIDDEN = /[\u0000-\u001f\u007f-\u009f؜‎‏‪-‮⁦-⁩%?#]/u;
+const UNSAFE = new RegExp(`${FORBIDDEN.source}|[/\\\\]`, 'gu');
 
 /** A path checked against the NAP-FS path model, as segments below the visible root. */
 export interface VirtualPath {
@@ -73,6 +85,54 @@ export function insideFiles(path: VirtualPath): readonly string[] | undefined {
  */
 export function filesPath(segments: readonly string[]): string {
   return segments.length === 0 ? FILES_ROOT : `${FILES_ROOT}/${segments.join('/')}`;
+}
+
+/**
+ * The virtual path of segments inside the picked root.
+ *
+ * @param segments - Segments below the root.
+ * @returns The path an applet sees.
+ * @example
+ * ```ts
+ * pickedPath(['photo.png']); // '/picked/photo.png'
+ * ```
+ */
+export function pickedPath(segments: readonly string[]): string {
+  return segments.length === 0 ? PICKED_ROOT : `${PICKED_ROOT}/${segments.join('/')}`;
+}
+
+/**
+ * A name from the device made into one path segment an applet can send back: NFC-normalised, with
+ * every character the path model forbids, and both separators, replaced by `_`.
+ *
+ * @param name - The name the device gave.
+ * @returns A segment `parsePath` accepts.
+ * @example
+ * ```ts
+ * safeSegment('50% off?.txt'); // '50_ off_.txt'
+ * ```
+ */
+export function safeSegment(name: string): string {
+  const safe = name.normalize('NFC').replace(UNSAFE, '_');
+  return safe === '' || safe === '.' || safe === '..' ? '_' : safe;
+}
+
+/**
+ * `notes.md`, `notes (2).md`, `notes (3).md` …: the n-th candidate for a name that is taken.
+ *
+ * @param name - The name wanted.
+ * @param attempt - Which try this is, from 1.
+ * @returns The name to try.
+ * @example
+ * ```ts
+ * candidate('notes.md', 2); // 'notes (2).md'
+ * ```
+ */
+export function candidate(name: string, attempt: number): string {
+  if (attempt === 1) return name;
+  const dot = name.lastIndexOf('.');
+  const [stem, extension] = dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+  return `${stem} (${attempt})${extension}`;
 }
 
 /**

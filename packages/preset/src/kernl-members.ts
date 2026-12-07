@@ -28,7 +28,7 @@ export interface KernlMembers {
   readonly intents: Intents;
   /** The notification list, pop-ups, badges and the person's notification choices (D-081). */
   readonly notifications: NotificationsApi;
-  /** Whether applets may keep files in this browser, and the shell's picker helpers (D-090). */
+  /** The shell's picker helpers, and the switch for shared files kept in this browser (D-090). */
   readonly fs: KernlFiles;
 }
 
@@ -64,7 +64,7 @@ export interface KernlModuleOptions {
   readonly shortcuts?: ShortcutSettings;
   /** Controller input in the default preset (D-075); for an explicit list, pass these settings to `gamepadModule`. */
   readonly controllers?: ControllerSettings;
-  /** Where the person's files live in the default preset (D-090); for an explicit list, pass these to `fsModule`. */
+  /** Where the shared files live in the default preset (D-090); for an explicit list, pass these to `fsModule`. */
   readonly filesystem?: FsModuleOptions;
   /** How the notifications module is composed, such as the browser's notifier; for an explicit list, pass these to `notificationsModule`. */
   readonly notifications?: NotificationsOptions;

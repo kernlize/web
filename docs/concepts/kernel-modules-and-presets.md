@@ -66,7 +66,7 @@ A domain no loaded module answers is never offered. An applet that requires it p
 | --- | --- |
 | `theme` | `theme` is not offered and leaves every applet's baseline. |
 | `keys` | `keys` is not offered and leaves the baseline. |
-| `fs` | `fs` is not offered. The module offers it only once the person switched the files on and only in a browser that can write to its origin-private file system; the person must still grant it to each applet (D-090). |
+| `fs` | `fs` is not offered. With the module, an applet the person grants it can ask them to pick files from their device; shared files kept in this browser are an extra the person switches on (D-090). |
 | `gamepad` | `gamepad` is not offered. It is never in the baseline: the module offers it only on a page with a controller reader, and the person must grant it before an applet can subscribe. |
 | `profiles`, `people` | Conversations and recipients are shown by key, not by name. |
 | `social` | `common` is not offered. |
@@ -126,7 +126,7 @@ What a browser downloads for three hosts, each bundled for the browser and minif
 | --- | --- | ---: | ---: |
 | The kernel alone | `createKernel` with no modules | 678.1 KB | 222.5 KB |
 | The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 755.9 KB | 247.2 KB |
-| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1898.9 KB | 590.8 KB |
+| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1901.4 KB | 591.6 KB |
 <!-- bundle-sizes:end -->
 
 ## Related
