@@ -104,6 +104,7 @@ export function createAskQueues(): AskQueues {
     'messaging.choose-reply': createAskQueue(),
     'settings.present': createAskQueue(),
     'notify.permission': createAskQueue(),
+    'fs.pick': createAskQueue(),
   };
 }
 

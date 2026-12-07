@@ -5,8 +5,8 @@ Feature: The Settings window's sections
   the person was in. Escape closes the shell-drawn window the person is
   working in.
 
-  Scenario: the sections are the seven a person looks for, in order
-    Then the Settings sections read "General, Notifications, Servers, Messages, Connections, Downloads, Media"
+  Scenario: the sections are the eight a person looks for, in order
+    Then the Settings sections read "General, Notifications, Servers, Messages, Connections, Downloads, Media, Files"
     And no Settings section is named after a protocol
     And the Settings tab for "servers" is "settings-tab-servers" and controls "settings-panel-servers"
 
@@ -16,16 +16,17 @@ Feature: The Settings window's sections
     Examples:
       | orientation | from      | key        | to        |
       | vertical    | general   | ArrowDown  | notifications |
-      | vertical    | media     | ArrowDown  | general   |
+      | vertical    | files     | ArrowDown  | general   |
+      | vertical    | media     | ArrowDown  | files     |
       | vertical    | downloads | ArrowDown  | media     |
       | vertical    | servers   | ArrowUp    | notifications |
-      | vertical    | general   | ArrowUp    | media     |
+      | vertical    | general   | ArrowUp    | files     |
       | horizontal  | general   | ArrowRight | notifications |
-      | horizontal  | media     | ArrowRight | general   |
+      | horizontal  | files     | ArrowRight | general   |
       | horizontal  | messages  | ArrowLeft  | servers   |
-      | horizontal  | general   | ArrowLeft  | media     |
+      | horizontal  | general   | ArrowLeft  | files     |
       | vertical    | messages  | Home       | general   |
-      | horizontal  | messages  | End        | media     |
+      | horizontal  | messages  | End        | files     |
 
   Scenario Outline: keys that do not belong to the list are left alone
     Then pressing "<key>" on the Settings tab "messages" in a <orientation> list goes nowhere

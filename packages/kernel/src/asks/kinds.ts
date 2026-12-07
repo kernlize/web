@@ -3,7 +3,7 @@ import type { ReplyAnswer, ReplyPrompt } from '@kernlize/messaging';
 import type { NostrEvent } from 'applesauce-core/helpers';
 import type { SettingsPrompt } from '../applets/applet-config.js';
 import type { NoticeKind } from '../notifications/types.js';
-import type { DownloadQuestion, UploadDetails } from './facts.js';
+import type { DownloadQuestion, FilePickAnswer, FilePickQuestion, UploadDetails } from './facts.js';
 import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
 
 /**
@@ -36,6 +36,8 @@ export interface AskKinds {
    * quiet for the session. Withdrawn at the firewall's deadline.
    */
   readonly 'notify.permission': { readonly facts: { readonly kind?: NoticeKind }; readonly text: { readonly title: string; readonly body: string }; readonly answer: NotifyPermissionAnswer | undefined };
+  /** Which files the person picks for an applet, or where it saves one (NAP-FS pickers). `undefined` cancels; with no renderer every picker is cancelled. */
+  readonly 'fs.pick': { readonly facts: FilePickQuestion; readonly text: { readonly title: string }; readonly answer: FilePickAnswer | undefined };
 }
 
 /** The person's answer to an applet asking to notify them. */
@@ -81,7 +83,7 @@ export type AskRenderers = { readonly [K in AskKind]?: AskRenderer<K> };
  * ASK_KINDS.includes('sign.replace'); // true
  * ```
  */
-export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upload.file', 'download.add', 'connection.direct', 'firewall.approve', 'link.open-applet', 'intent.choose-handler', 'messaging.choose-reply', 'settings.present', 'notify.permission']);
+export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upload.file', 'download.add', 'connection.direct', 'firewall.approve', 'link.open-applet', 'intent.choose-handler', 'messaging.choose-reply', 'settings.present', 'notify.permission', 'fs.pick']);
 
 /**
  * The answer each kind gets when no renderer draws it, when its renderer fails, or when the window
@@ -103,4 +105,5 @@ export const ASK_REFUSALS: { readonly [K in AskKind]: AskAnswer<K> } = Object.fr
   'messaging.choose-reply': undefined,
   'settings.present': undefined,
   'notify.permission': undefined,
+  'fs.pick': undefined,
 });

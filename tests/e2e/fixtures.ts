@@ -39,7 +39,7 @@ export const test = base.extend<{ pageErrors: string[]; expectedConsoleError: Re
 export { expect };
 
 /** The tabs of the Settings window, in the order it lists them (D-049). */
-export const SETTINGS_SECTIONS = ['General', 'Notifications', 'Servers', 'Messages', 'Connections', 'Downloads', 'Media'] as const;
+export const SETTINGS_SECTIONS = ['General', 'Notifications', 'Servers', 'Messages', 'Connections', 'Downloads', 'Media', 'Files'] as const;
 
 /**
  * Open Settings from the identity menu on the bar, or from the menu a narrow window folds the bar into, and, when a section is named, go to it. Settings

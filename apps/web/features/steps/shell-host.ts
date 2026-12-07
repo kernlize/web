@@ -141,6 +141,7 @@ Given('the shell host with window {string} titled {string}', (world: HostWorld, 
     settings: { model: models.settings },
     notices: { push: (notice: unknown) => notices.push(notice) },
     permissions: { model: createAskQueue() },
+    picks: { model: createAskQueue() },
     // No shell is attached, so the host's own notices fall back to the toasts, as before a shell is up (D-081).
     notifier: createShellNotifier({ push: (notice) => void notices.push(notice) }),
     windows: {
