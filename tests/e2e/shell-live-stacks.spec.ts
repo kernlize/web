@@ -151,3 +151,35 @@ test('installing one live stack member puts only that member in Yours without op
   await expect(await installedInYours(page)).toHaveText(['Profiles']);
   await expect(page.locator('section.window[data-status]')).toHaveCount(0);
 });
+
+// A stack shared as a link: `/app/?open=<30267 coordinate>` is the same lookup the Stacks tab does,
+// so it lands on the same review, ticked by the same rule, and opens nothing the tab would not.
+test('a stack’s address opens the stack itself, with only its publisher’s entry point ticked', async ({ page }) => {
+  const notes = signApplet({ servers: [BLOBS], title: 'Notes', requires: [], optional: [] });
+  const profiles = signApplet({ servers: [BLOBS], title: 'Profiles', requires: [], optional: [], html: '<!doctype html><title>Profiles</title>' });
+  const members = [notes, profiles].map(({ pubkey }) => `35129:${pubkey}:feed`);
+  const stack = finalizeEvent({
+    kind: 30267,
+    created_at: 1_790_000_000,
+    content: '',
+    tags: [['d', 'basics'], ['title', 'Basics'], ...members.map((address) => ['a', address, RELAY]), ['start', members[0]!]],
+  }, generateSecretKey());
+  const relays = { ...generalRelays('empty'), [RELAY_HOST]: 'holds', 'relay.ditto.pub': 'empty', 'relay.nostr.com': 'empty' } as const;
+  const network = await fakeNetwork(page, [notes, profiles], relays, { [new URL(BLOBS).hostname]: 'has' }, [stack]);
+  await installSignerExtension(page);
+  await page.goto(`/app/?open=${encodeURIComponent(`30267:${stack.pubkey}:basics`)}`);
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
+
+  const review = page.getByRole('article');
+  await expect(review).toContainText('1 applet in Basics: Notes.');
+  // The address is taken out of the URL before the stack is opened, so a reload starts at the shell.
+  await expect(page).toHaveURL(/\/app\/$/);
+  expect(network.lookups).toContain(RELAY_HOST);
+  await proof(page, '01-stack-address-review');
+
+  await review.getByRole('button', { name: 'Open this applet' }).click();
+  await expect(page.locator('section.window[data-status="running"]')).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Applets window' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await expect(await installedInYours(page)).toHaveText(['Notes', 'Profiles']);
+});
