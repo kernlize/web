@@ -1,5 +1,18 @@
 # @kernlize/preset
 
+## 0.7.0
+
+### Minor Changes
+
+- 6360ca6: The `fs` domain (NAP-FS): `fsModule` from `@kernlize/modules/fs` lets an applet ask the person to pick a file, files, a folder or a place to save, and read or write what they picked in place under `/picked`. That works in any browser, with nothing switched on. Shared files are an extra the person can switch on where the browser has an origin-private file system: one `/files` root that every applet with the domain sees, and that a picker can answer from too. kernl's preset loads the module, and its api is `kernl.fs` (D-090).
+
+### Patch Changes
+
+- Updated dependencies [6360ca6]
+- Updated dependencies [6360ca6]
+  - @kernlize/kernel@0.10.0
+  - @kernlize/modules@0.8.0
+
 ## 0.6.0
 
 ### Minor Changes
