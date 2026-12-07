@@ -9,6 +9,13 @@ Feature: Install a stack without opening applets
     When the person confirms
     Then that applet runs and the other is installed without a window
 
+  Scenario: Backing out of a stack's address installs nothing
+    Given a stack of two applets with one marked to start
+    When the person opens the shell at the stack's address
+    And the person chooses Back
+    Then neither applet is in Yours
+    And no window was opened
+
   Scenario Outline: An install-only action never says it is opening
     Given a stack of two applets with one marked to start
     When the person chooses Install all <choice>
