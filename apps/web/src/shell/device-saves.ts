@@ -21,6 +21,8 @@ export interface DeviceSaves {
   save(id: number): Promise<void>;
   /** Take a ready file off the list without saving it; it comes back if the applet writes it again. */
   dismiss(id: number): void;
+  /** Forget every file: the session that wrote them is over. */
+  clear(): void;
 }
 
 interface SaveDeps {
@@ -40,27 +42,35 @@ interface SaveDeps {
  * @returns The saves.
  */
 export function createDeviceSaves(deps: SaveDeps): DeviceSaves {
+  /** The files on the list, by id: only these are held for the person here. */
   const files = new Map<number, FileHandleLike>();
   let ready: readonly ReadySave[] = [];
   let count = 0;
+  /** Which session a file was made in; a file from one that ended is never offered. */
+  let session = 0;
   const show = (next: readonly ReadySave[]): void => {
     ready = next;
     deps.onchange(ready);
   };
-  const dismiss = (id: number): void => show(ready.filter((entry) => entry.id !== id));
+  const dismiss = (id: number): void => {
+    files.delete(id);
+    show(ready.filter((entry) => entry.id !== id));
+  };
   return {
     create(name) {
       const id = ++count;
+      const made = session;
       let settle: ReturnType<typeof setTimeout> | undefined;
       const offer = async (): Promise<void> => {
         const { size } = await file.getFile();
+        if (made !== session) return;
+        files.set(id, file);
         show([...ready.filter((entry) => entry.id !== id), { id, name, size }]);
       };
       const file = createBufferedFile(name, MAX_SAVE_BYTES, () => {
         clearTimeout(settle);
         settle = setTimeout(() => void offer(), SAVE_SETTLE_MS);
       });
-      files.set(id, file);
       return file;
     },
     async save(id) {
@@ -71,5 +81,10 @@ export function createDeviceSaves(deps: SaveDeps): DeviceSaves {
       dismiss(id);
     },
     dismiss,
+    clear() {
+      session += 1;
+      files.clear();
+      show([]);
+    },
   };
 }

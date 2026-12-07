@@ -53,4 +53,21 @@ describe('files saved in a browser with no save picker', () => {
     await saves.save(99);
     expect(downloads).toEqual([]);
   });
+
+  it('forgets every file when the session ends, even one still being written', async () => {
+    const { saves, downloads, ready } = setup();
+    const shown = saves.create('shown.txt');
+    await write(shown, 'x', false);
+    await vi.advanceTimersByTimeAsync(SAVE_SETTLE_MS);
+    const late = saves.create('late.txt');
+    await write(late, 'y', false);
+    saves.clear();
+    expect(ready()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(SAVE_SETTLE_MS);
+    await write(shown, 'again', false);
+    await vi.advanceTimersByTimeAsync(SAVE_SETTLE_MS);
+    expect(ready()).toEqual([]);
+    await saves.save(1);
+    expect(downloads).toEqual([]);
+  });
 });

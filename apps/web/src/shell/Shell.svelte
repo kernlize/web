@@ -27,6 +27,7 @@
   import { NotifyPermissionQueue } from './notify-queue.svelte';
   import { FilePickQueue } from './file-pick-queue.svelte';
   import FilePicker from './FilePicker.svelte';
+  import ReadySaves from './ReadySaves.svelte';
   import { createDeviceSaves, type ReadySave } from './device-saves';
   import { ShellNotifications } from './notifications.svelte';
   import { createShellNotifier } from './shell-notices';
@@ -214,6 +215,7 @@
     while (settings.current) settings.close();
     while (permissions.current) permissions.answer(undefined);
     while (picks.current) picks.answer(undefined);
+    saves.clear();
     notifications?.center.close();
     await booted?.kernl.logout();
     // A throwaway identity is not offered again: its key goes with the session (D-044).
@@ -230,6 +232,10 @@
     <SignIn kernl={booted.kernl} mode={booted.mode} signer={booted.signer} />
   {:else if booted && session}
     <Desktop bind:this={desktop} {booted} {session} {storage} {windows} {guardLog} {traffic} {opener} {notifications} {intentReviews} onproblem={(title, body) => notifier.raise('shell.problem', { title, body })} onsignout={signOut} />
+  {/if}
+
+  {#if session}
+    <ReadySaves saves={readySaves} onsave={(id) => void saves.save(id)} ondiscard={(id) => saves.dismiss(id)} />
   {/if}
 
   {#if booted && session && handlers.current && !intentReviews.current}
@@ -284,7 +290,7 @@
   {#if consent.current}
     <ConsentDialog prompt={consent.current} appletTitle={consentTitle} accountKey={session?.pubkey} onanswer={(allowed) => consent.answer(allowed)} />
   {/if}
-  <Notices {notices} {notifications} saves={readySaves} onsave={(id) => void saves.save(id)} ondiscard={(id) => saves.dismiss(id)} />
+  <Notices {notices} {notifications} />
 </div>
 
 <style>

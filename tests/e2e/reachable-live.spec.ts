@@ -23,7 +23,7 @@ const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</ti
 
 /** An applet that asks where to save, with every hint the picker shows. */
 const SAVER = `<!doctype html><html><head><meta charset="utf-8"><title>Saver</title></head><body><button id="save">Save as…</button><script>
-document.getElementById('save').onclick = () => window.napplet.fs.pickSaveFile({ suggestedName: 'a-long-name-for-an-export-of-everything.json', description: 'Where the export of every note, list and setting should go', accept: [{ extension: '.json' }, { mime: 'application/json' }] }).catch(() => undefined);
+document.getElementById('save').onclick = () => window.napplet.fs.pickSaveFile({ suggestedName: 'a-long-name-for-an-export-of-everything.json', description: 'Where the export of every note, list and setting should go', accept: [{ extension: '.json' }, { mime: 'application/json' }] }).then((picked) => window.napplet.fs.write(picked.entries[0].path, btoa('{}'))).catch(() => undefined);
 </script></body></html>`;
 
 async function live(page: Page): Promise<void> {
@@ -163,6 +163,24 @@ for (const size of WINDOWS) {
       await expectReachable(page, 'file picker, name a file to save');
       await wheelReaches(page, heading, picker.getByRole('button', { name: 'Save', exact: true }));
       await proof(page, `file-picker-device-${size.width}x${size.height}`);
+      // Files ready to save wait in one panel that never grows and never covers a question: four of them, each asked
+      // for with the panel showing, and each one's Save is still a wheel away.
+      const waiting = page.getByRole('complementary', { name: 'Ready to save' });
+      const rows = waiting.getByRole('listitem');
+      for (let made = 1; made <= 4; made += 1) {
+        if (made > 1) await frame.locator('#save').click();
+        if (made > 1) await picker.getByRole('button', { name: 'This device' }).click();
+        await picker.getByRole('button', { name: 'Save', exact: true }).click();
+        await expect(rows).toHaveCount(made);
+      }
+      await expectReachable(page, 'files ready to save');
+      const list = (await waiting.getByRole('list').boundingBox())!;
+      await page.mouse.move(list.x + list.width / 2, list.y + list.height / 2);
+      const last = rows.last().getByRole('button', { name: /^Save / });
+      for (let step = 0; step < 30 && !(await fullyInView(last)); step++) await page.mouse.wheel(0, 60);
+      await expect(last, 'the last file ready to save, reached by the wheel').toBeInViewport({ ratio: 1 });
+      expect(await waiting.getByRole('list').evaluate((node) => node.scrollHeight > node.clientHeight), 'the list is longer than its panel').toBe(true);
+      await proof(page, `ready-to-save-${size.width}x${size.height}`);
     });
 
     test('the handler grant review and both grant controls are reachable', async ({ page }) => {

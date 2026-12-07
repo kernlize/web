@@ -235,8 +235,8 @@ test('a browser with no save picker: the person names the file, then saves it on
   await expect(frame.locator('#out')).toHaveText('saved 3 pieces to /picked/pieces.txt');
 
   // Nothing downloads on its own: the file waits, whole, for the person to save it.
-  const ready = page.locator('article[data-ready-save="pieces.txt"]');
-  await expect(ready).toContainText('Ready to save · 13 B');
+  const ready = page.getByRole('complementary', { name: 'Ready to save' }).locator('li[data-ready-save="pieces.txt"]');
+  await expect(ready).toContainText('13 B');
   expect(downloads).toHaveLength(0);
   await expectReachable(page, 'a file ready to save');
   await proof(page, '06-device-save-ready-to-save');
@@ -255,6 +255,15 @@ test('a browser with no save picker: the person names the file, then saves it on
   await ready.getByRole('button', { name: 'Discard pieces.txt' }).click();
   await expect(ready).toHaveCount(0);
   expect(downloads).toHaveLength(1);
+
+  // A file still waiting when the person signs out does not wait for whoever signs in next.
+  await frame.locator('#pieces').click();
+  await page.getByRole('dialog', { name: 'Save a file' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(ready).toHaveCount(1);
+  await page.locator('details.account summary').click();
+  await page.locator('details.account').getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeVisible();
+  await expect(ready).toHaveCount(0);
 });
 
 test('where the applet\'s click does not count in the shell, the dialog\'s own button opens the browser\'s picker', async ({ page }) => {
