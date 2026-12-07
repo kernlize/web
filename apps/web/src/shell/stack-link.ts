@@ -40,6 +40,38 @@ export function stackPointerOf(pointer: StackAddress): StackPointer {
 }
 
 /**
+ * The address a person can hand to someone else to open a stack: the kind a
+ * stack is published under and the stack's own id, which is its publisher and
+ * `d`.
+ *
+ * @param stack - The stack, resolved and signed.
+ * @returns The address `/app/?open=` takes.
+ * @example
+ * ```ts
+ * stackAddress(stack); // '30267:1b8b…:napplets'
+ * ```
+ */
+export function stackAddress(stack: AppletStack): string {
+  return `${STACK_KIND}:${stack.id}`;
+}
+
+/**
+ * The link that opens a stack, whole and ready to paste, so nobody has to
+ * assemble the query themselves. Encoded once, because a `d` may hold anything.
+ *
+ * @param stack - The stack, resolved and signed.
+ * @param origin - The shell's origin, as `location.origin` gives it.
+ * @returns The link, with the stack's address in `?open=`.
+ * @example
+ * ```ts
+ * stackLink(stack, 'https://kernl.run'); // 'https://kernl.run/app/?open=30267%3A1b8b…%3Anapplets'
+ * ```
+ */
+export function stackLink(stack: AppletStack, origin: string): string {
+  return `${origin}/app/?open=${encodeURIComponent(stackAddress(stack))}`;
+}
+
+/**
  * The applets a stack opens by default: the ones its publisher marked with a
  * `start` tag, or every member when it marked none (D-073).
  *

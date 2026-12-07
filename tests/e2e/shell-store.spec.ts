@@ -181,6 +181,42 @@ test('the stacks tab lists the stacks people published and opens only the applet
   await expect(page.frameLocator('iframe[title="Notes applet"]').locator('#granted')).toHaveText(/^Granted:/);
 });
 
+test('a stack hands over its address and a link that opens it, both on the clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await page.getByRole('tab', { name: 'Stacks' }).click();
+  const stack = page.getByRole('list', { name: 'Stacks' }).getByRole('listitem').first();
+  const clipboard = (): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
+
+  // The address stays off the page (D-006), so the button says only that it went.
+  await stack.getByRole('button', { name: 'Info for Basics' }).click();
+  await expect(stack.getByRole('button', { name: 'Copy the address of Basics' })).toHaveText('Copy address');
+  await stack.getByRole('button', { name: 'Copy the address of Basics' }).click();
+  await expect(stack.getByRole('button', { name: 'Copy the address of Basics' })).toHaveText('Copied');
+  const address = await clipboard();
+  expect(address).toMatch(/^30267:[0-9a-f]{64}:[^:]+$/);
+
+  // Both hands-over stay on screen where the bar folds, with the panel open (D-084).
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ['Copy the address of Basics', 'Copy a link to Basics']) await expect(stack.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The link is the whole point of the address: it is the query URL, ready to paste.
+  await stack.getByRole('button', { name: 'Copy a link to Basics' }).click();
+  await expect(stack.getByRole('button', { name: 'Copy a link to Basics' })).toHaveText('Copied');
+  const link = await clipboard();
+  expect(link).toBe(`${new URL(base || page.url()).origin}/app/?open=${encodeURIComponent(address)}`);
+
+  // Following it opens the stack, not a malformed applet, and the address is consumed. The preview
+  // rides along, because a link copied from the preview names the preview's own stacks.
+  await page.goto(`${link}&preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await expect(page.getByRole('article')).toContainText('Basics');
+  await expect(page).toHaveURL(/\/app\/(\?preview=1)?$/);
+});
+
 test('only the stack being opened says it is opening', async ({ page }) => {
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
