@@ -32,9 +32,35 @@ function topicsOf(event: NostrEvent): readonly string[] {
   return unique(event.tags.filter((tag) => tag[0] === 't' && typeof tag[1] === 'string' && tag[1].trim() !== '').map((tag) => (tag[1] as string).trim().toLowerCase()));
 }
 
-function iconUrlOf(manifest: NappletManifest): string | undefined {
+const SUPPORTED_ICON_TYPES: readonly string[] = ['image/png', 'image/jpeg', 'image/webp'];
+const SHA256_HEX = /^[a-f0-9]{64}$/;
+
+type Icon = NonNullable<NappletManifest['icon']>;
+
+/**
+ * The manifest's icon declaration, read from kehto's parse or from the event's own `icon` tag.
+ *
+ * kehto fills `icon` for current manifests and drops it for legacy ones (path tags
+ * and an aggregate `x`), though both carry the same NIP-5D icon tag. The store
+ * therefore reads the tag itself when the parse leaves it out, applying the
+ * spec's rules unchanged: at most one declaration, a lowercase-hex sha256, and
+ * a supported image MIME type (NIP-5D Icon).
+ */
+function iconOf(event: NostrEvent, manifest: NappletManifest): Icon | undefined {
+  if (manifest.icon) return manifest.icon;
+  const declared = event.tags.filter((tag) => tag[0] === 'icon');
+  if (declared.length !== 1) return undefined;
+  const declaration = declared[0] as string[];
+  const sha256 = declaration[1] ?? '';
+  const mimeType = declaration[2] ?? '';
+  if (!SHA256_HEX.test(sha256) || !SUPPORTED_ICON_TYPES.includes(mimeType)) return undefined;
+  return { sha256, mimeType: mimeType as Icon['mimeType'] };
+}
+
+function iconUrlOf(event: NostrEvent, manifest: NappletManifest): string | undefined {
   const server = manifest.servers[0];
-  return manifest.icon && server ? `${server.replace(/\/+$/, '')}/${manifest.icon.sha256}` : undefined;
+  const icon = iconOf(event, manifest);
+  return icon && server ? `${server.replace(/\/+$/, '')}/${icon.sha256}` : undefined;
 }
 
 
@@ -60,7 +86,7 @@ export function toCatalogEntry(event: NostrEvent, relays: readonly string[] = []
   } catch {
     return undefined;
   }
-  const iconUrl = iconUrlOf(manifest);
+  const iconUrl = iconUrlOf(event, manifest);
   return Object.freeze({
     catalogId: manifest.catalogId,
     address: addressOf(event, relays),

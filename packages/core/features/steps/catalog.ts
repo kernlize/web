@@ -78,6 +78,20 @@ Given('a legacy catalogue manifest {string} taking {string} without a title or d
   c(world).event = await author.signEvent({ kind: 35129, tags, content: '', created_at: 1_700_000_000 });
 });
 
+async function legacyManifest(world: CoreWorld, dTag: string, title: string, mimeType: string, server: string): Promise<void> {
+  const hash = 'ab'.repeat(32);
+  const tags = [['d', dTag], ['x', hash, 'aggregate'], ['path', '/index.html', hash], ['requires', 'relay'], ['title', title], ['icon', ICON_HASH, mimeType], ['server', server]];
+  c(world).event = await author.signEvent({ kind: 35129, tags, content: '', created_at: 1_700_000_000 });
+}
+
+Given('a legacy catalogue manifest {string} titled {string} with an icon on {string}', async (world: CoreWorld, dTag: string, title: string, server: string) => {
+  await legacyManifest(world, dTag, title, 'image/png', server);
+});
+
+Given('a legacy catalogue manifest {string} titled {string} with an {string} icon on {string}', async (world: CoreWorld, dTag: string, title: string, mimeType: string, server: string) => {
+  await legacyManifest(world, dTag, title, mimeType, server);
+});
+
 Given('a snapshot catalogue manifest', async (world: CoreWorld) => {
   c(world).event = (await signManifest({ kind: 5129 })).event;
 });

@@ -33,6 +33,16 @@ Feature: The applet store's catalogue
     And the catalogue entry takes roles "profile" and conventions "napplet:profile/open"
     And the catalogue entry has no description
 
+  Scenario: a legacy manifest's icon is read from its icon tag
+    Given a legacy catalogue manifest "toy-rocket" titled "Toy Rocket" with an icon on "https://blossom.example"
+    When the catalogue reads that manifest found on "wss://relay.one"
+    Then the catalogue entry icon is the icon hash on "https://blossom.example"
+
+  Scenario: a legacy manifest's unsupported icon is ignored
+    Given a legacy catalogue manifest "toy-rocket" titled "Toy Rocket" with an "image/svg+xml" icon on "https://blossom.example"
+    When the catalogue reads that manifest found on "wss://relay.one"
+    Then the catalogue entry has no icon
+
   Scenario: a pinned version's address names the event
     Given a snapshot catalogue manifest
     Then the snapshot's address decodes to its event id
