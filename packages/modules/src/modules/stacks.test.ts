@@ -1,10 +1,11 @@
-import { EMPTY, firstValueFrom, lastValueFrom, NEVER, of, throwError, type Observable } from 'rxjs';
+import { concat, EMPTY, filter, firstValueFrom, lastValueFrom, map, NEVER, of, share, switchMap, take, takeUntil, throwError, timer, type Observable } from 'rxjs';
+import type { GroupReqMessage } from 'applesauce-relay';
 import { describe, expect, test, vi } from 'vitest';
 import { finalizeEvent, generateSecretKey } from 'applesauce-core/helpers';
 import type { NostrEvent, NostrFilter } from '@napplet/core';
 import type { ApplesaucePool, KernelContext, RelayTier, RelayTiers } from '@kernlize/kernel';
 import type { AppletStacks } from '../stacks/fetch.js';
-import { STACK_FIND_TIMEOUT_MS, STACK_LIMIT, findStack, loadStacks, streamStacks } from '../stacks/fetch.js';
+import { STACK_FIND_TIMEOUT_MS, STACK_FIND_TIMING, STACK_LIMIT, findStack, loadStacks, streamStacks } from '../stacks/fetch.js';
 import { STACK_KIND, newestStacks, toAppletStack } from '../stacks/stack.js';
 import { stacksModule } from './stacks.js';
 
@@ -27,13 +28,37 @@ function tiers(map: Record<RelayTier, readonly string[]> = TIERS): RelayTiers {
   return { get: () => map } as unknown as RelayTiers;
 }
 
-function poolOf(answer: Answer, asked: { relays: string[]; filters: NostrFilter[] }[] = []): ApplesaucePool {
+type Asked = { relays: string[]; filters: NostrFilter[] };
+
+function poolOf(answer: Answer, asked: Asked[] = []): ApplesaucePool {
   return {
     request: (relays: string[], filters: NostrFilter[]) => {
       asked.push({ relays, filters });
       return answer(filters);
     },
   } as unknown as ApplesaucePool;
+}
+
+const EVENT = (event: NostrEvent): GroupReqMessage => ({ type: 'EVENT', event, from: 'wss://apps.test' }) as GroupReqMessage;
+const EOSE: GroupReqMessage = { type: 'EOSE', from: 'wss://hint.test' } as unknown as GroupReqMessage;
+/** What applesauce's default completion does with a relay that answered with nothing: end it shortly after its EOSE. */
+const IDLE_AFTER_EOSE_MS = 30;
+
+/**
+ * A pool that behaves like the real one rather than emitting plain events: the completion operator
+ * `findStack` hands the request runs over the group's messages, and without one the request ends
+ * `IDLE_AFTER_EOSE_MS` after the first end of stored events, as applesauce's default policy does.
+ */
+function timedPool(messages: Observable<GroupReqMessage>, asked: Asked[] = []): ApplesaucePool {
+  const request = (relays: string[], filters: NostrFilter[], opts?: { complete?: (source: Observable<GroupReqMessage>) => Observable<unknown> }): Observable<NostrEvent> => {
+    asked.push({ relays, filters });
+    const idle = (source: Observable<GroupReqMessage>): Observable<unknown> =>
+      source.pipe(filter((message) => message.type === 'EOSE'), take(1), switchMap(() => timer(IDLE_AFTER_EOSE_MS)));
+    const traffic = messages.pipe(share());
+    const settled = (opts?.complete ?? idle)(traffic);
+    return traffic.pipe(takeUntil(settled), filter((message) => message.type === 'EVENT'), map((message) => message.event));
+  };
+  return { request } as unknown as ApplesaucePool;
 }
 
 interface Setup {
@@ -210,6 +235,22 @@ describe('findStack', () => {
     expect(asked).toEqual([]);
   });
 
+  test('drops hints that are not relay URLs, in one spelling, rather than failing the lookup', async () => {
+    const asked: Setup['asked'] = [];
+    const found = await findStack(
+      poolOf(() => of(stack('mesh', [member(NAMED)])), asked),
+      tiers(),
+      { ...address, relays: ['not a relay', 'http://plain.test', 'wss://hint.test', 'wss://hint.test/'] },
+    );
+    expect(found?.id).toBe(`${PUBLISHER}:mesh`);
+    expect(asked[0]?.relays).toEqual(['wss://hint.test', 'wss://apps.test', 'wss://super.test']);
+  });
+
+  test('answers undefined when the pool cannot build the request at all', async () => {
+    const pool = { request: () => { throw new Error('not a relay URL'); } } as unknown as ApplesaucePool;
+    await expect(findStack(pool, tiers(), address)).resolves.toBeUndefined();
+  });
+
   test('survives a relay that fails, and keeps what arrives when asked to', async () => {
     const stored: NostrEvent[] = [];
     const event = stack('mesh', [member(NAMED)]);
@@ -218,6 +259,37 @@ describe('findStack', () => {
     expect(found?.id).toBe(`${PUBLISHER}:mesh`);
     expect(stored.map((next) => next.id)).toEqual([event.id]);
     expect(STACK_FIND_TIMEOUT_MS).toBe(10_000);
+    expect(STACK_FIND_TIMING).toEqual({ settleMs: 3_000, patienceMs: 8_000 });
+  });
+
+  test('a relay that answers with nothing does not end the lookup before a slower relay answers', async () => {
+    const held = stack('mesh', [member(NAMED)], 200);
+    const messages = concat(of(EOSE), timer(60).pipe(map(() => EVENT(held))), NEVER);
+    const found = await findStack(timedPool(messages), tiers(), address, { settleMs: 0, patienceMs: 1_000, timeoutMs: 5_000 });
+    expect(found?.publishedAt).toBe(200);
+  });
+
+  test('lets another relay offer a newer set for a moment after one arrives', async () => {
+    const older = stack('mesh', [member(NAMED)], 100);
+    const newer = stack('mesh', [member(NAMED), member(ROOT)], 200);
+    const messages = concat(of(EVENT(older)), timer(30).pipe(map(() => EVENT(newer))), NEVER);
+    const found = await findStack(timedPool(messages), tiers(), address, { settleMs: 200, patienceMs: 1_000, timeoutMs: 2_000 });
+    expect(found?.publishedAt).toBe(200);
+  });
+
+  test('a set at another address does not settle the lookup', async () => {
+    const other = stack('other', [member(NAMED)], 300);
+    // The right kind and publisher with no `d` at all, and another publisher's set at the right `d`.
+    const unnamed = sign(STACK_KIND, [['title', 'No d']], 400);
+    const elsewhere = { ...stack('mesh', [member(NAMED)], 500), pubkey: 'e'.repeat(64) };
+    const mine = stack('mesh', [member(NAMED)], 100);
+    const messages = concat(of(EVENT(other), EVENT(unnamed), EVENT(elsewhere)), timer(30).pipe(map(() => EVENT(mine))), NEVER);
+    const found = await findStack(timedPool(messages), tiers(), address, { settleMs: 10, patienceMs: 1_000, timeoutMs: 2_000 });
+    expect(found?.publishedAt).toBe(100);
+  });
+
+  test('answers undefined once the relays have answered and none holds the address', async () => {
+    await expect(findStack(timedPool(concat(of(EOSE), NEVER)), tiers(), address, { patienceMs: 20 })).resolves.toBeUndefined();
   });
 });
 
