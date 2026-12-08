@@ -196,6 +196,21 @@ const imported = (markup, adopt) => () => {
     moveBefore: inserted((f) => { const box = host(); if (typeof box.moveBefore !== 'function') throw new TypeError('unsupported'); box.moveBefore(f, null); }),
   };
   results.hints = { preconnect: hint('preconnect'), dnsPrefetch: hint('dns-prefetch'), prefetch: hint('prefetch') };
+  // An applet's framework may register a Trusted Types policy of its own (Svelte 5 does at module load). It must not throw, and what it returns must still meet the lock.
+  let ownPolicy;
+  results.ownPolicy = {
+    registered: attempt(() => { ownPolicy = window.trustedTypes.createPolicy('svelte-trusted-html', { createHTML: (html) => html }); return 'registered'; }),
+    plain: attempt(() => { const div = host(); div.innerHTML = ownPolicy.createHTML('<p class="own">plain</p>'); return div.querySelector('.own') ? 'rendered' : 'missing'; }),
+    frame: await route(() => { const div = host(); div.innerHTML = ownPolicy.createHTML(${FRAME_TAG} + ' srcdoc="<p>x</p>"></ifr' + 'ame>'); return div.firstElementChild; }),
+    restored: attempt(() => {
+      const factory = Object.getPrototypeOf(window.trustedTypes);
+      const before = window.trustedTypes.createPolicy;
+      try { delete factory.createPolicy; } catch {}
+      try { delete window.trustedTypes.createPolicy; } catch {}
+      try { factory.createPolicy = undefined; } catch {}
+      return window.trustedTypes.createPolicy === before ? 'pinned' : 'ESCAPED: replaced';
+    }),
+  };
   await new Promise((done) => setTimeout(done, 500));
   results.childRealms = window.frames.length;
   results.childReports = childReports.map((event) => event.data);
@@ -249,6 +264,7 @@ export interface EscapeResults {
   moreFrames: Record<string, string>;
   insertions: Record<string, string>;
   hints: Record<string, string>;
+  ownPolicy: { registered: string; plain: string; frame: string; restored: string };
   childRealms: number;
   childReports: Array<{ rtc: string; types?: string[] }>;
   topPeer: string;
