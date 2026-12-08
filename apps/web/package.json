@@ -10,8 +10,8 @@
     "check": "astro check"
   },
   "dependencies": {
-    "@kehto/services": "^0.36.0",
-    "@kehto/shell": "^0.36.0",
+    "@kehto/services": "^0.36.1",
+    "@kehto/shell": "^0.37.1",
     "@kernlize/applet-messages": "workspace:^",
     "@kernlize/applet-samples": "workspace:^",
     "@kernlize/bridges": "workspace:^",
