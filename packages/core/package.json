@@ -1,6 +1,6 @@
 {
   "name": "@kernlize/core",
-  "version": "0.32.1",
+  "version": "0.32.2",
   "description": "Opinionated shell composition over kehto and applesauce",
   "type": "module",
   "main": "./dist/index.js",
