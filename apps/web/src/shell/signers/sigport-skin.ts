@@ -48,6 +48,8 @@ sigport-signin.kernl::part(toggle) { font-family: var(--font-mono); font-weight:
 sigport-signin.kernl::part(view-title) { font-size: 17px; font-weight: 700; margin: 0; }
 sigport-signin.kernl::part(label) { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
 sigport-signin.kernl::part(view-note) { font-size: 17px; color: var(--ink-muted); }
+sigport-signin.kernl::part(input) { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 8px; font-family: var(--font-mono); font-size: 13px; }
+sigport-signin.kernl::part(button) { font-family: var(--font-mono); font-size: 12px; font-weight: 600; border-radius: 999px; padding: 0.35rem 0.9rem; }
 sigport-signin.kernl::part(item-toggle) { font-family: var(--font-mono); font-weight: 600; font-size: 14px; color: var(--ink); }
 sigport-signin.kernl::part(side) { border-color: var(--line-strong); background: transparent; }
 `;
