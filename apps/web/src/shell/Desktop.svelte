@@ -30,6 +30,7 @@
   import { UnreadMessages } from './unread-messages.svelte';
   import WindowLayer from './WindowLayer.svelte';
   import { panelWindowId, type WindowStack, type WindowStore } from './window-store.svelte';
+  import { readWindowSession, rememberedWindows, restoreWindows, writeWindowSession, type RememberedWindow } from './window-restore';
   import { panelToClose } from './windows';
 
   interface Props {
@@ -299,6 +300,30 @@
     const query = params.toString();
     history.replaceState(null, '', `${location.pathname}${query ? `?${query}` : ''}`);
     openLauncher(address);
+  });
+
+  /** Whether the page's link asked for one applet, read before the effect above takes it back out of the URL. */
+  const askedForApplet = new URLSearchParams(location.search).has('open');
+
+  /** A linked start is not a restored one: it opens the applet its link named, and what is open from there is what is remembered. */
+  let restored = $state(askedForApplet);
+  let restoring = false;
+  /** The windows this page could not open, kept in the session so the next page tries them again (D-090). */
+  let missing = $state.raw<readonly RememberedWindow[]>([]);
+
+  $effect(() => {
+    const open = windows.windows;
+    if (!restored) return;
+    writeWindowSession(storage, [...rememberedWindows(open), ...missing]);
+  });
+
+  $effect(() => {
+    // A shared link asks for the applet it names, not for the windows the last page had.
+    if (askedForApplet || restoring) return;
+    restoring = true;
+    untrack(() => {
+      void restoreWindows(readWindowSession(storage), { kernl, windows, onproblem }).then((report) => (missing = report.missing)).finally(() => (restored = true));
+    });
   });
 </script>
 

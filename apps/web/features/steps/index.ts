@@ -13,5 +13,6 @@ import './firewall-words.ts';
 import './reload.ts';
 import './traffic-words.ts';
 import './remember-grants.ts';
+import './window-restore.ts';
 import './media-words.ts';
 import './signer.ts';
