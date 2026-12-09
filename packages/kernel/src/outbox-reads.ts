@@ -1,4 +1,6 @@
 import { createRelayEventResult, type RelayEventResult, type ServiceHandler } from '@kehto/runtime';
+import type { NostrEvent } from '@napplet/core';
+import type { Observable, Subscription as RxSubscription } from 'rxjs';
 import type { StreamingOutboxRouter } from '@kehto/services';
 import { createInspectedOutboxService } from './outbox-diagnostics.js';
 import type { createOutboxEventCache } from './outbox-event-cache.js';
@@ -10,35 +12,51 @@ const MAX_DEDUP_IDS = 512;
 
 interface PendingRead {
   closed: boolean;
+  readonly identity: string | null;
+  readonly finish: () => void;
+  retire?: () => void;
   active?: Subscription;
 }
 
 interface OutboxReads {
   readonly router: StreamingOutboxRouter;
   readonly cache: OutboxEventCache;
+  readonly getIdentity: () => string | null;
+  readonly sourceOf: (event: NostrEvent) => string | undefined;
+  readonly identityChanges$: Observable<string | null> | undefined;
 }
 
 function stop(read: PendingRead): void {
   read.closed = true;
-  read.active?.close();
+  const active = read.active;
   delete read.active;
+  active?.close();
+}
+
+function track(read: PendingRead, active: Subscription): void {
+  if (read.closed) active.close();
+  else read.active = active;
 }
 
 function replayedSubscription(options: OutboxReads, pending: PendingRead, observation: ReturnType<OutboxEventCache['open']>, args: Parameters<PlannedSubscribe>, cached: RelayEventResult[]): Subscription | undefined {
   const [filters, plan, sink] = args;
-  const isCurrent = () => !pending.closed;
   const seen = new Map<string, ReadonlySet<string>>();
   for (const result of cached) {
     seen.set(result.event.id, new Set(result.sidecar?.relayHints));
     sink.event(result);
-    if (!isCurrent()) return undefined;
+    if (pending.closed) return undefined;
+    if (options.getIdentity() !== pending.identity) {
+      pending.retire?.();
+      return undefined;
+    }
   }
 
   return options.router.subscribeWithPlan!(filters, plan, {
     ...sink,
     event(result) {
-      if (!isCurrent()) return;
-      observation?.observe(result);
+      if (pending.closed) return;
+      if (options.getIdentity() !== pending.identity) return pending.retire?.();
+      observation?.observe(result, options.sourceOf(result.event));
       if (!observation) {
         sink.event(result);
         return;
@@ -64,19 +82,35 @@ function subscriptionRouter(options: OutboxReads, pending: PendingRead): Streami
   // Planning is per request. Author hints guide routing; don't replay anything beyond them.
   return {
     ...router,
+    subscribe(filters, readOptions, sink) {
+      pending.retire = () => sink.closed('policy denied');
+      const active = router.subscribe(filters, readOptions, {
+        closed(reason) {
+          if (!pending.closed) sink.closed(reason);
+        },
+        event(result) {
+          if (pending.closed) return;
+          if (options.getIdentity() !== pending.identity) return pending.retire?.();
+          sink.event(result);
+        },
+      });
+      track(pending, active);
+      return { close: () => stop(pending) };
+    },
     planRead(filters, readOptions) {
       authors = readOptions?.authors;
       return router.planRead!(filters, readOptions);
     },
     subscribeWithPlan(filters, plan, sink) {
-      const observation = cache.open(filters, plan, authors);
-      const cached = observation?.replay(() => !pending.closed) ?? [];
+      pending.retire = () => sink.closed('policy denied');
+      const isCurrent = () => !pending.closed && options.getIdentity() === pending.identity;
+      const observation = pending.identity && isCurrent() ? cache.open(filters, plan, authors, pending.identity) : undefined;
+      const cached = observation?.replay(isCurrent) ?? [];
       const start = (results: RelayEventResult[]) => {
         if (pending.closed) return;
+        if (!isCurrent()) return sink.closed('policy denied');
         const active = replayedSubscription(options, pending, observation, [filters, plan, sink], results);
-        if (!active) return;
-        if (pending.closed) active.close();
-        else pending.active = active;
+        if (active) track(pending, active);
       };
       if (Array.isArray(cached)) start(cached);
       else void cached.then(start).catch(() => {
@@ -92,16 +126,18 @@ function newestFirst(a: RelayEventResult, b: RelayEventResult): number {
 }
 
 function queryRouter(options: OutboxReads): StreamingOutboxRouter {
-  const { router, cache } = options;
+  const { router, cache, getIdentity } = options;
+  const identity = getIdentity();
   return {
     ...router,
     async queryWithPlan(filters, readOptions, plan, signal) {
       const live = await router.queryWithPlan!(filters, readOptions, plan, signal);
-      if (signal?.aborted || live.error === 'policy denied') return live;
-      const observation = cache.open(filters, plan, readOptions?.authors);
+      const isCurrent = () => !signal?.aborted && getIdentity() === identity;
+      if (!identity || !isCurrent() || live.error === 'policy denied') return live;
+      const observation = cache.open(filters, plan, readOptions?.authors, identity);
       if (!observation?.canMergeQuery) return live;
-      const cached = await observation.replay(() => !signal?.aborted);
-      if (signal?.aborted) return live;
+      const cached = await observation.replay(isCurrent);
+      if (!isCurrent()) return live;
       const merged = new Map(live.events.map((result) => [result.event.id, result]));
       for (const result of cached) {
         // The installed kehto planned query puts the whole plan in each sidecar, not the actual source.
@@ -119,6 +155,7 @@ function queryRouter(options: OutboxReads): StreamingOutboxRouter {
 export function createCachedOutboxService(options: OutboxReads): ServiceHandler {
   const pending = new Map<string, Map<string, PendingRead>>();
   let dispatching: PendingRead | undefined;
+  let identitySubscription: RxSubscription | undefined;
   function forget(windowId: string): void {
     pending.get(windowId)?.forEach(stop);
     pending.delete(windowId);
@@ -131,6 +168,17 @@ export function createCachedOutboxService(options: OutboxReads): ServiceHandler 
   });
   return {
     ...service,
+    onRegistered(context) {
+      service.onRegistered?.(context);
+      identitySubscription?.unsubscribe();
+      identitySubscription = options.identityChanges$?.subscribe((identity) => {
+        const reads = [...pending.values()].flatMap((window) => [...window.values()]);
+        for (const read of reads) {
+          if (read.closed || read.identity === identity) continue;
+          (read.retire ?? read.finish)();
+        }
+      });
+    },
     handleMessage(windowId, message, send) {
       const subId = 'subId' in message ? message.subId : undefined;
       if ((message.type !== 'outbox.subscribe' && message.type !== 'outbox.close') || typeof subId !== 'string' || !subId) {
@@ -146,19 +194,28 @@ export function createCachedOutboxService(options: OutboxReads): ServiceHandler 
         service.handleMessage(windowId, message, send);
         return;
       }
-      const read: PendingRead = { closed: false };
+      const deliver = (response: Parameters<typeof send>[0]) => {
+        if (read.closed) return;
+        if (response.type === 'outbox.closed') {
+          stop(read);
+          reads.delete(subId);
+          if (reads.size === 0) pending.delete(windowId);
+        }
+        send(response);
+      };
+      const read: PendingRead = {
+        closed: false,
+        identity: options.getIdentity(),
+        finish() {
+          const response = { type: 'outbox.closed', subId, reason: 'policy denied' };
+          deliver(response);
+        },
+      };
       reads.set(subId, read);
       pending.set(windowId, reads);
       dispatching = read;
       try {
-        service.handleMessage(windowId, message, (response) => {
-          if (read.closed) return;
-          if (response.type === 'outbox.closed') {
-            reads.delete(subId);
-            if (reads.size === 0) pending.delete(windowId);
-          }
-          send(response);
-        });
+        service.handleMessage(windowId, message, deliver);
       } finally {
         dispatching = undefined;
       }
@@ -176,6 +233,8 @@ export function createCachedOutboxService(options: OutboxReads): ServiceHandler 
       service.onPermissionRevoked?.(windowId);
     },
     onUnregistered() {
+      identitySubscription?.unsubscribe();
+      identitySubscription = undefined;
       for (const windowId of pending.keys()) forget(windowId);
       options.cache.close();
       service.onUnregistered?.();

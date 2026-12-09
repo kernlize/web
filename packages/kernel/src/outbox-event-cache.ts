@@ -4,9 +4,9 @@ import { isEvent, matchFilter, verifyEvent, type NostrEvent } from 'applesauce-c
 import { asFilters } from './applesauce/relay-hooks.js';
 import type { OutboxCacheBacking, OutboxCacheRecord, StorageLike } from './types.js';
 
-const STORAGE_KEY = 'kernl:outbox-tree-events:v2';
-const PUBLIC_TREE_KINDS = new Set([31971, 31969, 31108, 1111]);
-const PUBLIC_TREE_RELAYS = new Set(['wss://nos.lol', 'wss://relay.routstr.com', 'wss://relay.redsh1ft.com']);
+const STORAGE_KEY = 'kernl:outbox-public-events:v1';
+const PUBLIC_KINDS = new Set([0, 1, 3, 31971, 31969, 31108, 1111]);
+const PUBLIC_RELAYS = new Set(['wss://nos.lol', 'wss://relay.routstr.com', 'wss://relay.redsh1ft.com']);
 const MAX_RECORDS = 256;
 const MAX_STORAGE_CHARS = 256_000;
 const MAX_EVENT_CHARS = 16_000;
@@ -20,6 +20,7 @@ type PlannedSubscribe = NonNullable<StreamingOutboxRouter['subscribeWithPlan']>;
 type Filters = Parameters<PlannedSubscribe>[0];
 
 interface Observation {
+  readonly identity: string;
   readonly relay: string;
   readonly observed: number;
   readonly event: NostrEvent;
@@ -27,7 +28,14 @@ interface Observation {
 
 function publicRelay(url: string): string | undefined {
   const normalized = url.endsWith('/') ? url.slice(0, -1) : url;
-  return PUBLIC_TREE_RELAYS.has(normalized) ? normalized : undefined;
+  return PUBLIC_RELAYS.has(normalized) ? normalized : undefined;
+}
+
+function livePredicate(filter: Filters[number]): Filters[number] | undefined {
+  if (supportedFilter(filter)) return filter;
+  // Search is evaluated by the relay. Unknown extensions or unbounded local predicates cannot vouch for admission.
+  const { search, ...local } = filter as Filters[number] & { search?: unknown };
+  return typeof search === 'string' && supportedFilter(local) ? local : undefined;
 }
 
 function plannedRelays(plan: OutboxRelayPlan): Set<string> {
@@ -47,9 +55,9 @@ function supportedFilter(filter: Filters[number]): boolean {
 function isObservation(value: unknown): value is Observation {
   if (!value || typeof value !== 'object') return false;
   const row = value as Partial<Observation>;
-  if (typeof row.relay !== 'string' || !publicRelay(row.relay)) return false;
+  if (typeof row.identity !== 'string' || !row.identity || typeof row.relay !== 'string' || !publicRelay(row.relay)) return false;
   if (typeof row.observed !== 'number' || !Number.isSafeInteger(row.observed)) return false;
-  return isEvent(row.event) && PUBLIC_TREE_KINDS.has(row.event.kind) && verifyEvent(row.event);
+  return isEvent(row.event) && PUBLIC_KINDS.has(row.event.kind) && verifyEvent(row.event);
 }
 
 function readStorage(storage: StorageLike): Observation[] {
@@ -57,7 +65,7 @@ function readStorage(storage: StorageLike): Observation[] {
     const value = storage.getItem(STORAGE_KEY);
     if (!value || value.length > MAX_STORAGE_CHARS) return [];
     const rows: unknown = JSON.parse(value);
-    return Array.isArray(rows) && rows.length <= MAX_RECORDS ? rows.filter(isObservation).map((row) => ({ relay: publicRelay(row.relay)!, observed: row.observed, event: signedFields(row.event) })) : [];
+    return Array.isArray(rows) && rows.length <= MAX_RECORDS ? rows.filter(isObservation).map((row) => ({ identity: row.identity, relay: publicRelay(row.relay)!, observed: row.observed, event: signedFields(row.event) })) : [];
   } catch {
     return [];
   }
@@ -76,7 +84,7 @@ function compareEvents(a: Observation, b: Observation): number {
   return b.event.created_at - a.event.created_at || a.event.id.localeCompare(b.event.id);
 }
 
-/** D-069: a shared observation is replayable only through an approved read of its source relay. */
+/** D-091: replay is bound to the identity and the approved source relay. */
 export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCacheBacking) {
   let durable = backing;
   let rows: Observation[] | undefined;
@@ -117,12 +125,14 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
     }
   }
 
-  function open(filters: Filters, plan: OutboxRelayPlan, authors: readonly string[] | undefined) {
+  function open(filters: Filters, plan: OutboxRelayPlan, authors: readonly string[] | undefined, identity: string) {
     const relays = plannedRelays(plan);
     if (relays.size === 0 || filters.length > MAX_FILTERS || (authors?.length ?? 0) > MAX_FILTER_VALUES) return undefined;
+    const publicFilters = filters.filter((filter) => Array.isArray(filter.kinds) && filter.kinds.some((kind) => PUBLIC_KINDS.has(kind)));
+    if (publicFilters.length === 0) return undefined;
+    const predicates = asFilters(publicFilters.flatMap((filter) => livePredicate(filter) ?? []));
     const understood = filters.filter(supportedFilter);
-    const supported = asFilters(understood.filter((filter) => filter.kinds?.some((kind) => PUBLIC_TREE_KINDS.has(kind))));
-    if (supported.length === 0) return undefined;
+    const supported = asFilters(publicFilters.filter((filter) => understood.includes(filter)));
     const limited = filters.some((filter) => filter.limit !== undefined);
     const matchesAuthor = (event: NostrEvent) => !authors || authors.includes(event.pubkey);
 
@@ -132,7 +142,7 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
       await backing.visit((record: OutboxCacheRecord) => {
         if (!isCurrent()) return false;
         const event = record?.event;
-        if (!isEvent(event) || !PUBLIC_TREE_KINDS.has(event.kind) || !matchesAuthor(event) || !Array.isArray(record.relays)) return true;
+        if (record?.identity !== identity || !isEvent(event) || !PUBLIC_KINDS.has(event.kind) || !matchesAuthor(event) || !Array.isArray(record.relays)) return true;
         const hints = [...new Set(record.relays.filter((relay) => relays.has(relay)))];
         if (hints.length === 0) return true;
         const accepting = matched.filter(({ filter, limit, events }) => events.length < limit && matchesEvent(filter, event));
@@ -154,7 +164,7 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
     }
 
     function replayMemory(): RelayEventResult[] {
-      const events = load().filter((row) => relays.has(row.relay) && matchesAuthor(row.event)).sort(compareEvents);
+      const events = load().filter((row) => row.identity === identity && relays.has(row.relay) && matchesAuthor(row.event)).sort(compareEvents);
       const results = new Map<string, RelayEventResult>();
       for (const filter of supported) {
         const ids = new Set<string>();
@@ -171,8 +181,8 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
     }
 
     function remember(event: NostrEvent, relay: string): void {
-      const row = { relay, observed: Date.now(), event };
-      rows = [row, ...load().filter((old) => old.relay !== relay || old.event.id !== event.id)].slice(0, MAX_RECORDS);
+      const row = { identity, relay, observed: Date.now(), event };
+      rows = [row, ...load().filter((old) => old.identity !== identity || old.relay !== relay || old.event.id !== event.id)].slice(0, MAX_RECORDS);
       if (storage) flush ??= setTimeout(persist, 50);
     }
 
@@ -196,17 +206,18 @@ export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCa
           return replayMemory();
         });
       },
-      observe(result: RelayEventResult): void {
+      observe(result: RelayEventResult, source: string | undefined): void {
         const event = signedFields(result.event);
         const [url, ...extra] = result.sidecar?.relayHints ?? [];
         const relay = url && publicRelay(url);
-        if (!relay || extra.length !== 0 || !relays.has(relay) || !PUBLIC_TREE_KINDS.has(event.kind)) return;
-        if (!matchesAuthor(event) || !supported.some((filter) => matchesEvent(filter, event))) return;
-        if (JSON.stringify(event).length > MAX_EVENT_CHARS) return;
-        if (!durable) remember(event, relay);
-        else void durable.observe(event, relay).catch(() => {
+        if (!relay || extra.length !== 0 || !relays.has(relay) || !PUBLIC_KINDS.has(event.kind)) return;
+        if (!source || publicRelay(source) !== relay || !matchesAuthor(event)) return;
+        if (!predicates.some((filter) => filter.kinds!.includes(event.kind) && matchesEvent(filter, event))) return;
+        if (JSON.stringify(event).length > MAX_EVENT_CHARS || !verifyEvent(event)) return;
+        if (!durable) remember(signedFields(event), relay);
+        else void durable.observe(signedFields(event), relay, identity).catch(() => {
           durable = undefined;
-          remember(event, relay);
+          remember(signedFields(event), relay);
         });
       },
     };

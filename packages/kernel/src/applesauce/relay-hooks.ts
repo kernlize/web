@@ -1,12 +1,23 @@
-import type { RelayPool, RelayPoolOptions } from 'applesauce-relay';
+import type { GroupReqMessage, Relay, RelayPool, RelayPoolOptions } from 'applesauce-relay';
 import { normalizeRelayUrl, type Filter } from 'applesauce-core/helpers';
 import type { NappletMessageTarget, RelayPoolHooks, RelayPoolLike } from '@kehto/shell';
 import type { NostrEvent, NostrFilter } from '@napplet/core';
 import { NAPPLET_KINDS } from '@kehto/nip/5d';
+import type { Observable } from 'rxjs';
 import type { RelayTiers } from '../types.js';
 
 /** The slice of applesauce's `RelayPool` kernl adapts. Narrow so tests can supply a fake. */
-export type ApplesaucePool = Pick<RelayPool, 'req' | 'request' | 'publish'>;
+export type ApplesaucePool = Pick<RelayPool, 'req' | 'request' | 'publish'> & {
+  /** Older adapters may expose a relay map without connection-level request evidence. */
+  readonly relays?: ReadonlyMap<string, unknown>;
+  /** A static relay group can supply the instance for a direct Outbox request. */
+  readonly group?: (urls: string[]) => { readonly relays: readonly (Pick<Relay, 'url'> & {
+    readonly req?: Relay['req'];
+    readonly authentications$?: { readonly value: unknown };
+  })[] };
+  /** Dynamic liveness pools keep their normal request path without cache fills. */
+  readonly liveness?: readonly unknown[];
+};
 
 /**
  * How the shell's own pool redials a relay that refused the connection.
@@ -81,6 +92,14 @@ export function subscribeWithEose(
   filters: NostrFilter[],
   callback: (item: NostrEvent | 'EOSE') => void,
 ): EoseSubscription {
+  return readRelayMessages(pool.req(relays, asFilters(filters)), relays, callback);
+}
+
+export function readRelayMessages(
+  messages: Observable<GroupReqMessage>,
+  relays: string[],
+  callback: (item: NostrEvent | 'EOSE') => void,
+): EoseSubscription {
   const seen = new Set<string>();
   const waiting = new Set(relays.map(normalizeRelayUrl));
   let eoseSent = waiting.size === 0;
@@ -91,7 +110,7 @@ export function subscribeWithEose(
     eoseSent = true;
     callback('EOSE');
   };
-  const subscription = pool.req(relays, asFilters(filters)).subscribe((message) => {
+  const subscription = messages.subscribe((message) => {
     if (message.type === 'EVENT') {
       if (seen.has(message.event.id)) return;
       seen.add(message.event.id);

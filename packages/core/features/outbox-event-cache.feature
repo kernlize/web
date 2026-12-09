@@ -1,5 +1,5 @@
-Feature: Approved Outbox reads reuse public tree events
-  The shell shares verified public tree observations across applets and identities.
+Feature: Approved Outbox reads reuse public events
+  The shell shares verified public observations between applets of the same identity.
   Every replay still matches the filter and an observed relay in the approved plan.
 
   Scenario: A reopened subscription replays once before its relay opens
@@ -43,6 +43,9 @@ Feature: Approved Outbox reads reuse public tree events
       | event                         |
       | a private relay's tree event  |
       | a draft on a public relay     |
+      | a gift wrap on a public relay |
+      | a private group message on a public relay |
+      | a note from a relay once authenticated |
       | an invalid signature          |
       | a nonmatching public event    |
 
@@ -86,10 +89,32 @@ Feature: Approved Outbox reads reuse public tree events
     When its applet looks up the event by id
     Then that id lookup contacts the relay normally
 
-  Scenario: Another applet can reuse observations after the shell changes identity
+  Scenario: Another applet can reuse observations for the same identity
+    Given a previously observed Outbox tree event on "wss://nos.lol"
+    When a different applet subscribes without changing identity
+    Then it receives the cached tree event before its relay opens
+
+  Scenario: A different identity cannot reuse an observation from the same relay
     Given a previously observed Outbox tree event on "wss://nos.lol"
     When a different applet subscribes after the shell changes identity
-    Then it receives the cached tree event before its relay opens
+    Then no cached Outbox event is sent
+
+  Scenario: An anonymous read does not warm a later signed-in read
+    Given a signed public note received while signed out
+    When its applet subscribes after signing in
+    Then no cached Outbox event is sent
+
+  Scenario: A relay-only subscription filter can fill the approved cache
+    Given a live Outbox subscription filtered by the relay returned a signed note
+    When its applet subscribes to notes on "wss://relay.routstr.com"
+    Then no cached Outbox event is sent
+    When its applet subscribes to notes on "wss://nos.lol"
+    Then the cached note is sent with its observed relay hint
+
+  Scenario: A query on one relay still cannot supply cache provenance
+    Given a one-shot Outbox query returned a signed profile
+    When its applet subscribes to the same Outbox filters and relay again
+    Then no cached Outbox event is sent
 
   Scenario: Deletions are delivered live and do not change cached tree observations
     Given a previously observed Outbox tree event on "wss://nos.lol"
@@ -123,6 +148,12 @@ Feature: Approved Outbox reads reuse public tree events
     Then no cached Outbox event is sent
     And no relay subscription opens after the cache read finishes
 
+  Scenario: Switching identities during replay does not deliver the old observations
+    Given an approved Outbox subscription is waiting for browser cache replay
+    When the identity changes before the cache read finishes
+    Then no cached Outbox event is sent
+    And no relay subscription opens after the cache read finishes
+
   Scenario: Slow cache storage does not hold a live subscription indefinitely
     Given an approved Outbox subscription is waiting for browser cache replay
     When its browser cache read does not finish in time
@@ -137,3 +168,38 @@ Feature: Approved Outbox reads reuse public tree events
     Given the browser Outbox cache observed an oversized record and one event from two relays
     Then only the eligible event remains in the cache with both observed relay hints
     And browser schema changes release the cache connection
+
+  Scenario: Browser storage keeps the same event's relay provenance separate for each identity
+    Given the same browser tab observed an event on different relays for two identities
+    Then the browser keeps a separate relay list for each identity
+
+  Scenario: Browser storage drops observations without an identity when upgrading
+    Given the old browser Outbox cache has an observation without an identity
+    When the same tab reopens its Outbox cache
+    Then the unscoped observation is not available
+
+  Scenario Outline: Missing or private connection evidence does not stop live delivery
+    Given an open Outbox subscription with <connection>
+    When its subscribed connection sends a public note
+    Then the live note arrives but is not replayed by a later read
+
+    Examples:
+      | connection                                  |
+      | an authenticated connection replaced in the pool |
+      | a connection without authentication telemetry |
+      | an observable-backed relay group |
+
+  Scenario: An identity change retires an already open Outbox subscription
+    Given an open Outbox subscription with an unauthenticated connection
+    When the identity changes after the live relay opens
+    Then the live relay is released and the subscription closes exactly once
+
+  Scenario: A relay-only filter does not bypass its local bounds or borrow them from another filter
+    Given a public note delivered on a mixed subscription matches no single filter's local bounds
+    When its applet subscribes to notes on "wss://nos.lol"
+    Then no cached Outbox event is sent
+
+  Scenario: The legacy live path closes its transport on identity change
+    Given an open Outbox subscription with a legacy router
+    When the identity changes after the live relay opens
+    Then the live relay is released and the subscription closes exactly once

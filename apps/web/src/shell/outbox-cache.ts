@@ -39,7 +39,7 @@ export function browserOutboxCache(): OutboxCacheBacking | undefined {
     const open = () => closed ? Promise.reject(new Error('unavailable:outbox-cache-closed')) : opening;
     return {
       async visit(visitor) { await (await open()).cache.visit(visitor); },
-      async observe(event, relay) { await (await open()).cache.observe(event, relay); },
+      async observe(event, relay, identity) { await (await open()).cache.observe(event, relay, identity); },
       close() {
         closed = true;
         void opening.then(({ cache, release }) => {

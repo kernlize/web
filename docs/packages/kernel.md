@@ -41,13 +41,13 @@ kernl's own module list is `kernlPreset`, and `createKernl` from `@kernlize/core
 
 When planning an author-routed read, the kernel looks up all named authors’ relay lists in parallel. `OUTBOX_RELAY_LOOKUP_MS` (5,000 ms) caps the wait for each list. If a list has not arrived or its lookup fails, the plan uses the shell’s write relays for that author instead. A late list can still inform a later plan. Publish planning uses the same lookup budget ([D-088](../decisions.md#d-088)). A host composing the services directly may override the budget in `KernlServiceDeps.outboxRelayLookupMs`.
 
-With the cache module and an event cache opener, the kernel replays [shared public tree observations](../concepts/persistence.md#outbox-replay) after an Outbox read is approved. `outbox.subscribe` delivers cached events before opening the approved relays. `outbox.query` merges cached matches with the relay results. The kernel waits up to 250 ms for persistent cache reads. No applet changes or additional grants are needed. Without an opener the Outbox service uses the relay router directly.
+With the cache module and an event cache opener, the kernel replays [identity-scoped public observations](../concepts/persistence.md#outbox-replay) after an Outbox read is approved. `outbox.subscribe` delivers cached events before opening the approved relays. `outbox.query` merges cached matches with the relay results but does not write observations: the installed router does not attribute each query event to a specific relay. The kernel waits up to 250 ms for persistent cache reads. No applet changes or additional grants are needed. `KernlServiceDeps.identityChanges$` lets a host composing the services directly close live subscriptions on an identity change even if the relay is silent; `createKernel` wires it automatically. Without an opener the Outbox service uses the relay router directly.
 
 | Host hook or type | Contract |
 | --- | --- |
-| `KernlHost.outboxCache` | Optional asynchronous `OutboxCacheBacking`. Keep observations isolated to the current tab's namespace if they survive reloads. |
-| `OutboxCacheBacking` | `visit(visitor)` delivers records newest by creation time, then ascending by event ID, stopping when the visitor returns `false`. `observe(event, relay)` upserts a live observation. `close()` releases the backing without clearing it. |
-| `OutboxCacheRecord` | A signed `event` and its observed `relays`. The kernel checks the signature, filters and relay plan before replay. |
+| `KernlHost.outboxCache` | Optional asynchronous `OutboxCacheBacking`. Keep observations isolated to the current tab's namespace if they survive reloads, and never merge relay hints across identities. |
+| `OutboxCacheBacking` | `visit(visitor)` delivers records newest by creation time, then ascending by event ID, stopping when the visitor returns `false`. `observe(event, relay, identity)` upserts a live observation by identity and event ID. The third argument is optional for compatibility, but records without an identity are not replayed. `close()` releases the backing without clearing it. |
+| `OutboxCacheRecord` | A signed `event`, its observed `relays`, and the `identity` that observed it. Replay checks all three against the signed-in identity, request filters and its approved plan. |
 | `KernlHost.outboxCacheStorage` | Legacy tab-scoped `StorageLike` fallback when no asynchronous backing is supplied. Keeps the previous small size and count limits, with no age expiry. Without either hook, the cache lives only in page memory. |
 
 ## Notifications

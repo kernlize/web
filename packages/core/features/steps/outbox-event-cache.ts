@@ -1,29 +1,36 @@
 import { EventStore } from 'applesauce-core';
-import { merge, Observable, Subject } from 'rxjs';
+import { normalizeRelayUrl } from 'applesauce-core/helpers';
+import { RelayGroup, type RelayReqMessage } from 'applesauce-relay';
+import { BehaviorSubject, merge, Observable, Subject } from 'rxjs';
 import type { ApprovalSignal, RelayEventResult, ServiceHandler, ServiceRuntimeContext } from '@kehto/runtime';
 import type { NappletMessage, NostrFilter } from '@napplet/core';
-import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
-import { createIndexedDbOutboxCache } from '../../../../apps/web/src/shell/outbox-indexeddb.js';
 import { createAskChannel, createKernlServices, createRelayTiers, type OutboxCacheBacking } from '@kernlize/kernel';
-import { After, Given, Then, When } from 'quickpickle';
-import { expect, vi } from 'vitest';
+import { Given, Then, When } from 'quickpickle';
+import { expect } from 'vitest';
 import { allowAllSigning, createFakePool, MemoryStorage, signEvent, type CoreWorld, type ReqMessage } from './world.js';
 
+const OBSERVER = 'first-user';
 const FIRST = 'wss://nos.lol';
 const SECOND = 'wss://relay.routstr.com';
 const WINDOW = 'tree-window';
 const ROOT = 'tree';
 const TREE: NostrFilter = { kinds: [31971], '#A': [ROOT] };
 type Event = Awaited<ReturnType<typeof signEvent>>;
-
-function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking) {
-  const pool = createFakePool();
+function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking, observer: string | null = OBSERVER, fallback: string[] = []) {
+  const mode = { observable: false };
+  const connect = (url: string, value?: object) => ({ url, authentications$: value && { value },
+    req: (filters: NostrFilter[]) => pool.req([url.replace(/\/$/, '')], filters as never) as Observable<RelayReqMessage> });
+  const relays = new Map([FIRST, SECOND].map((relay) => [normalizeRelayUrl(relay), connect(normalizeRelayUrl(relay), {})]));
+  const pool = Object.assign(createFakePool(), { relays, group(urls: string[]) {
+    if (mode.observable) return new RelayGroup(new Subject());
+    return { relays: urls.flatMap((url) => relays.get(normalizeRelayUrl(url)) ?? []) };
+  } });
   const sent: NappletMessage[] = [];
   const timeline: string[] = [];
   let onSend: ((response: NappletMessage) => void) | undefined;
   let authorize: () => Promise<boolean> = async () => true;
   let artifact: string | undefined = 'first-artifact';
-  let identity: string | null = 'first-user';
+  const identity = new BehaviorSubject(observer);
   const req = pool.req.bind(pool);
   pool.req = (...args) => {
     timeline.push(...(args[0] as string[]));
@@ -31,10 +38,11 @@ function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking) 
   };
   const service = createKernlServices({
     pool,
-    tiers: createRelayTiers(storage, { super: [] }),
+    tiers: createRelayTiers(storage, { super: fallback }),
     eventStore: new EventStore(),
     cacheOutboxReads: true,
-    auth: { getSigner: () => null, getUserPubkey: () => identity },
+    auth: { getSigner: () => null, getUserPubkey: () => identity.value },
+    identityChanges$: identity,
     consent: allowAllSigning,
     host: { storage, outboxCacheStorage: storage, ...(outboxCache ? { outboxCache } : {}), notify() {}, openLink() {} },
     asks: createAskChannel({ host: {} }),
@@ -48,11 +56,11 @@ function state(storage = new MemoryStorage(), outboxCache?: OutboxCacheBacking) 
       : { status: 'denied' },
   } as ServiceRuntimeContext);
   return {
-    service, pool, sent, timeline, storage,
+    service, pool, sent, timeline, storage, connect, mode,
     onSendWith(next: typeof onSend) { onSend = next; },
     authorizeWith(fn: typeof authorize) { authorize = fn; },
     swapArtifact() { artifact = 'other-artifact'; },
-    swapIdentity() { identity = 'other-user'; },
+    swapIdentity() { identity.next('other-user'); },
     send(message: NappletMessage) {
       service.handleMessage(WINDOW, message, (response) => {
         timeline.push(response.type);
@@ -90,20 +98,21 @@ function clear(s: Fixture): void {
   s.current.pool.events = [];
 }
 
-async function observe(world: CoreWorld, event: Event, relays: string[], filter: NostrFilter): Promise<void> {
-  const current = state();
-  const s = { current, event, relays, filter };
+async function observe(world: CoreWorld, observation: Pick<Fixture, 'event' | 'relays' | 'filter'>, observer: string | null = OBSERVER, authenticated = false): Promise<void> {
+  const current = state(new MemoryStorage(), undefined, observer);
+  const s = { current, ...observation };
+  if (authenticated) current.pool.relays.set(normalizeRelayUrl(FIRST), current.connect(normalizeRelayUrl(FIRST), { [OBSERVER]: {} }));
   worlds.set(world, s);
-  current.pool.events = [event];
+  current.pool.events = [s.event];
   subscribe(s);
   await settle();
   current.service.onUnregistered?.();
-  s.current = state(current.storage);
+  s.current = state(current.storage, undefined, observer);
 }
 
 Given('a previously observed Outbox tree event on {string}', async (world: CoreWorld, relay: string) => {
   const event = await signEvent({ kind: 31971, tags: [['A', ROOT], ['d', 'problem']] });
-  await observe(world, event, [relay], TREE);
+  await observe(world, { event, relays: [relay], filter: TREE });
 });
 
 When('its applet subscribes to the tree on {string}', async (world: CoreWorld, relays: string) => {
@@ -220,10 +229,16 @@ When("its applet explicitly subscribes to the author's deletion", async (world: 
 
 Given(/^an Outbox relay sent (.+)$/u, async (world: CoreWorld, eventType: string) => {
   const relay = eventType === "a private relay's tree event" ? 'wss://private.example' : FIRST;
-  const kind = eventType === 'a draft on a public relay' ? 31234 : 31971;
+  const kinds: Record<string, number> = {
+    'a draft on a public relay': 31234,
+    'a gift wrap on a public relay': 1059,
+    'a private group message on a public relay': 9,
+    'a note from a relay once authenticated': 1,
+  };
+  const kind = kinds[eventType] ?? 31971;
   const event = await signEvent({ kind, tags: [['A', eventType === 'a nonmatching public event' ? 'another-tree' : ROOT]] });
   const candidate = eventType === 'an invalid signature' ? { ...event, sig: '00'.repeat(64) } : event;
-  await observe(world, candidate, [relay], { ...TREE, kinds: [kind] });
+  await observe(world, { event: candidate, relays: [relay], filter: { ...TREE, kinds: [kind] } }, OBSERVER, eventType === 'a note from a relay once authenticated');
 });
 
 When('its applet subscribes to the same Outbox filters and relay again', async (world: CoreWorld) => {
@@ -356,12 +371,54 @@ Then('that id lookup contacts the relay normally', async (world: CoreWorld) => {
   expect(s.current.timeline).toEqual([FIRST, 'outbox.getEvent.result']);
 });
 
-When('a different applet subscribes after the shell changes identity', async (world: CoreWorld) => {
+When(/^a different applet subscribes (after the shell changes|without changing) identity$/u, async (world: CoreWorld, transition: string) => {
   const s = fixture(world);
   s.current.swapArtifact();
+  if (transition === 'after the shell changes') s.current.swapIdentity();
+  subscribe(s);
+  await settle();
+});
+
+Given('a signed public note received while signed out', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 1 });
+  await observe(world, { event, relays: [FIRST], filter: { kinds: [1] } }, null);
+});
+
+When('its applet subscribes after signing in', async (world: CoreWorld) => {
+  const s = fixture(world);
   s.current.swapIdentity();
   subscribe(s);
   await settle();
+});
+
+Given('a live Outbox subscription filtered by the relay returned a signed note', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 1, content: 'search match' });
+  const filter = { kinds: [1], search: 'match' } as NostrFilter;
+  await observe(world, { event, relays: [FIRST], filter });
+});
+
+When('its applet subscribes to notes on {string}', async (world: CoreWorld, relay: string) => {
+  const s = fixture(world);
+  clear(s);
+  subscribe(s, { filters: { kinds: [1] }, relays: [relay] });
+  await settle();
+});
+
+Then('the cached note is sent with its observed relay hint', (world: CoreWorld) => {
+  const s = fixture(world);
+  expect(s.current.timeline).toEqual(['outbox.event', FIRST]);
+  expect(results(s)).toMatchObject([{ event: { id: s.event.id }, sidecar: { relayHints: [FIRST] } }]);
+});
+
+Given('a one-shot Outbox query returned a signed profile', async (world: CoreWorld) => {
+  const event = await signEvent({ kind: 0, content: '{"name":"Live profile"}' });
+  const current = state();
+  const s = { current, event, relays: [FIRST], filter: { kinds: [0] } };
+  worlds.set(world, s);
+  current.pool.events = [event];
+  current.send({ type: 'outbox.query', id: 'initial', filters: s.filter, options: { relays: s.relays } } as NappletMessage);
+  await expect.poll(() => current.sent).toMatchObject([{ type: 'outbox.query.result', id: 'initial', events: [{ event: { id: event.id } }] }]);
+  clear(s);
 });
 
 Then('it receives the cached tree event before its relay opens', (world: CoreWorld) => {
@@ -395,91 +452,6 @@ Then('the query returns the newest match from each limited filter', async (world
   await expect.poll(() => s.current.sent).toMatchObject([{ type: 'outbox.query.result', events: ids.map((id) => ({ event: { id } })) }]);
 });
 
-interface BrowserFixture {
-  factory: IDBFactory;
-  first: OutboxCacheBacking;
-  second: OutboxCacheBacking;
-  oldest: Event;
-  next?: Event;
-  newest?: Event;
-}
-
-const browserWorlds = new WeakMap<CoreWorld, BrowserFixture>();
-const browser = (world: CoreWorld): BrowserFixture => browserWorlds.get(world)!;
-
-After((world: CoreWorld) => {
-  const s = browserWorlds.get(world);
-  if (!s) return;
-  s.first.close();
-  s.second.close();
-  vi.unstubAllGlobals();
-});
-
-async function replayFrom(cache: OutboxCacheBacking): Promise<string[]> {
-  const seen: string[] = [];
-  await cache.visit(({ event, relays }) => {
-    expect(relays).toEqual([FIRST]);
-    seen.push(event.id);
-    return true;
-  });
-  return seen;
-}
-
-async function browserFixture(world: CoreWorld, budget?: number): Promise<BrowserFixture> {
-  vi.stubGlobal('IDBKeyRange', IDBKeyRange);
-  const factory = new IDBFactory();
-  const first = createIndexedDbOutboxCache(factory, 'first-tab', budget);
-  const second = createIndexedDbOutboxCache(factory, 'second-tab', budget);
-  const oldest = await signEvent({ kind: 31971, created_at: 1, content: '🟠'.repeat(100) });
-  const s = { factory, first, second, oldest };
-  browserWorlds.set(world, s);
-  return s;
-}
-
-Given('a browser Outbox cache has a public tree observation from weeks ago', async (world: CoreWorld) => {
-  const s = await browserFixture(world);
-  await s.first.observe(s.oldest, FIRST);
-});
-
-When('the same tab reopens its Outbox cache', (world: CoreWorld) => {
-  const s = browser(world);
-  s.first.close();
-  s.first = createIndexedDbOutboxCache(s.factory, 'first-tab');
-});
-
-Then('the old tree event still replays on its observed relay', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-});
-
-Then('another tab cannot replay the observation', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.second)).toEqual([]);
-});
-
-Given('two tabs have filled their shared Outbox byte budget with multibyte events', async (world: CoreWorld) => {
-  const s = await browserFixture(world, 2_000);
-  s.next = await signEvent({ kind: 31971, created_at: 3, content: '🟠'.repeat(100) });
-  await s.first.observe(s.oldest, FIRST);
-  await s.second.observe(s.next, FIRST);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-  expect(await replayFrom(s.second)).toEqual([s.next.id]);
-});
-
-When('the first tab observes its old event again and the second tab observes one more event', async (world: CoreWorld) => {
-  const s = browser(world);
-  s.newest = await signEvent({ kind: 31971, created_at: 2, content: '🟠'.repeat(100) });
-  await s.first.observe(s.oldest, FIRST);
-  expect(await replayFrom(s.second)).toEqual([s.next!.id]);
-  await s.second.observe(s.newest, FIRST);
-});
-
-Then('only the least recently observed event is evicted from the shared byte budget', async (world: CoreWorld) => {
-  const s = browser(world);
-  expect(await replayFrom(s.first)).toEqual([s.oldest.id]);
-  expect(await replayFrom(s.second)).toEqual([s.newest!.id]);
-});
-
 const pendingReplay = new WeakMap<CoreWorld, () => void>();
 
 Given('an approved Outbox subscription is waiting for browser cache replay', async (world: CoreWorld) => {
@@ -489,7 +461,7 @@ Given('an approved Outbox subscription is waiting for browser cache replay', asy
   const backing: OutboxCacheBacking = {
     visit: (visit) => new Promise<void>((resolve) => {
       pendingReplay.set(world, () => {
-        visit({ event, relays: [FIRST] });
+        visit({ event, relays: [FIRST], identity: OBSERVER });
         resolve();
       });
       begin();
@@ -509,8 +481,15 @@ When('the applet closes the subscription before the cache read finishes', async 
   await settle();
 });
 
+When('the identity changes before the cache read finishes', async (world: CoreWorld) => {
+  fixture(world).current.swapIdentity();
+  pendingReplay.get(world)!();
+  await settle();
+  expect(fixture(world).current.sent).toEqual([{ type: 'outbox.closed', subId: 'live', reason: 'policy denied' }]);
+});
+
 Then('no relay subscription opens after the cache read finishes', (world: CoreWorld) => {
-  expect(fixture(world).current.timeline).toEqual([]);
+  expect(fixture(world).current.timeline.filter((entry) => entry.startsWith('wss:'))).toEqual([]);
 });
 
 When('its browser cache read does not finish in time', async (world: CoreWorld) => {
@@ -529,11 +508,16 @@ Given('invalid and out-of-plan records sit beside a signed browser Outbox observ
   const event = await signEvent({ kind: 31971, tags: [['A', ROOT]] });
   const draft = await signEvent({ kind: 31234, tags: [['A', ROOT]] });
   const unsigned = { ...event, content: 'changed' };
+  const otherIdentity = await signEvent({ kind: 31971, tags: [['A', ROOT]], content: 'other identity' });
+  const unscoped = await signEvent({ kind: 31971, tags: [['A', ROOT]], content: 'no identity' });
+  const outOfPlan = await signEvent({ kind: 31971, tags: [['A', ROOT]], content: 'different relay' });
   const records = [
-    { event: draft, relays: [FIRST] },
-    { event: unsigned, relays: [FIRST] },
-    { event, relays: [SECOND, 'wss://private.example'] },
-    { event, relays: [FIRST, SECOND, FIRST] },
+    { event: draft, relays: [FIRST], identity: OBSERVER },
+    { event: unsigned, relays: [FIRST], identity: OBSERVER },
+    { event: outOfPlan, relays: [SECOND, 'wss://private.example'], identity: OBSERVER },
+    { event, relays: [FIRST, SECOND, FIRST], identity: OBSERVER },
+    { event: otherIdentity, relays: [FIRST], identity: 'other-user' },
+    { event: unscoped, relays: [FIRST] },
   ];
   const backing: OutboxCacheBacking = {
     async visit(visit) { records.every(visit); },
@@ -549,35 +533,64 @@ Then('only the signed observation replays with its approved source hint', (world
   expect(results(s).map(({ event, sidecar }) => ({ id: event.id, hints: sidecar?.relayHints }))).toEqual([{ id: s.event.id, hints: [FIRST] }]);
 });
 
-Given('the browser Outbox cache observed an oversized record and one event from two relays', async (world: CoreWorld) => {
-  const s = await browserFixture(world, 1_000);
-  const oversized = await signEvent({ kind: 31971, content: '🟠'.repeat(300) });
-  await s.first.observe(oversized, FIRST);
-  await s.first.observe(s.oldest, FIRST);
-  await s.first.observe(s.oldest, SECOND);
+Given(/^an open Outbox subscription with (.+)$/u, async (world: CoreWorld, connection: string) => {
+  const legacy = connection === 'a legacy router';
+  const current = state(undefined, undefined, undefined, legacy ? [FIRST] : []);
+  const event = await signEvent({ kind: 1, content: 'live public note' });
+  const url = normalizeRelayUrl(FIRST);
+  const s = { current, event, filter: { kinds: [1] }, relays: [FIRST], pushed: new Subject<ReqMessage>() };
+  worlds.set(world, s);
+  const replaced = connection === 'an authenticated connection replaced in the pool';
+  if (replaced || connection === 'a connection without authentication telemetry') current.pool.relays.set(url, current.connect(url, replaced ? { [OBSERVER]: {} } : undefined));
+  if (legacy) current.service.onRegistered?.({} as ServiceRuntimeContext);
+  current.mode.observable = connection === 'an observable-backed relay group';
+  const req = current.pool.req.bind(current.pool);
+  current.pool.req = (...args) => merge(req(...args), s.pushed) as ReturnType<typeof req>;
+  if (legacy) current.send({ type: 'outbox.subscribe', subId: 'live', filters: s.filter } as NappletMessage);
+  else subscribe(s);
+  await expect.poll(() => s.pushed.observed).toBe(true);
+  expect(current.pool.calls.filter(({ method }) => method === 'req')).toHaveLength(1);
+  if (replaced) current.pool.relays.set(url, current.connect(url, {}));
 });
 
-Then('only the eligible event remains in the cache with both observed relay hints', async (world: CoreWorld) => {
-  const s = browser(world);
-  const seen = new Map<string, readonly string[]>();
-  await s.first.visit(({ event, relays }) => {
-    seen.set(event.id, relays);
-    return true;
-  });
-  expect(seen).toEqual(new Map([[s.oldest.id, [FIRST, SECOND]]]));
+When('its subscribed connection sends a public note', async (world: CoreWorld) => {
+  const s = fixture(world);
+  s.pushed!.next({ type: 'EVENT', from: normalizeRelayUrl(FIRST), id: 'live', event: s.event });
+  await expect.poll(() => results(s).map(({ event }) => event.id)).toEqual([s.event.id]);
 });
 
-Then('browser schema changes release the cache connection', async (world: CoreWorld) => {
-  const s = browser(world);
-  await new Promise<void>((resolve, reject) => {
-    const upgrade = s.factory.open('kernl-outbox-events', 2);
-    upgrade.onerror = () => reject(upgrade.error);
-    upgrade.onsuccess = () => {
-      upgrade.result.close();
-      resolve();
-    };
-  });
-  await expect(s.first.visit(() => false)).rejects.toMatchObject({ name: 'InvalidStateError' });
-  s.first.close();
-  await expect(s.first.visit(() => false)).rejects.toThrow('unavailable:outbox-cache-closed');
+Then('the live note arrives but is not replayed by a later read', async (world: CoreWorld) => {
+  const s = fixture(world);
+  clear(s);
+  subscribe(s);
+  await settle();
+  expect(results(s)).toEqual([]);
+  s.current.service.onUnregistered?.();
+});
+
+When('the identity changes after the live relay opens', (world: CoreWorld) => {
+  fixture(world).current.swapIdentity();
+});
+
+Then('the live relay is released and the subscription closes exactly once', async (world: CoreWorld) => {
+  const s = fixture(world);
+  expect(s.pushed?.observed).toBe(false);
+  s.pushed!.next({ type: 'EVENT', from: FIRST, id: 'live', event: s.event });
+  await settle();
+  expect(s.current.sent).toEqual([{ type: 'outbox.closed', subId: 'live', reason: 'policy denied' }]);
+  s.current.service.onUnregistered?.();
+});
+
+Given("a public note delivered on a mixed subscription matches no single filter's local bounds", async (world: CoreWorld) => {
+  const current = state();
+  const event = await signEvent({ kind: 1, content: 'match', tags: [['t', 'other']] });
+  const s = { current, event, filter: { kinds: [1] }, relays: [FIRST] };
+  worlds.set(world, s);
+  current.pool.events = [event];
+  const filters = [
+    { kinds: [1], '#t': ['wanted'], search: 'match' },
+    { kinds: [1], '#t': ['other'], authors: ['f'.repeat(64)] },
+  ];
+  current.send({ type: 'outbox.subscribe', subId: 'live', filters, options: { relays: [FIRST] } } as NappletMessage);
+  await expect.poll(() => results(s).map(({ event }) => event.id)).toEqual([event.id]);
 });
