@@ -69,6 +69,7 @@ import './soulseek-routing.js';
 import './media.js';
 import './kernl-media.js';
 import './gamepad.js';
+import './files.js';
 import './shortcuts.js';
 import './blossom-resources.js';
 import './firewall.js';

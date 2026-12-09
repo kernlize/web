@@ -178,6 +178,8 @@ test('an applet frame cannot reach the network on its own, directly or through a
   expect(results.topGather).toMatch(/^threw TypeError/);
   for (const outcome of [...Object.values(results.frames), ...Object.values(results.moreFrames), ...Object.values(results.insertions), JSON.stringify(results.topGather)]) expect.soft(outcome).not.toMatch(/srflx|relay|ESCAPED/);
   expect(results.ordinaryMarkup).toBe('rendered');
+  // `@kehto/shell` 0.37.1: a framework's own policy name no longer throws under `trusted-types default`, and its output still meets the lock.
+  expect(results.ownPolicy).toEqual({ registered: 'registered', plain: 'rendered', frame: KEHTO_DENIED, restored: 'pinned' });
 
   expect(results.fetch).toMatch(/^failed/);
   expect(results.webSocket).not.toBe('opened');

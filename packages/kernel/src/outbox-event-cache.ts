@@ -84,7 +84,7 @@ function compareEvents(a: Observation, b: Observation): number {
   return b.event.created_at - a.event.created_at || a.event.id.localeCompare(b.event.id);
 }
 
-/** D-090: replay is bound to the identity and the approved source relay. */
+/** D-091: replay is bound to the identity and the approved source relay. */
 export function createOutboxEventCache(storage?: StorageLike, backing?: OutboxCacheBacking) {
   let durable = backing;
   let rows: Observation[] | undefined;

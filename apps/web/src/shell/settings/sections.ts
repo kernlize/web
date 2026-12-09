@@ -12,6 +12,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'connections', label: 'Connections' },
   { id: 'downloads', label: 'Downloads' },
   { id: 'media', label: 'Media' },
+  { id: 'files', label: 'Files' },
 ] as const;
 
 export type SettingsSectionId = (typeof SETTINGS_SECTIONS)[number]['id'];

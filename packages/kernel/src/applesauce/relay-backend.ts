@@ -173,7 +173,7 @@ export function createOutboxRelayPool(pool: ApplesaucePool): OutboxRelayPoolLike
   };
 }
 
-/** Retain connection evidence on a delivery, not on a relay URL or signed event ID (D-090). */
+/** Retain connection evidence on a delivery, not on a relay URL or signed event ID (D-091). */
 export function createObservedOutboxRelayPool(pool: ApplesaucePool) {
   const sources = new WeakMap<NostrEvent, string>();
   const fallback = createOutboxRelayPool(pool);

@@ -11,7 +11,8 @@ import type { ShellTheme } from './shell-theme';
  * tells it the page's colours changed, so the applets that are open follow
  * them (D-064).
  */
-export type ShellKernl = Omit<Kernl, 'bridge' | 'eventStore' | 'pool'> & { readonly theme: { publish(theme: ShellTheme): void } };
+/** The preview composes no files module, so `fs` is the live shell's only (D-090). */
+export type ShellKernl = Omit<Kernl, 'bridge' | 'eventStore' | 'pool' | 'fs'> & { readonly theme: { publish(theme: ShellTheme): void }; readonly fs?: Kernl['fs'] };
 
 export type {
   Ask,

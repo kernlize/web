@@ -26,7 +26,7 @@ function openDatabase(indexedDB: IDBFactory): Promise<IDBDatabase> {
     const request = indexedDB.open(DATABASE, 2);
     request.onupgradeneeded = ({ oldVersion }) => {
       const db = request.result;
-      // D-090: v1 did not record the observing identity and cannot be migrated.
+      // D-091: v1 did not record the observing identity and cannot be migrated.
       if (oldVersion === 1) {
         db.deleteObjectStore(RECORDS);
         db.deleteObjectStore(STATE);

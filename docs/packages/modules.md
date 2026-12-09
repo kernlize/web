@@ -6,8 +6,8 @@ kernl's modules over the kernel ([D-068](../decisions.md#d-068)). Each opinion i
 | --- | --- |
 | npm | `@kernlize/modules` |
 | JSR | `@kernl/modules` |
-| Version | `0.7.1` |
-| Entry | `./dist/index.js`, types `./dist/index.d.ts`; one entry per module (`./bridges`, `./cache`, `./catalog`, `./directory`, `./scrolls`, `./downloads`, `./gamepad`, `./intents`, `./keys`, `./mailboxes`, `./messaging`, `./messaging/groups`, `./messaging/ratchet`, `./multiplayer`, `./notifications`, `./people`, `./profiles`, `./settings`, `./social`, `./stacks`, `./theme`, `./uploads`, `./wm`) |
+| Version | `0.8.1` |
+| Entry | `./dist/index.js`, types `./dist/index.d.ts`; one entry per module (`./bridges`, `./cache`, `./catalog`, `./directory`, `./scrolls`, `./downloads`, `./fs`, `./gamepad`, `./intents`, `./keys`, `./mailboxes`, `./messaging`, `./messaging/groups`, `./messaging/ratchet`, `./multiplayer`, `./notifications`, `./people`, `./profiles`, `./settings`, `./social`, `./stacks`, `./theme`, `./uploads`, `./wm`) |
 | Dependencies | `@kernlize/kernel` and the three leaf packages (`workspace:^`), `@kehto/*`, `applesauce-*`, `@internet-privacy/marmot-ts`, `nostr-double-ratchet`, `@sqlite.org/sqlite-wasm`, `blossom-client-sdk`, `rxjs` |
 | Peer dependencies | `@napplet/core`, `@napplet/nap`, `@napplet/shim`, `nostr-tools` |
 | Side effects | none |
@@ -42,6 +42,7 @@ The ratchet and group providers are their own entries, `@kernlize/modules/messag
 ## Stacks and controller input
 
 - [`@kernlize/modules/stacks`](../concepts/store-and-intents.md#stacks) provides `stacksModule()` and read-only `loadStacks` and `streamStacks` helpers. The module uses the kernel’s shared store and reads through the cache module when present.
+- `@kernlize/modules/fs` provides `fsModule(options?)`, the `fs` domain (NAP-FS). An applet asks the person to pick a file, files, a folder or a place to save; the host's `fs.pick` renderer opens the browser's picker, hands what was picked to `kernl.fs.mount(windowId, mode, handles)` and answers with the paths it returns, and the applet reads or writes those in place under `/picked` for the session. `readOnlyFile` and `readOnlyFolder` wrap what a file input gives, a handle from the browser's save picker is mounted as it is, and `createBufferedFile` holds a save where there is no such picker. None of that needs anything switched on. Shared files are an extra: one `/files` root in the browser's origin-private file system, there while the person has it on (`kernl.fs.setEnabled(true)`, kept under `FILES_SETTING_KEY`) and `canKeepFiles()` holds, which the picker may then answer from too. Also exported: `createFilesBackend`, `createFilesStore`, `createPickedMounts`, `createTreeWatches`, `createMemoryFolder` and `openOriginFolder`. Without an `fs.pick` renderer every picker is cancelled (D-090).
 - `@kernlize/modules/gamepad` provides `gamepadModule(settings?)` and `createControllerService`. Only the granted, focused applet receives live controller readings; omit the module or set `offer: false` to disable it.
 
 [API reference](../api/modules/_kernlize_modules.html){target="_self"}

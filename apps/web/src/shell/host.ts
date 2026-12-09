@@ -6,6 +6,7 @@ import type { FirewallQueue } from './firewall-queue.svelte';
 import type { HandlerQueue } from './handler-queue.svelte';
 import type { NoticeStore } from './notice-store.svelte';
 import type { NotifyPermissionQueue } from './notify-queue.svelte';
+import type { FilePickQueue } from './file-pick-queue.svelte';
 import type { ShellNotifier } from './shell-notices';
 import type { ReplyQueue } from './reply-queue.svelte';
 import type { SettingsQueue } from './settings-queue.svelte';
@@ -24,6 +25,7 @@ interface HostDeps {
   readonly handlers: Pick<HandlerQueue, 'model'>;
   readonly replies: Pick<ReplyQueue, 'model'>;
   readonly permissions: Pick<NotifyPermissionQueue, 'model'>;
+  readonly picks: Pick<FilePickQueue, 'model'>;
   /** Where the shell's own notices go once the kernel is up (D-081). */
   readonly notifier: ShellNotifier;
   readonly opener: AppletOpener;
@@ -85,6 +87,7 @@ function asksFor(deps: HostDeps): AskRenderers {
     'messaging.choose-reply': deps.replies.model,
     'settings.present': deps.settings.model,
     'notify.permission': deps.permissions.model,
+    'fs.pick': deps.picks.model,
   });
 }
 
@@ -108,7 +111,7 @@ export function createHost(deps: HostDeps): KernlHost {
       const report = describeStop(reason, details, Date.now());
       deps.windows.markRevoked(windowId, report);
       // A stopped applet's questions go with it, each answered with its refusal (#74).
-      for (const queue of [deps.consent, deps.firewall, deps.appletLinks, deps.handlers, deps.replies, deps.settings, deps.permissions]) queue.model.dismissWindow(windowId);
+      for (const queue of [deps.consent, deps.firewall, deps.appletLinks, deps.handlers, deps.replies, deps.settings, deps.permissions, deps.picks]) queue.model.dismissWindow(windowId);
       deps.notifier.raise('shell.applet-stopped', { title: `${title} was stopped`, body: report.words, windowId });
     },
   };
