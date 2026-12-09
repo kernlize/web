@@ -11,6 +11,7 @@
   import { stackMembers, startingStackChoices, type StackChoices, type StackGrantMember } from './stack-grants';
   import type { GrantChoices } from '@kernlize/ui-model';
   import { installStack, missedWords, openStack, resolveStack } from './stack-opening';
+  import { entryPointsOf, isStackPointer, stackPointerOf, type StackAddress } from './stack-link';
   import StackReview from './StackReview.svelte';
   import StoreBrowser from './StoreBrowser.svelte';
   import ScrollBrowser from './ScrollBrowser.svelte';
@@ -38,7 +39,8 @@
   let tab = $state<Tab>('store');
   let review = $state.raw<{ summary: AppletSummary; address: string } | null>(null);
   // A stack waiting for the person's answer: its applets are resolved and installed, none is planned yet.
-  let pending = $state.raw<{ stack: AppletStack; members: readonly StackGrantMember[]; missed: number } | null>(null);
+  // `deferred` holds the support applets a link has not installed yet; they are installed on confirm (D-090).
+  let pending = $state.raw<{ stack: AppletStack; members: readonly StackGrantMember[]; missed: number; deferred: readonly AppletSummary[] } | null>(null);
   let info = $state<string | null>(null);
   let busy = $state(false);
   /** The stack being looked up to open applets, not an install-only lookup. */
@@ -70,10 +72,42 @@
 
   async function resolve(target: string): Promise<void> {
     const address = target.trim();
+    let pointer: AppletPointer;
     try {
-      await look(kernl.decodePointer(address), address);
+      pointer = kernl.decodePointer(address);
     } catch (reason) {
       error = explainOpenFailure(reason);
+      return;
+    }
+    if (isStackPointer(pointer)) {
+      await openStackAddress(pointer);
+      return;
+    }
+    await look(pointer, address);
+  }
+
+  /**
+   * A stack shared as a link: look it up by its address and put the stack's own review in front of
+   * the person, with the applets its publisher marked to start ticked. The same screen and the same
+   * rule as the Stacks tab, so a link can open nothing the tab would not (D-090), but nothing is
+   * installed until the person confirms: following a link is not choosing to install its applets.
+   */
+  async function openStackAddress(pointer: StackAddress): Promise<void> {
+    info = null;
+    error = null;
+    busy = true;
+    tab = 'stacks';
+    try {
+      const stack = await kernl.stacks.find(stackPointerOf(pointer));
+      if (!stack) {
+        error = explainOpenFailure('unavailable:stack');
+        return;
+      }
+      await reviewStack(stack, entryPointsOf(stack), true);
+    } catch (reason) {
+      error = explainOpenFailure(reason);
+    } finally {
+      busy = false;
     }
   }
 
@@ -84,11 +118,19 @@
   }
 
   /**
-   * Install every applet a stack names, then ask for the permissions of the ones
-   * the person ticked to open. An applet installed but not opened runs later, when
-   * another applet asks it for something.
+   * A stack the person picked in the Stacks tab. The button they pressed counted the applets that
+   * open and the ones installed behind them, so the whole stack is installed now.
    */
   async function pickStack(stack: AppletStack, chosen: readonly StackMember[]): Promise<void> {
+    await reviewStack(stack, chosen, false);
+  }
+
+  /**
+   * Resolve every applet a stack names and put its review in front of the person. A stack picked in
+   * the tab is installed at once; one that arrived in a link holds its installs until the person
+   * confirms, so backing out of a link leaves Yours, and the intent handlers, as they were.
+   */
+  async function reviewStack(stack: AppletStack, chosen: readonly StackMember[], holds: boolean): Promise<void> {
     review = null;
     info = null;
     error = null;
@@ -100,14 +142,20 @@
         error = missedWords({ opened: 0, missed }, stack) ?? null;
         return;
       }
-      installStack(kernl, found);
       const ticked = found.filter((entry) => chosen.some((member) => member.catalogId === entry.manifest.catalogId));
+      if (!holds) installStack(kernl, found);
+      const deferred = holds ? found.filter((entry) => !ticked.includes(entry)) : [];
       if (ticked.length === 0) {
+        if (holds) {
+          // The applets the publisher marked to start did not resolve, and a link does not install the rest unheard.
+          error = missedWords({ opened: 0, missed: found.length }, stack) ?? null;
+          return;
+        }
         info = `${found.length} ${found.length === 1 ? 'applet is' : 'applets are'} installed. Open one from Yours, or let another applet ask for it.`;
         error = missed > 0 ? `${missed} of ${stack.members.length} applets could not be installed.` : null;
         return;
       }
-      pending = { stack, members: stackMembers(kernl, ticked), missed };
+      pending = { stack, members: stackMembers(kernl, ticked), missed, deferred };
     } catch (reason) {
       error = explainOpenFailure(reason);
     } finally {
@@ -147,6 +195,8 @@
     const stack = pending;
     if (!stack) return;
     const opening = await openStack(stack.members, (member, index) => onopenmember(member, choices[index]!, remember));
+    // A stack from a link installs its support applets only here, once the person has answered for the ones that open.
+    installStack(kernl, stack.deferred);
     pending = null;
     error = missedWords({ opened: opening.opened, missed: opening.missed + stack.missed }, stack.stack) ?? null;
     if (opening.opened > 0) onopenall(error);
@@ -163,6 +213,7 @@
       stack={pending.stack}
       members={pending.members}
       choices={startingStackChoices(pending.members)}
+      installs={pending.deferred.length}
       {storage}
       onback={() => (pending = null)}
       onconfirm={openPending}

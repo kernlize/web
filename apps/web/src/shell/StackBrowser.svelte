@@ -2,6 +2,7 @@
   import type { AppletStack, ShellKernl, StackMember } from './contract';
   import PersonName from './PersonName.svelte';
   import { abbreviate } from './contract';
+  import { entryPointsOf, stackAddress, stackLink } from './stack-link';
   import { stackInstallLabel, stackInstallWords, stackOpenLabel, stackOpenWords } from './stack-words';
 
   interface Props {
@@ -27,6 +28,10 @@
   let open = $state<readonly string[]>([]);
   /** What the person ticked, where they changed it; a stack's entry points are ticked until they do. */
   let ticks = $state<Readonly<Record<string, readonly string[]>>>({});
+  /** Stacks whose address is showing, so a link can be had without leaving the tab. */
+  let shared = $state<readonly string[]>([]);
+  /** The last thing copied, as `<stack id>:<what>`, so its button says it went. */
+  let copied = $state('');
 
   $effect(() => {
     const listing = kernl.stacks.stream().subscribe({
@@ -44,14 +49,21 @@
     open = open.includes(id) ? open.filter((entry) => entry !== id) : [...open, id];
   }
 
+  function toggleAddress(id: string): void {
+    shared = shared.includes(id) ? shared.filter((entry) => entry !== id) : [...shared, id];
+  }
+
+  /** Hand over a stack's address, or a link that opens it, on the clipboard (D-006). */
+  async function copy(stack: AppletStack, what: 'address' | 'link'): Promise<void> {
+    await navigator.clipboard?.writeText(what === 'address' ? stackAddress(stack) : stackLink(stack, location.origin));
+    copied = `${stack.id}:${what}`;
+  }
+
   /** A member named the way its publisher named it: the manifest's `d`, or its key for a root applet. */
   const memberWords = (member: StackMember): string => (member.identifier === '' ? abbreviate(member.pubkey) : member.identifier);
 
-  /** A stack's entry points, or every applet when its publisher marked none. */
-  function defaultsOf(stack: AppletStack): readonly string[] {
-    const marked = stack.members.filter((member) => member.start);
-    return (marked.length > 0 ? marked : stack.members).map((member) => member.ref);
-  }
+  /** The applets to tick: the stack's entry points, or every member when its publisher marked none (D-073). */
+  const defaultsOf = (stack: AppletStack): readonly string[] => entryPointsOf(stack).map((member) => member.ref);
 
   const chosenOf = (stack: AppletStack): readonly string[] => ticks[stack.id] ?? defaultsOf(stack);
   const isMarked = (stack: AppletStack): boolean => stack.members.some((member) => member.start);
@@ -86,7 +98,19 @@
         <li class="shell-card stack">
           <div class="head">
             <div class="text">
-              <h4>{stack.title}</h4>
+              <div class="titled">
+                <h4>{stack.title}</h4>
+                <button
+                  type="button"
+                  class="shell-button quiet info"
+                  aria-expanded={shared.includes(stack.id)}
+                  aria-controls="address-{stack.id}"
+                  aria-label="Info for {stack.title}"
+                  onclick={() => toggleAddress(stack.id)}
+                >
+                  Info
+                </button>
+              </div>
               <p class="shell-muted">by <PersonName {kernl} pubkey={stack.publisher} /> · {stackWords(stack)}</p>
               {#if stack.description}<p class="description">{stack.description}</p>{/if}
             </div>
@@ -116,6 +140,19 @@
               </button>
             </div>
           </div>
+          {#if shared.includes(stack.id)}
+            <div class="address" id="address-{stack.id}">
+              <p class="shell-muted small">Its address opens this stack from a link, with the applets its publisher starts; nobody installs anything until they confirm.</p>
+              <div class="shell-actions">
+                <button type="button" class="shell-button quiet" onclick={() => copy(stack, 'address')} aria-label="Copy the address of {stack.title}">
+                  {copied === `${stack.id}:address` ? 'Copied' : 'Copy address'}
+                </button>
+                <button type="button" class="shell-button quiet" onclick={() => copy(stack, 'link')} aria-label="Copy a link to {stack.title}">
+                  {copied === `${stack.id}:link` ? 'Copied' : 'Copy link'}
+                </button>
+              </div>
+            </div>
+          {/if}
           {#if shown}
             <ul class="members" id="members-{stack.id}" aria-label="Applets in {stack.title}">
               {#each stack.members as member (member.ref)}
@@ -171,6 +208,40 @@
 
   .caret.shown {
     transform: rotate(180deg);
+  }
+
+  .address {
+    display: grid;
+    gap: 0.4rem;
+    margin-top: 0.5rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--line);
+    min-width: 0;
+  }
+
+  .address p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .titled {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .titled h4 {
+    margin: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .info {
+    padding: 0 0.45rem;
+    font-size: 0.78rem;
+    line-height: 1.6;
+    flex: none;
   }
 
   .members {
