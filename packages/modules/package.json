@@ -1,6 +1,6 @@
 {
   "name": "@kernlize/modules",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "kernl's modules over the kernel: messaging, bridges, downloads, uploads, the catalog, scrolls, stacks, gamepad, files kept in this browser, intents, multiplayer, people, profiles, mailboxes, the relay directory, the event cache, notifications, the theme, settings, social actions, keys and the window manager",
   "type": "module",
   "main": "./dist/index.js",

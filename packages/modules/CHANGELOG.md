@@ -1,5 +1,12 @@
 # @kernlize/modules
 
+## 0.8.2
+
+### Patch Changes
+
+- Updated dependencies [e799623]
+  - @kernlize/kernel@0.11.0
+
 ## 0.8.1
 
 ### Patch Changes

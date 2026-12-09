@@ -1,5 +1,13 @@
 # @kernlize/ui-model
 
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [e799623]
+  - @kernlize/kernel@0.11.0
+  - @kernlize/modules@0.8.2
+
 ## 0.7.0
 
 ### Minor Changes
