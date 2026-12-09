@@ -1,9 +1,10 @@
 import type { FrameLocator, Locator, Page } from '@playwright/test';
-import { expect, openSettings, test } from './fixtures';
+import { expect, openSettings, restoreMinimised, test } from './fixtures';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
 test('the preview shell signs in, runs a sample applet, shows the guard and opens messages', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
   await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
@@ -47,7 +48,7 @@ test('the preview shell signs in, runs a sample applet, shows the guard and open
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // Messages is an applet too: it opens in a second sealed frame beside the first (shell-messages.spec.ts walks it).
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('iframe[data-window-id]')).toHaveCount(2);
   await expect(page.frameLocator('iframe[data-window-id]').nth(1).getByRole('button', { name: 'Ada', exact: true })).toBeVisible();
 });
@@ -66,6 +67,7 @@ async function runPulse(page: Page): Promise<FrameLocator> {
 }
 
 test('the preview asks only before destructive publishes, as the live shell does, and logs a flood', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   const applet = await runPulse(page);
 
   await applet.getByRole('button', { name: 'Publish a note' }).click();
@@ -200,7 +202,7 @@ test('the layout control steps through every layout, and the windows follow with
   await startWithNotesAndPulse(page);
   const control = page.getByRole('button', { name: /^Layout:/ });
   const desk = await page.locator('.desk').boundingBox();
-  const height = desk?.height ?? 0;
+  const height = Math.floor(desk?.height ?? 0);
   const applets = page.frames().filter((frame) => frame.parentFrame() === page.mainFrame());
   expect(applets).toHaveLength(2);
   for (const applet of applets) await applet.evaluate(() => Object.assign(window, { sinceTheStart: true }));
@@ -230,7 +232,7 @@ test('the layout control steps through every layout, and the windows follow with
   await expect(control).toHaveAccessibleName('Layout: stacked. Switch to floating');
   expect(await windowRects(page)).toEqual({ Notes: { x: 0, y: 0, w: 1440, h: height } });
   await expect(page.locator('iframe[title="Pulse applet"]')).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Pulse' }).click();
+  await restoreMinimised(page, 'Pulse');
   await expect(page.locator('iframe[title="Pulse applet"]')).toBeVisible();
   await expect(page.locator('iframe[title="Notes applet"]')).toBeHidden();
   expect(await windowRects(page)).toEqual({ Pulse: { x: 0, y: 0, w: 1440, h: height } });
@@ -241,14 +243,14 @@ test('the layout control steps through every layout, and the windows follow with
   for (const applet of applets) expect(await applet.evaluate(() => 'sinceTheStart' in window)).toBe(true);
 });
 
-test('a minimised window leaves the arrangement and comes back from the dock', async ({ page }) => {
+test('a minimised window leaves the arrangement and comes back from its tab', async ({ page }) => {
   await startWithNotesAndPulse(page);
   await page.getByRole('button', { name: /^Layout:/ }).click();
   await page.getByRole('button', { name: 'Minimise Notes' }).click();
   const width = (await page.locator('.desk').boundingBox())?.width;
   await expect.poll(async () => (await windowRects(page)).Pulse?.w).toBe(width);
   await expect(page.locator('iframe[title="Notes applet"]')).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Notes' }).click();
+  await restoreMinimised(page, 'Notes');
   await expect.poll(async () => Object.keys(await windowRects(page)).sort()).toEqual(['Notes', 'Pulse']);
   await expect(page.locator('iframe[title="Notes applet"]')).toBeVisible();
   await expect(page.locator('section.window.focused')).toHaveAccessibleName('Notes window');

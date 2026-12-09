@@ -42,6 +42,8 @@ test('sign-in, including remote-signer pairing, names no protocol', async ({ pag
 });
 
 test('every shell surface names no protocol', async ({ page }) => {
+  // Walk the inline bar and identity menu; the folded bar is checked separately.
+  await page.setViewportSize({ width: 1600, height: 900 });
   await page.goto('/app/?preview=1');
   await page.getByRole('button', { name: 'Try the preview' }).click();
   await page.getByRole('button', { name: 'Open an applet' }).click();
@@ -72,7 +74,7 @@ test('every shell surface names no protocol', async ({ page }) => {
   await expectClean(page, 'firewall panel');
   await page.keyboard.press('Escape');
   // Messages is an applet in its own frame, and every frame is read.
-  await page.getByRole('button', { name: /^Messages/ }).first().click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   const messages = page.frameLocator('iframe[data-window-id]').nth(1);
   await messages.getByRole('button', { name: 'Grace', exact: true }).click();
   await expectClean(page, 'messages, conversation');
@@ -110,6 +112,19 @@ test('every shell surface names no protocol', async ({ page }) => {
   await add.press('Enter');
   await expect(page.getByText('relay.example.org', { exact: true })).toBeVisible();
   await expectClean(page, 'settings after adding a relay');
+});
+
+test('the folded shell menu names no protocol', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/app/?preview=1');
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.getByRole('navigation', { name: 'Shell menu' });
+  await expect(menu).toBeVisible();
+  await expectClean(page, 'folded shell menu');
+  await menu.getByRole('button', { name: 'Downloads', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Downloads' })).toBeVisible();
+  await expectClean(page, 'downloads via the folded menu');
 });
 
 // Every wire name a domain can have. The launcher shows each one in plain words, and an unknown

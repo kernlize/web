@@ -73,7 +73,7 @@ test('a message to someone named by a shared identity with a server reaches them
   const seen = await onlyTheHintedServerKnows(page, [grace.profile('Grace Hopper')]);
   await page.goto(`${base}/app/`);
   await page.getByRole('button', { name: /^Browser extension/ }).click();
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   const applet = page.frameLocator('iframe[data-window-id]');
   await applet.getByRole('button', { name: 'New message' }).first().click();

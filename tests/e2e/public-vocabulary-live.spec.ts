@@ -76,7 +76,7 @@ test('the live settings show every default relay and file server by its own host
   await page.keyboard.press('Escape');
 
   // Messages is the applet the shell ships; with no provider that can run, it says so in its own frame.
-  await page.getByRole('button', { name: /^Messages/ }).first().click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   await expect(page.frameLocator('iframe[data-window-id]').getByRole('button', { name: 'Retry' }).first()).toBeVisible();
   await expectClean(page, 'live messages');

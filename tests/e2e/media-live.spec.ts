@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { FrameLocator, Locator, Page } from '@playwright/test';
-import { expect, openSettings, test } from './fixtures';
+import { expect, openSettings, restoreMinimised, test } from './fixtures';
 import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from './live-network';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
@@ -333,7 +333,7 @@ test('a hidden window pauses when the person chose that, and picks up when shown
   await page.getByRole('button', { name: 'Minimise Feed applet' }).click();
   await expect(row(page, 'Morning tone')).toHaveAttribute('data-status', 'paused');
   await proof(page, '10-hidden-window-paused');
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Feed applet' }).click();
+  await restoreMinimised(page, 'Feed applet');
   await expect(row(page, 'Morning tone')).toHaveAttribute('data-status', 'playing');
   await expect(frame.locator('#log')).toContainText('Morning tone: playing (focus-gained)');
 });

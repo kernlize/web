@@ -38,6 +38,11 @@ export const test = base.extend<{ pageErrors: string[]; expectedConsoleError: Re
 
 export { expect };
 
+/** Bring a minimised window back from its tab in the header. */
+export async function restoreMinimised(page: Page, title: string): Promise<void> {
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: title, exact: true }).click();
+}
+
 /** The tabs of the Settings window, in the order it lists them (D-049). */
 export const SETTINGS_SECTIONS = ['General', 'Notifications', 'Servers', 'Messages', 'Connections', 'Downloads', 'Media', 'Files'] as const;
 

@@ -19,7 +19,7 @@ async function proof(page: Page, name: string): Promise<void> {
 
 // Seventeen distinct manifests for the same small artifact exceed the core's cap on waiting plans.
 test('a live stack larger than the admission queue opens every selected applet', async ({ page }) => {
-  const applets = Array.from({ length: 17 }, () => signApplet({ servers: [BLOBS], requires: [], optional: [] }));
+  const applets = Array.from({ length: 17 }, (_, index) => signApplet({ servers: [BLOBS], title: `Feed ${index + 1}`, requires: [], optional: [] }));
   const stack = finalizeEvent({
     kind: 30267,
     created_at: 1_790_000_000,
@@ -48,6 +48,19 @@ test('a live stack larger than the admission queue opens every selected applet',
   await expect(page.locator('section.window[data-status="running"]')).toHaveCount(17);
   await expect(page.locator('iframe[data-window-id]')).toHaveCount(17);
   await expect(page.getByRole('region', { name: 'Applets window' })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 390, height: 480 });
+  const tab = page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: /Large stack/ });
+  await tab.press('Enter');
+  const members = page.getByRole('list', { name: 'Open applets in Large stack' }).getByRole('button');
+  await expect(members).toHaveCount(17);
+  await expect(members.last()).not.toBeInViewport();
+  await members.first().hover();
+  await page.mouse.wheel(0, 1000);
+  await expect(members.last()).toBeInViewport({ ratio: 1 });
+  await members.last().press('Enter');
+  await expect(tab).toHaveAttribute('aria-expanded', 'false');
+  await expect(tab).toContainText('Feed 17');
 });
 
 // The relay holds back the applets' manifests until the test lets them through, so the stack stays

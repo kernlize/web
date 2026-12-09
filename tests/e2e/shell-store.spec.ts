@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { nip19 } from 'nostr-tools';
 import shipped from '../../applets/samples/shipped/samples.json' with { type: 'json' };
-import { expect, test } from './fixtures';
+import { expect, restoreMinimised, test } from './fixtures';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
@@ -140,7 +140,7 @@ test('the store is a window like any other: inside the desktop, scrolled to its 
 
   await store.getByRole('button', { name: 'Minimise Applets' }).click();
   await expect(store).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Applets' }).click();
+  await restoreMinimised(page, 'Applets');
   await expect(store).toBeVisible();
   await store.getByRole('button', { name: 'Close Applets' }).click();
   await expect(store).toHaveCount(0);
@@ -179,6 +179,23 @@ test('the stacks tab lists the stacks people published and opens only the applet
   await expect(page.getByRole('region', { name: 'Applets window' })).toHaveCount(0);
   await expect(page.locator('iframe[data-window-id]')).toHaveCount(1);
   await expect(page.frameLocator('iframe[title="Notes applet"]').locator('#granted')).toHaveText(/^Granted:/);
+
+  const tabs = page.getByRole('list', { name: 'Open windows' });
+  const group = tabs.getByRole('button', { name: /Basics/ });
+  await expect(group).toContainText('Notes');
+  await group.click();
+  const members = page.getByRole('list', { name: 'Open applets in Basics' });
+  await expect(members.getByRole('button', { name: 'Notes', exact: true })).toBeVisible();
+  await expect(members.getByRole('button', { name: 'Profiles', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+
+  // Profiles is installed with Basics, but opening it separately must not add it to the stack tab.
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  const library = page.getByRole('list', { name: 'Applets' });
+  await library.getByRole('listitem').filter({ hasText: 'Profiles' }).getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Run' }).click();
+  await expect(tabs.getByRole('button', { name: 'Profiles', exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(group).toContainText('Notes');
 });
 
 test('only the stack being opened says it is opening', async ({ page }) => {

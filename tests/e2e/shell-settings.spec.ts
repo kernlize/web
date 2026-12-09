@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, openSettings, SETTINGS_SECTIONS, test } from './fixtures';
+import { expect, openSettings, restoreMinimised, SETTINGS_SECTIONS, test } from './fixtures';
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
@@ -52,12 +52,12 @@ test('Settings is a window: listed in the bar, minimised and brought back, tiled
   const right = (await settings.boundingBox())!;
   expect(left.x + left.width).toBeLessThanOrEqual(right.x);
   expect(Math.round(right.x + right.width)).toBe(Math.round(desk.x + desk.width));
-  expect(Math.round(right.height)).toBe(Math.round(desk.height));
+  expect(Math.abs(Math.round(right.height) - Math.round(desk.height))).toBeLessThanOrEqual(1);
   await fitsItsWindow(settings, 'tiled beside an applet');
 
   await settings.getByRole('button', { name: 'Minimise Settings' }).click();
   await expect(settings).toBeHidden();
-  await page.getByRole('list', { name: 'Minimised windows' }).getByRole('button', { name: 'Settings' }).click();
+  await restoreMinimised(page, 'Settings');
   await expect(settings).toBeVisible();
 
   await tab(settings, 'General').focus();

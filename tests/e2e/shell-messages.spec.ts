@@ -19,7 +19,7 @@ async function proof(page: Page, name: string): Promise<void> {
 async function openMessages(page: Page): Promise<FrameLocator> {
   await page.goto(`${base}/app/?preview=1`);
   await page.getByRole('button', { name: 'Try the preview' }).click();
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(page.locator('section.window')).toHaveAttribute('data-status', 'running');
   return page.frameLocator('iframe[data-window-id]');
 }
@@ -58,7 +58,7 @@ test('Messages opens the applet the shell ships, and a conversation is written a
   await proof(page, '02-conversation');
 
   // Pressing Messages again brings the same window forward; it never opens a second one.
-  await page.getByRole('button', { name: /^Messages/ }).click();
+  await page.getByRole('button', { name: /^Messages, \d+ unread$/ }).click();
   await expect(frame).toHaveCount(1);
 });
 

@@ -121,11 +121,55 @@ for (const size of WINDOWS) {
       await expectReachable(page, 'applets window');
       const settings = await openSettings(page);
       await expect(settings).toBeVisible();
+      const windows = page.getByRole('list', { name: 'Open windows' });
+      const settingsTab = windows.getByRole('button', { name: 'Settings', exact: true });
+      const appletsTab = windows.getByRole('button', { name: 'Applets', exact: true });
+      await expect(settingsTab).toHaveAttribute('aria-current', 'true');
+      await appletsTab.press('Enter');
+      await expect(appletsTab).toHaveAttribute('aria-current', 'true');
+      await settingsTab.press('Enter');
+      await expectReachable(page, 'open window tabs');
       for (const section of SETTINGS_SECTIONS) {
         await settings.getByRole('tab', { name: section }).click();
         await expect(settings.getByRole('tabpanel', { name: section })).toBeVisible();
         await expectReachable(page, `Settings, ${section}`);
       }
+    });
+
+    test('the stack tab lists its open members and brings the chosen window forward', async ({ page }) => {
+      await page.goto('/app/?preview=1');
+      await page.getByRole('button', { name: 'Try the preview' }).click();
+      await page.getByRole('button', { name: 'Open an applet' }).click();
+      await page.getByRole('tab', { name: 'Stacks' }).click();
+      const basics = page.getByRole('list', { name: 'Stacks' }).getByRole('listitem').filter({ hasText: 'Basics' });
+      await basics.getByRole('button', { name: 'Show applets' }).click();
+      await basics.getByRole('checkbox', { checked: false }).check();
+      await basics.getByRole('button', { name: 'Open all 2 applets in Basics' }).click();
+      await page.getByRole('article').getByRole('button', { name: 'Open all 2' }).click();
+
+      const tabs = page.getByRole('list', { name: 'Open windows' });
+      await expect(tabs.getByRole('button')).toHaveCount(1);
+      const group = tabs.getByRole('button', { name: /Basics/ });
+      await group.press('Enter');
+      await expect(group).toHaveAttribute('aria-expanded', 'true');
+      const members = page.getByRole('list', { name: 'Open applets in Basics' });
+      for (const title of ['Profiles', 'Notes']) {
+        const member = members.getByRole('button', { name: title, exact: true });
+        await expect(member).toBeInViewport({ ratio: 1 });
+        await expectReachable(page, `open stack dropdown with ${title}`);
+        await member.click();
+        await expect(group).toHaveAttribute('aria-expanded', 'false');
+        await expect(group).toContainText(title);
+        await expect(page.getByRole('region', { name: `${title} window` })).toHaveClass(/\bfocused\b/);
+        await group.click();
+      }
+      await page.keyboard.press('Escape');
+      await expect(group).toHaveAttribute('aria-expanded', 'false');
+      await page.getByRole('button', { name: 'Close Notes' }).click();
+      await expect(group).toContainText('Profiles');
+      await group.click();
+      await expect(members.getByRole('button', { name: 'Profiles', exact: true })).toBeVisible();
+      await expect(members.getByRole('button', { name: 'Notes', exact: true })).toHaveCount(0);
     });
 
     test('the file picker is reachable in each of its states', async ({ page }) => {
@@ -197,3 +241,44 @@ for (const size of WINDOWS) {
     });
   });
 }
+
+/**
+ * A crowded bar spends its words first: the wordmark and the launcher's label go, and every
+ * control plus every tab stays whole. Only a bar that cannot hold the controls folds into Menu,
+ * and the tabs stay on the bar when it does (D-084).
+ */
+test.describe('a crowded wide bar', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('drops words before a control or a tab, and folds only when the controls no longer fit', async ({ page }) => {
+    await page.goto('/app/?preview=1');
+    await page.getByRole('button', { name: 'Try the preview' }).click();
+    for (const title of ['Pulse', 'Notes']) {
+      await page.locator('.status-bar').getByRole('button', { name: 'Open an applet' }).click();
+      await page.getByRole('listitem').filter({ hasText: title }).getByRole('button', { name: 'Open' }).click();
+      await page.getByRole('button', { name: 'Run' }).click();
+      await expect(page.getByRole('button', { name: `Close ${title}` })).toBeVisible();
+    }
+
+    const bar = page.locator('.status-bar');
+    const tabs = bar.getByRole('list', { name: 'Open windows' });
+    for (const title of ['Pulse', 'Notes']) await expect(tabs.getByRole('button', { name: title })).toBeInViewport({ ratio: 1 });
+    // The words give way, never a control: the launcher keeps its name, the services stay on the bar.
+    await expect(bar.locator('.shell-wordmark')).toBeHidden();
+    await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeInViewport({ ratio: 1 });
+    for (const name of [/^Guard:/, /^Firewall$/, /^Messages, /, /^Downloads$/]) await expect(bar.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByLabel('Workspace')).toContainText('2 windows');
+    await expect(bar.getByRole('button', { name: /^Layout:/ })).toBeInViewport({ ratio: 1 });
+    await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
+    await expectReachable(page, 'crowded wide bar with two tabs');
+
+    // Past what the controls need, the bar folds them and the tabs stay where they were.
+    await page.setViewportSize({ width: 1024, height: 720 });
+    const menu = bar.getByRole('button', { name: /^Menu/ });
+    await expect(menu).toBeVisible();
+    for (const title of ['Pulse', 'Notes']) await expect(tabs.getByRole('button', { name: title })).toBeInViewport({ ratio: 1 });
+    await expectReachable(page, 'folded bar on a narrow laptop');
+    await menu.click();
+    await expect(page.getByRole('navigation', { name: 'Shell menu' }).getByRole('button', { name: /^Settings$/ })).toBeInViewport({ ratio: 1 });
+  });
+});
