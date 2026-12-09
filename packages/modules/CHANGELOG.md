@@ -1,5 +1,24 @@
 # @kernlize/modules
 
+## 0.8.1
+
+### Patch Changes
+
+- 145ba02: Move to `@kehto/shell` 0.37.1, `@kehto/runtime` 0.32, `@kehto/services` 0.36.1 and `@kehto/firewall` 0.11.1. An applet whose framework registers a Trusted Types policy of its own, as Svelte 5 does at load, no longer throws under the frame lock and mounts; frame markup returned through such a policy is still refused. The `@napplet/core` and `@napplet/nap` windows are unchanged.
+- Updated dependencies [145ba02]
+  - @kernlize/kernel@0.10.1
+
+## 0.8.0
+
+### Minor Changes
+
+- 6360ca6: The `fs` domain (NAP-FS): `fsModule` from `@kernlize/modules/fs` lets an applet ask the person to pick a file, files, a folder or a place to save, and read or write what they picked in place under `/picked`. That works in any browser, with nothing switched on. Shared files are an extra the person can switch on where the browser has an origin-private file system: one `/files` root that every applet with the domain sees, and that a picker can answer from too. kernl's preset loads the module, and its api is `kernl.fs` (D-090).
+
+### Patch Changes
+
+- Updated dependencies [6360ca6]
+  - @kernlize/kernel@0.10.0
+
 ## 0.7.1
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # @kernlize/kernel
 
+## 0.10.1
+
+### Patch Changes
+
+- 145ba02: Move to `@kehto/shell` 0.37.1, `@kehto/runtime` 0.32, `@kehto/services` 0.36.1 and `@kehto/firewall` 0.11.1. An applet whose framework registers a Trusted Types policy of its own, as Svelte 5 does at load, no longer throws under the frame lock and mounts; frame markup returned through such a policy is still refused. The `@napplet/core` and `@napplet/nap` windows are unchanged.
+
+## 0.10.0
+
+### Minor Changes
+
+- 6360ca6: A new ask kind, `fs.pick`: an applet's file picker, answered with paths in `/picked` or `/files`, or `undefined` to cancel. `createAskQueues` makes a queue for it (D-090).
+
 ## 0.9.3
 
 ### Patch Changes

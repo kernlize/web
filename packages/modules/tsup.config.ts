@@ -33,6 +33,7 @@ export default defineConfig({
     'directory/index': 'src/directory/index.ts',
     'downloads/index': 'src/downloads/index.ts',
     'uploads/index': 'src/uploads/index.ts',
+    'fs/index': 'src/fs/index.ts',
     'gamepad/index': 'src/gamepad/index.ts',
     'stacks/index': 'src/stacks/index.ts',
     'intents/index': 'src/intents/index.ts',

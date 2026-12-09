@@ -1,6 +1,6 @@
 {
   "name": "@kernlize/kernel",
-  "version": "0.9.3",
+  "version": "0.10.1",
   "description": "kernl's floor: applet resolve, plan and mount, the guard pipeline, the firewall, grants, signing consent, secrets, the media player, the module host and the ask channel",
   "type": "module",
   "main": "./dist/index.js",
@@ -37,12 +37,12 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
-    "@kehto/firewall": "^0.11.0",
+    "@kehto/firewall": "^0.11.1",
     "@kehto/nip": "^0.8.1",
     "@kehto/rate-limit": "^0.2.0",
-    "@kehto/runtime": "^0.31.1",
-    "@kehto/services": "^0.36.0",
-    "@kehto/shell": "^0.36.0",
+    "@kehto/runtime": "^0.32.0",
+    "@kehto/services": "^0.36.1",
+    "@kehto/shell": "^0.37.1",
     "@kernlize/bridges": "workspace:^",
     "@kernlize/guard": "workspace:^",
     "@kernlize/messaging": "workspace:^",

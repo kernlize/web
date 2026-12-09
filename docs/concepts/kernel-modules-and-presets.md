@@ -66,6 +66,7 @@ A domain no loaded module answers is never offered. An applet that requires it p
 | --- | --- |
 | `theme` | `theme` is not offered and leaves every applet's baseline. |
 | `keys` | `keys` is not offered and leaves the baseline. |
+| `fs` | `fs` is not offered. With the module, an applet the person grants it can ask them to pick files from their device; shared files kept in this browser are an extra the person switches on (D-090). |
 | `gamepad` | `gamepad` is not offered. It is never in the baseline: the module offers it only on a page with a controller reader, and the person must grant it before an applet can subscribe. |
 | `profiles`, `people` | Conversations and recipients are shown by key, not by name. |
 | `social` | `common` is not offered. |
@@ -88,7 +89,7 @@ Where a module has parts with heavy libraries, each part is its own import. The 
 
 ## Presets
 
-A preset is a module list with its options. `kernlPreset(options)` from `@kernlize/preset` is kernl.run's: theme, profiles, people, social, messaging, directory, mailboxes, files, settings, scrolls, catalog, stacks, keys, gamepad, intents, bridges, downloads, multiplayer and cache, in that order, typed so the shell gets each module's api. `createKernl({ host })` with no module list loads it, so a host that names none gets kernl.run's shell.
+A preset is a module list with its options. `kernlPreset(options)` from `@kernlize/preset` is kernl.run's: theme, profiles, people, social, messaging, directory, mailboxes, files, settings, scrolls, catalog, stacks, keys, gamepad, fs, intents, bridges, downloads, multiplayer and cache, in that order, typed so the shell gets each module's api. `createKernl({ host })` with no module list loads it, so a host that names none gets kernl.run's shell.
 
 `previewPreset` is the same kernel and modules over parts that live in the page: relays in memory, sample applets signed at build time, scripted correspondents. kernl.run's preview runs it, so the preview and the live shell are one implementation.
 
@@ -123,9 +124,9 @@ What a browser downloads for three hosts, each bundled for the browser and minif
 <!-- bundle-sizes:start -->
 | Host | What it composes | Minified | Gzipped |
 | --- | --- | ---: | ---: |
-| The kernel alone | `createKernel` with no modules | 678.1 KB | 222.5 KB |
-| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 755.8 KB | 247.1 KB |
-| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1882.0 KB | 585.1 KB |
+| The kernel alone | `createKernel` with no modules | 679.3 KB | 223.0 KB |
+| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 757.1 KB | 247.6 KB |
+| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1902.6 KB | 592.0 KB |
 <!-- bundle-sizes:end -->
 
 ## Related

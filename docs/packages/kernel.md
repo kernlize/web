@@ -6,7 +6,7 @@ kernl's floor: what every kernl shell runs, whatever modules it names. It holds 
 | --- | --- |
 | npm | `@kernlize/kernel` |
 | JSR | `@kernl/kernel` |
-| Version | `0.9.3` |
+| Version | `0.10.1` |
 | Entry | `./dist/index.js`, types `./dist/index.d.ts`; also `./crypto`, `./seal` and `./asks` |
 | Dependencies | `@kernlize/guard`, `@kernlize/messaging`, `@kernlize/bridges` (`workspace:^`), `@kehto/*`, `@noble/*`, `applesauce-*`, `rxjs` |
 | Peer dependencies | `@napplet/core`, `@napplet/nap` |
@@ -62,6 +62,7 @@ The kernel keeps NAP-NOTIFY and hands each notification, attributed to its windo
 | `KERNEL_NOTICE_KINDS` | The kernel's own: `kernel.firewall-storage`. |
 | `createNotificationRouter`, `appletSourceOf` | The router the kernel composes, and how it names a window's applet. |
 | `notify.permission` | The ask an applet's permission request becomes; `'allow'`, `'later'` or `'never'`. |
+| `fs.pick` | An applet's file picker (NAP-FS): `facts.mode` is `file`, `files`, `directory` or `save`, with the applet's hints as text. The renderer shows the window what the person picked from their device with `kernl.fs.mount` and answers with the `{ paths }` it returns, in `/picked`; while shared files are on it may answer with paths in `/files` instead. `undefined` cancels (D-090). |
 
 ## Reviewed grants and intent focus
 
