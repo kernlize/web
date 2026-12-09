@@ -196,10 +196,6 @@ async function differing(page: Page, first: Buffer, second: Buffer): Promise<num
  * "expected to fail" and the entry comes out.
  */
 const PANEL_GAPS: Readonly<Record<string, string>> = {
-  'list-newcomer': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
-  'list-extension': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
-  'list-wallet-others': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
-  'phone-list': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
   passkey: 'no part for the gap between form groups, nor for a plain input (sigport/sigport#31, 6 and 7)',
   'create-mismatch': 'no part for a plain input (sigport/sigport#31, 6)',
   'remembered-unlock': 'the unlock view drops the remembered list (sigport/sigport#31, 3 and 4)',
