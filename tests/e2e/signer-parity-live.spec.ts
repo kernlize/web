@@ -14,7 +14,8 @@ import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from '
 
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 const proofs = process.env.SIGNER_PROOFS;
-const SIGNERS = ['kernl', 'sigport'] as const;
+/** The signers held to kernl's own screen: the headless one behind kernl's screen, and sigport's own panel skinned to it. */
+const SIGNERS = (process.env.SIGNERS?.split(',') ?? ['sigport', 'sigport-panel']).filter((signer) => signer !== 'kernl');
 const BLANK = '<!doctype html><html><head><meta charset="utf-8"><title>Blank</title></head><body></body></html>';
 
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -48,7 +49,11 @@ function shell(baseURL: string | undefined, signer: string): string {
   return url.href;
 }
 
-const listed = (page: Page) => expect(page.getByRole('list', { name: 'Ways to sign in' })).toBeVisible();
+// The panel names its list after the screen's title (sigport/sigport#31); the rows are what is compared.
+const listed = (page: Page) => expect(page.getByRole('button', { name: /^Read-only/ })).toBeVisible();
+
+/** The card each signer draws: kernl's screen, or the card inside sigport's panel. */
+const card = (page: Page) => page.locator('.signin .card, sigport-signin [part~="card"]').first();
 
 /** Each screen: how the browser is set up before the page opens, and how the screen is reached. */
 interface Screen {
@@ -142,8 +147,8 @@ async function picture(page: Page, baseURL: string | undefined, screen: Screen, 
   });
   // The card itself, whole: where the page happens to be scrolled after a click is not the signer's doing.
   // Masked: the pairing code, and the key of an identity each run makes anew.
-  const random = [page.getByRole('img', { name: 'Pairing code as a QR code' }), page.locator('.signin .row h4'), page.getByRole('heading', { name: /^Unlock / })];
-  const take = () => page.locator('.signin .card').screenshot({ animations: 'disabled', caret: 'hide', mask: random, maskColor: '#888' });
+  const random = [page.getByRole('img', { name: 'Pairing code as a QR code' }), page.locator('.signin .row h4, sigport-signin li.account [part~="name"]'), page.getByRole('heading', { name: /^Unlock / })];
+  const take = () => card(page).screenshot({ animations: 'disabled', caret: 'hide', mask: random, maskColor: '#888' });
   // A screen that is still settling is taken again until two pictures in a row agree, as `toHaveScreenshot` does.
   let shot = await take();
   for (let tries = 0; tries < 20; tries++) {
@@ -185,31 +190,51 @@ async function differing(page: Page, first: Buffer, second: Buffer): Promise<num
   );
 }
 
-for (const screen of SCREENS) {
-  for (const theme of ['light', 'dark'] as const) {
-    test(`${screen.name} (${theme}) is the same picture through every signer`, async ({ browser, baseURL, page: judge }) => {
-      const shoot = async (signer: string, round: string): Promise<Buffer> => {
-        const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-        const page = await context.newPage();
-        const errors: string[] = [];
-        page.on('pageerror', (error) => errors.push(error.message));
-        const shot = await picture(page, baseURL, screen, signer, theme, round);
-        expect(errors, `page errors through ${signer}`).toEqual([]);
-        await context.close();
-        return shot;
-      };
-      // Text lands one of a few ways per load, so each signer is loaded until a pair agrees or the variants are all seen.
-      const kernl: Buffer[] = [];
-      const sigport: Buffer[] = [];
-      let apart = Number.POSITIVE_INFINITY;
-      let noise = 0;
-      for (let round = 0; round < 4 && apart > 0; round++) {
-        kernl.push(await shoot('kernl', round ? `-${round}` : ''));
-        sigport.push(await shoot('sigport', round ? `-${round}` : ''));
-        for (const theirs of sigport) for (const ours of kernl) apart = Math.min(apart, await differing(judge, ours, theirs));
-        for (const [index, ours] of kernl.entries()) for (const other of kernl.slice(index + 1)) noise = Math.max(noise, await differing(judge, ours, other));
-      }
-      expect(apart, `${screen.name}: sigport differs from kernl in ${apart} pixels at the closest; kernl differs from itself in up to ${noise}`).toBe(0);
-    });
+/**
+ * What sigport's panel cannot draw yet, by screen: each waits on sigport/sigport#31. A screen listed here
+ * is expected to differ, so it is shot once; when a sigport release closes the gap, the test fails as
+ * "expected to fail" and the entry comes out.
+ */
+const PANEL_GAPS: Readonly<Record<string, string>> = {
+  'list-newcomer': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
+  'list-extension': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
+  'list-wallet-others': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
+  'phone-list': "the toggle's count is three text nodes (sigport/sigport#31, 2)",
+  passkey: 'no part for the gap between form groups, nor for a plain input (sigport/sigport#31, 6 and 7)',
+  'create-mismatch': 'no part for a plain input (sigport/sigport#31, 6)',
+  'remembered-unlock': 'the unlock view drops the remembered list (sigport/sigport#31, 3 and 4)',
+  'remote-pairing': 'pairing swaps its button for a divider and draws no caption (sigport/sigport#31, 8)',
+};
+
+for (const signer of SIGNERS) {
+  for (const screen of SCREENS) {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`${screen.name} (${theme}) through ${signer} is the same picture as through kernl`, async ({ browser, baseURL, page: judge }) => {
+        const gap = signer === 'sigport-panel' ? PANEL_GAPS[screen.name] : undefined;
+        test.fail(Boolean(gap), gap);
+        const shoot = async (through: string, round: string): Promise<Buffer> => {
+          const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+          const page = await context.newPage();
+          const errors: string[] = [];
+          page.on('pageerror', (error) => errors.push(error.message));
+          const shot = await picture(page, baseURL, screen, through, theme, round);
+          expect(errors, `page errors through ${through}`).toEqual([]);
+          await context.close();
+          return shot;
+        };
+        // Text lands one of a few ways per load, so each signer is loaded until a pair agrees or the variants are all seen.
+        const kernl: Buffer[] = [];
+        const theirs: Buffer[] = [];
+        let apart = Number.POSITIVE_INFINITY;
+        let noise = 0;
+        for (let round = 0; round < (gap ? 1 : 4) && apart > 0; round++) {
+          kernl.push(await shoot('kernl', round ? `-${round}` : ''));
+          theirs.push(await shoot(signer, round ? `-${round}` : ''));
+          for (const their of theirs) for (const ours of kernl) apart = Math.min(apart, await differing(judge, ours, their));
+          for (const [index, ours] of kernl.entries()) for (const other of kernl.slice(index + 1)) noise = Math.max(noise, await differing(judge, ours, other));
+        }
+        expect(apart, `${screen.name}: ${signer} differs from kernl in ${apart} pixels at the closest; kernl differs from itself in up to ${noise}`).toBe(0);
+      });
+    }
   }
 }

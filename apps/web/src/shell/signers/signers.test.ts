@@ -28,6 +28,7 @@ describe('choosing the signer', () => {
   it('loads each signer as its own module', async () => {
     expect((await loadSigner(new URLSearchParams())).id).toBe('kernl');
     expect((await loadSigner(new URLSearchParams('signer=sigport'))).id).toBe('sigport');
+    expect((await loadSigner(new URLSearchParams('signer=sigport-panel'))).id).toBe('sigport-panel');
   });
 });
 

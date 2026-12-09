@@ -177,7 +177,7 @@ function open(screen: SignerContext): SignerSession {
     createPasskey: (name) => act(passkeys, 'create', { name }),
     connectRemote: (code) => act(remote({ apps: false }), 'connect', { code }),
     async pairRemote(show, signal) {
-      const { pairing } = remote({ apps: false, relays: pairingRelays(screen), ...(screen.mode === 'preview' ? { pool: OFFLINE_POOL as unknown as RemotePool } : {}) }).view(APP());
+      const { pairing } = remote({ apps: false, relays: pairingRelays(screen), ...(screen.mode === 'preview' ? { pool: OFFLINE_POOL as RemotePool } : {}) }).view(APP());
       const started = await pairing.start(context({}, signal));
       show(started.uri);
       try {

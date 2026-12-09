@@ -50,8 +50,12 @@ async function passkeys(page: Page): Promise<void> {
   });
 }
 
-const rows = (page: Page) => page.getByRole('list', { name: 'Ways to sign in' }).locator(':scope > li > button[data-method]');
-const methods = async (page: Page): Promise<string[]> => rows(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-method') ?? ''));
+/** Each row's way in: kernl's screen names it `data-method`, sigport's panel `data-adapter` with its own ids for two of them. */
+const rows = (page: Page) => page.getByRole('list', { name: 'Ways to sign in' }).locator(':scope > li > button:is([data-method], [data-adapter])');
+const methods = async (page: Page): Promise<string[]> =>
+  rows(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-method') ?? ({ local: 'create', guest: 'look' } as Record<string, string>)[button.getAttribute('data-adapter') ?? ''] ?? button.getAttribute('data-adapter') ?? ''));
+/** The first row is the one the browser's setup puts first. */
+const first = (page: Page, method: string) => expect.poll(async () => (await methods(page))[0]).toBe(method);
 
 /** WebAuthn refuses an IP address as the site a passkey belongs to, so the shell is opened by name. */
 function byName(baseURL: string | undefined, signer: string): string {
@@ -60,8 +64,13 @@ function byName(baseURL: string | undefined, signer: string): string {
   return url.href;
 }
 
+/** sigport's panel names its list after the screen's title and draws "Remembered identities" as no heading (sigport/sigport#31, 1 and 3). */
+const UNNAMED = "sigport/sigport#31: the panel's list and remembered identities are not found by their names yet";
+
 for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 'sigport-panel']) as const) {
   test.describe(`through the ${signer} signer`, () => {
+    // Every test but the preview's finds the list or the remembered identities by name.
+    test.beforeEach(({}, testInfo) => test.fail(signer === 'sigport-panel' && !testInfo.title.startsWith('the preview'), UNNAMED));
     test('the preview offers itself and pairs with nobody', async ({ page }) => {
       await page.goto(`${base}/app/?preview=1&signer=${signer}`);
       await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
@@ -80,7 +89,7 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await installSignerExtension(page);
       await page.goto(`${base}/app/?signer=${signer}`);
       await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
-      await expect(rows(page).first()).toHaveAttribute('data-method', 'extension');
+      await first(page, 'extension');
       expect(await methods(page)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
       await expect(rows(page).first()).toHaveClass(/top/);
     });
@@ -90,7 +99,7 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       const pubkey = await installOneKey(page);
       await installMetaMask(page);
       await page.goto(`${base}/app/?signer=${signer}`);
-      await expect(rows(page).first()).toHaveAttribute('data-method', 'onekey');
+      await first(page, 'onekey');
       expect(await methods(page)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
       await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeDisabled();
       await expect(page.getByRole('link', { name: 'About Browser extension' })).toHaveAttribute('href', /07\.md$/);
@@ -108,7 +117,7 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await live(page);
       await passkeys(page);
       await page.goto(byName(baseURL, signer));
-      await expect(rows(page).first()).toHaveAttribute('data-method', 'passkey');
+      await first(page, 'passkey');
       expect(await methods(page)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
 
       await page.getByRole('button', { name: /^Passkey/ }).click();

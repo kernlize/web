@@ -1,20 +1,56 @@
 import type { IAccount } from 'applesauce-accounts';
-import { createSigport, type Sigport } from '@sigport/core';
+import { createSigport, type Adapter, type Sigport } from '@sigport/core';
 import { guest } from '@sigport/core/adapters/guest';
 import { remote, type RemoteOptions } from '@sigport/core/adapters/remote';
-import { OFFLINE_POOL } from './shared';
+import { OFFLINE_POOL, PREVIEW_OFFLINE, PREVIEW_WAITING, SIGN_IN_REASONS, pairingRelays } from './shared';
 import type { BootMode, StorageLike } from '../contract';
-import type { SignerModule } from './contract';
+import type { SignerContext, SignerModule } from './contract';
 import { ADAPTERS, APP, sigportSigner } from './sigport';
 import { KERNL_PARTS, KERNL_STRINGS, KERNL_VIEWS } from './sigport-skin';
 
 let shared: { storage: StorageLike; sigport: Sigport } | undefined;
+/** The screen the panel is drawn on, which names the relays a pairing code asks the signer to answer on. */
+let drawn: SignerContext | undefined;
 
-/** One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in through it. */
-function session(storage: StorageLike, mode: BootMode = 'live'): Sigport {
-  // The throwaway row is the preview's way in while previewing, in kernl's words.
-  const adapters = mode === 'preview' ? ADAPTERS.map((adapter) => (adapter.id === 'guest' ? guest({ label: 'Try the preview', note: 'Nothing leaves this tab', name: 'Preview identity' }) : adapter.id === 'remote' ? remote({ apps: false, pool: OFFLINE_POOL as unknown as NonNullable<RemoteOptions['pool']> }) : adapter)) : ADAPTERS;
-  if (shared?.storage !== storage) shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP() }) };
+/**
+ * sigport's remote signer, pairing the way kernl's own screen does: the code names the person's
+ * relays, read when the code is made, and nothing checks them first. The view names no relays, so
+ * sigport neither probes them nor draws a list of them. The preview's code goes through a pool that
+ * reaches no relay.
+ */
+export function kernlRemote(mode: BootMode, relays: () => readonly string[]): Adapter {
+  const make = (list: readonly string[]) => remote({ apps: false, relays: list, ...(mode === 'preview' ? { pool: OFFLINE_POOL as NonNullable<RemoteOptions['pool']> } : {}) });
+  const base = make([]);
+  return {
+    ...base,
+    view(app) {
+      const view = base.view(app);
+      return { ...view, pairing: { label: view.pairing.label, auto: view.pairing.auto, start: (context) => make(relays()).view(app).pairing.start(context) } };
+    },
+  };
+}
+
+/** The adapters a session signs in through: in the preview the throwaway row is the preview's way in, in kernl's words. */
+export function panelAdapters(mode: BootMode, relays: () => readonly string[]): Adapter[] {
+  return ADAPTERS.map((adapter) => {
+    if (adapter.id === 'remote') return kernlRemote(mode, relays);
+    if (adapter.id === 'guest' && mode === 'preview') return guest({ label: 'Try the preview', note: 'Nothing leaves this tab', name: 'Preview identity' });
+    return adapter;
+  });
+}
+
+/** What went wrong, in the words kernl's own screen uses. */
+export const panelMessages = (mode: BootMode): Readonly<Record<string, string>> => ({ ...SIGN_IN_REASONS, ...(mode === 'preview' ? { network: PREVIEW_OFFLINE } : {}) });
+
+/**
+ * One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in
+ * through it. A pairing code asks for the relays of the screen the panel was last drawn on.
+ */
+export function panelSession(storage: StorageLike, mode: BootMode): Sigport {
+  if (shared?.storage !== storage) {
+    const adapters = panelAdapters(mode, () => (drawn ? pairingRelays(drawn) : []));
+    shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP(), messages: panelMessages(mode) }) };
+  }
   return shared.sigport;
 }
 
@@ -25,14 +61,18 @@ function session(storage: StorageLike, mode: BootMode = 'live'): Sigport {
 export const sigportPanelSigner: SignerModule = {
   ...sigportSigner,
   id: 'sigport-panel',
-  accounts: (storage, mode) => session(storage, mode).manager,
+  accounts: (storage, mode) => panelSession(storage, mode).manager,
   screen(target, context, adopt) {
     let panel: HTMLElement | undefined;
+    // Closed before the element has loaded: nothing is drawn after the screen is gone.
+    let closed = false;
+    drawn = context;
     const signedIn = (event: Event): void => void adopt((event as CustomEvent<{ account: IAccount }>).detail.account);
     void import('@sigport/elements/define').then(() => {
+      if (closed) return;
       panel = Object.assign(document.createElement('sigport-signin'), {
         sigport: shared?.sigport,
-        strings: KERNL_STRINGS,
+        strings: context.mode === 'preview' ? { ...KERNL_STRINGS, waiting: PREVIEW_WAITING } : KERNL_STRINGS,
         hideApps: true,
         hideChevrons: true,
         hideFooter: true,
@@ -49,8 +89,10 @@ export const sigportPanelSigner: SignerModule = {
       if (!document.getElementById('sigport-kernl-skin')) document.head.append(Object.assign(document.createElement('style'), { id: 'sigport-kernl-skin', textContent: KERNL_PARTS }));
       panel.addEventListener('sigport-signin', signedIn);
       target.append(panel);
-      void context;
     });
-    return () => panel?.remove();
+    return () => {
+      closed = true;
+      panel?.remove();
+    };
   },
 };
