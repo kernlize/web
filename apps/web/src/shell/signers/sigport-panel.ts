@@ -1,8 +1,8 @@
 import type { IAccount } from 'applesauce-accounts';
-import { createSigport, type Adapter, type Sigport } from '@sigport/core';
+import { DEFAULT_MESSAGES, createSigport, type Adapter, type Sigport } from '@sigport/core';
 import { guest } from '@sigport/core/adapters/guest';
 import { remote, type RemoteOptions } from '@sigport/core/adapters/remote';
-import { OFFLINE_POOL, PREVIEW_OFFLINE, PREVIEW_WAITING, SIGN_IN_REASONS, pairingRelays } from './shared';
+import { OFFLINE_POOL, PREVIEW_WAITING, explainSignIn, pairingRelays } from './shared';
 import type { BootMode, StorageLike } from '../contract';
 import type { SignerContext, SignerModule } from './contract';
 import { ADAPTERS, APP, sigportSigner } from './sigport';
@@ -39,8 +39,11 @@ export function panelAdapters(mode: BootMode, relays: () => readonly string[]): 
   });
 }
 
-/** What went wrong, in the words kernl's own screen uses. */
-export const panelMessages = (mode: BootMode): Readonly<Record<string, string>> => ({ ...SIGN_IN_REASONS, ...(mode === 'preview' ? { network: PREVIEW_OFFLINE } : {}) });
+/** Every reason sigport can give, in the words kernl's own screen uses for it. */
+export function panelMessages(mode: BootMode): Readonly<Record<string, string>> {
+  const words = Object.fromEntries(Object.keys(DEFAULT_MESSAGES).map((code) => [code, explainSignIn(code, mode)]));
+  return { ...words, network: explainSignIn('relay timeout', mode), unknown: explainSignIn('unavailable:unknown', mode) };
+}
 
 /**
  * One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in

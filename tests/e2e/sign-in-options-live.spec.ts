@@ -50,12 +50,21 @@ async function passkeys(page: Page): Promise<void> {
   });
 }
 
+/**
+ * sigport's panel names its list after the screen's title and draws "Remembered identities" as no
+ * heading (sigport/sigport#31, 1 and 3), so these find them by place; the test that finds them by name
+ * is the one that waits on that issue.
+ */
+const PANEL = 'sigport-panel';
+const list = (page: Page, signer: string) => (signer === PANEL ? page.locator('sigport-signin [part~="list"]') : page.getByRole('list', { name: 'Ways to sign in' }));
+const remembered = (page: Page, signer: string) => (signer === PANEL ? page.getByText('Remembered identities', { exact: true }) : page.getByRole('heading', { name: 'Remembered identities' }));
+
 /** Each row's way in: kernl's screen names it `data-method`, sigport's panel `data-adapter` with its own ids for two of them. */
-const rows = (page: Page) => page.getByRole('list', { name: 'Ways to sign in' }).locator(':scope > li > button:is([data-method], [data-adapter])');
-const methods = async (page: Page): Promise<string[]> =>
-  rows(page).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-method') ?? ({ local: 'create', guest: 'look' } as Record<string, string>)[button.getAttribute('data-adapter') ?? ''] ?? button.getAttribute('data-adapter') ?? ''));
+const rows = (page: Page, signer: string) => list(page, signer).locator(':scope > li > button:is([data-method], [data-adapter])');
+const methods = async (page: Page, signer: string): Promise<string[]> =>
+  rows(page, signer).evaluateAll((buttons) => buttons.map((button) => button.getAttribute('data-method') ?? ({ local: 'create', guest: 'look' } as Record<string, string>)[button.getAttribute('data-adapter') ?? ''] ?? button.getAttribute('data-adapter') ?? ''));
 /** The first row is the one the browser's setup puts first. */
-const first = (page: Page, method: string) => expect.poll(async () => (await methods(page))[0]).toBe(method);
+const first = (page: Page, signer: string, method: string) => expect.poll(async () => (await methods(page, signer))[0]).toBe(method);
 
 /** WebAuthn refuses an IP address as the site a passkey belongs to, so the shell is opened by name. */
 function byName(baseURL: string | undefined, signer: string): string {
@@ -64,13 +73,21 @@ function byName(baseURL: string | undefined, signer: string): string {
   return url.href;
 }
 
-/** sigport's panel names its list after the screen's title and draws "Remembered identities" as no heading (sigport/sigport#31, 1 and 3). */
-const UNNAMED = "sigport/sigport#31: the panel's list and remembered identities are not found by their names yet";
-
 for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 'sigport-panel']) as const) {
   test.describe(`through the ${signer} signer`, () => {
-    // Every test but the preview's finds the list or the remembered identities by name.
-    test.beforeEach(({}, testInfo) => test.fail(signer === 'sigport-panel' && !testInfo.title.startsWith('the preview'), UNNAMED));
+    test('names its list and its remembered identities for whoever reads the page aloud', async ({ page }) => {
+      test.fail(signer === PANEL, "sigport/sigport#31, 1 and 3: the panel's list is named after the title, and its remembered identities have no heading");
+      await live(page);
+      await page.goto(`${base}/app/?signer=${signer}`);
+      await expect(page.getByRole('list', { name: 'Ways to sign in' })).toBeVisible();
+      await page.getByRole('button', { name: /^Create a local identity/ }).click();
+      await page.getByLabel(/^Password/).fill('correct horse battery');
+      await page.getByLabel('Repeat the password').fill('correct horse battery');
+      await page.getByRole('button', { name: 'Create and sign in' }).click();
+      await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+    });
     test('the preview offers itself and pairs with nobody', async ({ page }) => {
       await page.goto(`${base}/app/?preview=1&signer=${signer}`);
       await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
@@ -89,9 +106,9 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await installSignerExtension(page);
       await page.goto(`${base}/app/?signer=${signer}`);
       await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
-      await first(page, 'extension');
-      expect(await methods(page)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
-      await expect(rows(page).first()).toHaveClass(/top/);
+      await first(page, signer, 'extension');
+      expect(await methods(page, signer)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
+      await expect(rows(page, signer).first()).toHaveClass(/top/);
     });
 
     test('a wallet without an extension puts the wallet first and signs in through it', async ({ page }) => {
@@ -99,8 +116,8 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       const pubkey = await installOneKey(page);
       await installMetaMask(page);
       await page.goto(`${base}/app/?signer=${signer}`);
-      await first(page, 'onekey');
-      expect(await methods(page)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+      await first(page, signer, 'onekey');
+      expect(await methods(page, signer)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
       await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeDisabled();
       await expect(page.getByRole('link', { name: 'About Browser extension' })).toHaveAttribute('href', /07\.md$/);
 
@@ -117,8 +134,8 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await live(page);
       await passkeys(page);
       await page.goto(byName(baseURL, signer));
-      await first(page, 'passkey');
-      expect(await methods(page)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+      await first(page, signer, 'passkey');
+      expect(await methods(page, signer)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
 
       await page.getByRole('button', { name: /^Passkey/ }).click();
       await page.getByRole('button', { name: 'Make a new passkey' }).click();
@@ -127,7 +144,7 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       expect(stored).toEqual([expect.objectContaining({ type: 'passkey', signer: { credentialId: expect.any(String) } })]);
 
       await page.reload();
-      await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+      await expect(remembered(page, signer)).toBeVisible();
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
       const after = await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]') as Array<{ pubkey: string }>);
@@ -152,7 +169,7 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
 
       await page.reload();
-      await expect(page.getByRole('heading', { name: 'Remembered identities' })).toBeVisible();
+      await expect(remembered(page, signer)).toBeVisible();
       await expect(page.getByRole('button', { name: 'Open an applet' })).toHaveCount(0);
       await page.getByRole('button', { name: 'Sign in', exact: true }).click();
       await page.getByLabel('Password').fill('correct horse battery');

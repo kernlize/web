@@ -5,7 +5,7 @@ import { firstValueFrom, isObservable } from 'rxjs';
 import type { ShellKernl } from '../contract';
 import { loadSigner } from './index';
 import { kernlSigner } from './kernl';
-import { OFFLINE_PAIRING, OFFLINE_POOL, pairingRelays, throwawayName } from './shared';
+import { OFFLINE_PAIRING, OFFLINE_POOL, PREVIEW_OFFLINE, explainSignIn, pairingRelays, throwawayName } from './shared';
 import { act, connectWith, rowsOf, sigportPlan, sigportSigner } from './sigport';
 
 const PUBKEY = 'ab'.repeat(32);
@@ -38,6 +38,16 @@ describe('what both signers share', () => {
     expect(pairingRelays({ kernl: shell(), mode: 'live' })).toEqual(['wss://discovery.test']);
     expect(throwawayName({ kernl: shell(), mode: 'preview' })).toBe('Preview identity');
     expect(throwawayName({ kernl: shell(), mode: 'live' })).toBe('Just looking');
+  });
+
+  it("says what went wrong in the shell's words, never as a code", () => {
+    expect(explainSignIn(new Error('invalid:pairing-code'), 'live')).toMatch(/^That is not a pairing code/);
+    expect(explainSignIn('invalid:wallet-signature', 'live')).toBe('The wallet answered with something that does not check out.');
+    expect(explainSignIn(new Error('relay timeout'), 'preview')).toBe(PREVIEW_OFFLINE);
+    expect(explainSignIn(new Error('relay timeout'), 'live')).toBe('The signer did not answer. Check that it is open, then try again.');
+    expect(explainSignIn(new Error('invalid:password-short'), 'live')).toBe('That did not work. Check what you entered and try again.');
+    expect(explainSignIn(new Error('NIP-46 said no'), 'live')).toBe('That did not work. Check what you entered and try again.');
+    expect(explainSignIn(new Error('Use at least 12 characters.'), 'live')).toBe('Use at least 12 characters.');
   });
 
   it('reaches no relay in the preview', async () => {

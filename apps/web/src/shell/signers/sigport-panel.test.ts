@@ -88,8 +88,11 @@ describe("sigport's panel", () => {
 
   it("says what went wrong in kernl's words, and the preview's own when the network is needed", async () => {
     const { panelMessages } = await fresh();
-    expect(panelMessages('live')).toEqual(SIGN_IN_REASONS);
-    expect(panelMessages('preview')).toEqual({ ...SIGN_IN_REASONS, network: PREVIEW_OFFLINE });
+    expect(panelMessages('live')).toMatchObject(SIGN_IN_REASONS);
+    expect(panelMessages('live')).toMatchObject({ 'invalid:password-short': 'That did not work. Check what you entered and try again.', 'invalid:wallet-key': 'The wallet answered with something that does not check out.' });
+    expect(panelMessages('live').network).toBe('The signer did not answer. Check that it is open, then try again.');
+    expect(panelMessages('preview').network).toBe(PREVIEW_OFFLINE);
+    expect(panelMessages('live').unknown).toBe('That did not work. Check what you entered and try again.');
   });
 
   it('keeps one session per storage, whose manager is the kernel’s', async () => {

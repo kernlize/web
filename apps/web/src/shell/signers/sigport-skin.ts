@@ -40,6 +40,7 @@ sigport-signin.kernl::part(row-quiet) { background: transparent; border-color: v
 sigport-signin.kernl::part(row-dashed) { background: transparent; border: 1px dashed color-mix(in srgb, var(--accent) 55%, transparent); color: var(--ink); }
 sigport-signin.kernl::part(row-disabled) { opacity: 0.5; }
 sigport-signin.kernl::part(tile) { width: 2.125rem; height: 2.125rem; border-radius: 9px; background: var(--bg-raised); color: var(--ink-muted); }
+sigport-signin.kernl::part(tile-onekey), sigport-signin.kernl::part(tile-metamask), sigport-signin.kernl::part(tile-okx) { background: transparent; }
 sigport-signin.kernl::part(tile-passkey) { background: var(--ink); color: var(--bg); }
 sigport-signin.kernl::part(tile-guest) { background: var(--accent); color: var(--accent-ink); }
 sigport-signin.kernl::part(tile-remote) { background: color-mix(in srgb, #8e30eb 22%, var(--bg)); color: #c08af5; }

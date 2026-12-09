@@ -1,4 +1,6 @@
 import { NEVER } from 'rxjs';
+import type { BootMode } from '../contract';
+import { namesProtocol } from '../vocabulary';
 import type { SignerContext } from './contract';
 
 /** The shortest password a local identity takes. */
@@ -41,3 +43,17 @@ export const SIGN_IN_REASONS: Readonly<Record<string, string>> = {
   'unavailable:passkey-secret': 'This passkey cannot sign here. Try another one, or another way to sign in.',
   'unavailable:wallet-missing': 'The wallet is not in this browser any more.',
 };
+
+/** What went wrong, in the shell's words: a reason it knows, else plain words, never a code or the protocol's (D-006). */
+export function explainSignIn(reason: unknown, mode: BootMode): string {
+  const message = reason instanceof Error ? reason.message : String(reason);
+  const known = SIGN_IN_REASONS[message];
+  if (known) return known;
+  if (message.startsWith('invalid:wallet')) return 'The wallet answered with something that does not check out.';
+  const network = /pool|subscription|publish|relay|connect|timeout/i.test(message);
+  if (network && mode === 'preview') return PREVIEW_OFFLINE;
+  if (network) return 'The signer did not answer. Check that it is open, then try again.';
+  // Library errors can name the protocol, and a reason code is not words.
+  if (namesProtocol(message) || /^(denied|invalid|unavailable):/.test(message)) return 'That did not work. Check what you entered and try again.';
+  return message;
+}

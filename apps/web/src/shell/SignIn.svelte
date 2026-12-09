@@ -10,8 +10,7 @@
   import PairingCode from './PairingCode.svelte';
   import SignInOptions from './SignInOptions.svelte';
   import type { SignerModule } from './signers';
-  import { MIN_PASSWORD, PREVIEW_OFFLINE, PREVIEW_WAITING, SIGN_IN_REASONS } from './signers/shared';
-  import { namesProtocol } from './vocabulary';
+  import { MIN_PASSWORD, PREVIEW_WAITING, explainSignIn } from './signers/shared';
 
   const { kernl, mode, signer }: { kernl: ShellKernl; mode: BootMode; signer: SignerModule } = $props();
 
@@ -53,18 +52,7 @@
   };
   const labelOf = (account: IAccount): string => (account.metadata as { name?: string } | undefined)?.name ?? abbreviate(account.pubkey);
 
-  function explain(reason: unknown): string {
-    const message = reason instanceof Error ? reason.message : String(reason);
-    const known = SIGN_IN_REASONS[message];
-    if (known) return known;
-    if (message.startsWith('invalid:wallet')) return 'The wallet answered with something that does not check out.';
-    const network = /pool|subscription|publish|relay|connect|timeout/i.test(message);
-    if (network && mode === 'preview') return PREVIEW_OFFLINE;
-    if (network) return 'The signer did not answer. Check that it is open, then try again.';
-    // Library errors can name the protocol, and a reason code is not words; the user sees plain words (D-006).
-    if (namesProtocol(message) || /^(denied|invalid|unavailable):/.test(message)) return 'That did not work. Check what you entered and try again.';
-    return message;
-  }
+  const explain = (reason: unknown): string => explainSignIn(reason, mode);
 
   async function attempt(work: () => Promise<void>): Promise<void> {
     busy = true;
