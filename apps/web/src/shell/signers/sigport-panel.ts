@@ -1,6 +1,8 @@
 import type { IAccount } from 'applesauce-accounts';
 import { createSigport, type Sigport } from '@sigport/core';
 import { guest } from '@sigport/core/adapters/guest';
+import { remote, type RemoteOptions } from '@sigport/core/adapters/remote';
+import { OFFLINE_POOL } from './shared';
 import type { BootMode, StorageLike } from '../contract';
 import type { SignerModule } from './contract';
 import { ADAPTERS, APP, sigportSigner } from './sigport';
@@ -11,7 +13,7 @@ let shared: { storage: StorageLike; sigport: Sigport } | undefined;
 /** One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in through it. */
 function session(storage: StorageLike, mode: BootMode = 'live'): Sigport {
   // The throwaway row is the preview's way in while previewing, in kernl's words.
-  const adapters = mode === 'preview' ? ADAPTERS.map((adapter) => (adapter.id === 'guest' ? guest({ label: 'Try the preview', note: 'Nothing leaves this tab', name: 'Preview identity' }) : adapter)) : ADAPTERS;
+  const adapters = mode === 'preview' ? ADAPTERS.map((adapter) => (adapter.id === 'guest' ? guest({ label: 'Try the preview', note: 'Nothing leaves this tab', name: 'Preview identity' }) : adapter.id === 'remote' ? remote({ apps: false, pool: OFFLINE_POOL as unknown as NonNullable<RemoteOptions['pool']> }) : adapter)) : ADAPTERS;
   if (shared?.storage !== storage) shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP() }) };
   return shared.sigport;
 }
