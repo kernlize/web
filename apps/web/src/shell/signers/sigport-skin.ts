@@ -12,6 +12,19 @@ export const KERNL_STRINGS = {
   waiting: 'Waiting for the signer to accept…',
 } as const;
 
+/** kernl's words on each of sigport's views, by adapter id. */
+export const KERNL_VIEWS = {
+  remote: { title: 'Connect a remote signer', lede: '', fields: { code: { label: 'Pairing code from your signer app', placeholder: 'paste the code your signer shows' } } },
+  readonly: { title: 'Read-only', lede: '', fields: { person: { label: 'Identity', placeholder: 'Paste any form of it' } } },
+  local: {
+    title: 'Create a local identity',
+    lede: '',
+    note: 'The key is generated here and encrypted with this password. Lose the password and the identity is gone; nobody can reset it.',
+    fields: { password: { label: 'Password (at least 12 characters)' }, confirm: { label: 'Repeat the password' } },
+    actions: { create: 'Create and sign in' },
+  },
+} as const;
+
 /** kernl's sign-in card drawn through the panel's parts: the same rules and custom properties as the shell's own screen, so both themes follow. */
 export const KERNL_PARTS = `
 sigport-signin.kernl { --sigport-font: inherit; --sigport-mono: var(--font-mono); --sigport-ink: var(--ink); --sigport-muted: var(--ink-muted); --sigport-line: var(--line); --sigport-accent: var(--accent); --sigport-width: 34rem; }
@@ -29,6 +42,12 @@ sigport-signin.kernl::part(tile-passkey) { background: var(--ink); color: var(--
 sigport-signin.kernl::part(tile-guest) { background: var(--accent); color: var(--accent-ink); }
 sigport-signin.kernl::part(tile-remote) { background: color-mix(in srgb, #8e30eb 22%, var(--bg)); color: #c08af5; }
 sigport-signin.kernl::part(tile-extension) { background: #8e30eb; color: #fff; }
+sigport-signin.kernl::part(name) { font-weight: 700; }
+sigport-signin.kernl::part(note) { color: var(--ink-muted); }
+sigport-signin.kernl::part(toggle) { font-family: var(--font-mono); font-weight: 600; color: var(--ink); }
+sigport-signin.kernl::part(view-title) { font-size: 17px; font-weight: 700; margin: 0; }
+sigport-signin.kernl::part(label) { font-family: var(--font-mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-muted); }
+sigport-signin.kernl::part(view-note) { font-size: 17px; color: var(--ink-muted); }
 sigport-signin.kernl::part(item-toggle) { font-family: var(--font-mono); font-weight: 600; font-size: 14px; color: var(--ink); }
 sigport-signin.kernl::part(side) { border-color: var(--line-strong); background: transparent; }
 `;

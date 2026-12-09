@@ -146,11 +146,11 @@ importers:
         specifier: workspace:^
         version: link:../../packages/ui-model
       '@sigport/core':
-        specifier: ^0.1.0
-        version: 0.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
-      '@sigport/elements':
         specifier: ^0.1.1
         version: 0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)
+      '@sigport/elements':
+        specifier: ^0.1.2
+        version: 0.1.2(@capacitor/core@8.6.0)(typescript@5.9.3)
       applesauce-accounts:
         specifier: ^7.1.0
         version: 7.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
@@ -2633,11 +2633,11 @@ packages:
   '@sigport/apps@1.0.0':
     resolution: {integrity: sha512-nQfrVMdir9/AfBT5h1cexR6FLn6l0bSx1JKbVFPZtAXDRY9GIFFyh4IbAkDk8k0dkeFeV9MCqmMBwj/IFe07Kw==}
 
-  '@sigport/core@0.1.0':
-    resolution: {integrity: sha512-OgH/C39WVPLVNuvGA41jc1h+wnLDU3RUJuXoMh9mARf0CijOsWzlTQT4PZwmXLfyykP/QXD78dk9EiE0Z88low==}
+  '@sigport/core@0.1.1':
+    resolution: {integrity: sha512-B39JwiHx5Ga+fs8LBJCWGmSClAgHETl5KMC7QvVizvEUssqfD8DQVW8dfu58YYNQlpBqhH7qpIpbD0XGtGCjzg==}
 
-  '@sigport/elements@0.1.1':
-    resolution: {integrity: sha512-TF2ctEuMI2HZ0FofrWhVHGuoz1MTR9Qq8Kao0T5qGYgIIAiWGhCX4b/j6h5WZGBET9VwSvrv9ISrYbFC+/pXRA==}
+  '@sigport/elements@0.1.2':
+    resolution: {integrity: sha512-RVXW1Y+oamgjqqrlxqCzBKGwTOoe9D123kY+Mcbeu0Ce9IYX2B9YiQwIAxHiEc4f3348LMUSSdtkXA6aoxpD8Q==}
 
   '@silentbot1/nat-api@0.4.9':
     resolution: {integrity: sha512-Bm2Fr0sJyGr4B/XgKjQxjGe7Rzs/OlK91OIHsghObxhP3Y4j2y8o7Xjlledu/pxzFEIWaTbZIBSl8ABqoP/WhQ==}
@@ -7738,7 +7738,7 @@ snapshots:
 
   '@sigport/apps@1.0.0': {}
 
-  '@sigport/core@0.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)':
+  '@sigport/core@0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)':
     dependencies:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
@@ -7754,9 +7754,9 @@ snapshots:
       - nostr-wasm
       - typescript
 
-  '@sigport/elements@0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)':
+  '@sigport/elements@0.1.2(@capacitor/core@8.6.0)(typescript@5.9.3)':
     dependencies:
-      '@sigport/core': 0.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
+      '@sigport/core': 0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)
       applesauce-accounts: 7.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
       lit: 3.3.3
       uqr: 0.1.3

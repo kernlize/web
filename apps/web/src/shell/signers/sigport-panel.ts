@@ -4,7 +4,7 @@ import { guest } from '@sigport/core/adapters/guest';
 import type { BootMode, StorageLike } from '../contract';
 import type { SignerModule } from './contract';
 import { ADAPTERS, APP, sigportSigner } from './sigport';
-import { KERNL_PARTS, KERNL_STRINGS } from './sigport-skin';
+import { KERNL_PARTS, KERNL_STRINGS, KERNL_VIEWS } from './sigport-skin';
 
 let shared: { storage: StorageLike; sigport: Sigport } | undefined;
 
@@ -37,6 +37,10 @@ export const sigportPanelSigner: SignerModule = {
         sides: 'disabled',
         pasteFirst: true,
         manualPairing: true,
+        keepHeader: true,
+        back: 'actions',
+        viewNote: 'before',
+        views: KERNL_VIEWS,
         motion: 'none',
       });
       panel.className = 'kernl';
