@@ -1,5 +1,5 @@
 import { NostrConnectSigner } from 'applesauce-signers';
-import type { Booted, KernlHost } from './contract';
+import type { BootMode, Booted, KernlHost } from './contract';
 import type { SignerModule } from './signers/contract';
 import { openShellEventCache } from './event-cache';
 import { canReachPeers, createShellDownloads } from './downloads';
@@ -26,15 +26,15 @@ async function browserNotifications(): Promise<NotificationsOptions> {
  * nobody, so they work in every browser.
  */
 /** The signer's own account manager, when it restores identity types of its own; else the kernel makes one (D-089). */
-function signerAccounts(signer: SignerModule, host: KernlHost): { accounts?: ReturnType<NonNullable<SignerModule['accounts']>> } {
-  return signer.accounts ? { accounts: signer.accounts(host.storage) } : {};
+function signerAccounts(signer: SignerModule, host: KernlHost, mode: BootMode): { accounts?: ReturnType<NonNullable<SignerModule['accounts']>> } {
+  return signer.accounts ? { accounts: signer.accounts(host.storage, mode) } : {};
 }
 
 async function preview(host: KernlHost, theme: ShellTheme | undefined, signer: SignerModule): Promise<Booted> {
   const [preset, samples, notifications] = await Promise.all([import('@kernlize/preset'), import('./sample-applets').then((module) => module.loadSampleApplets()), browserNotifications()]);
   const downloads = createShellDownloads({ storage: host.storage, client: createPreviewTorrentClient(), open: (uri) => host.openLink(uri), inKernl: true });
   const parts = preset.previewPreset({ ...samples, torrent: downloads.torrent, scrolls: { engine: () => createShellScrollEngine() }, notifications, ...(theme ? { theme } : {}) });
-  const kernl = preset.createKernl({ ...parts.options(host), ...signerAccounts(signer, host), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS });
+  const kernl = preset.createKernl({ ...parts.options(host), ...signerAccounts(signer, host, 'preview'), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS });
   return { kernl, mode: 'preview', downloads, signer };
 }
 
@@ -48,7 +48,7 @@ async function live(host: KernlHost, theme: ShellTheme | undefined, signer: Sign
   // The settings form is the host's `settings.present` renderer, which the settings module draws through (D-067).
   const modules = preset.kernlPreset({ scrolls: { engine: () => createShellScrollEngine() }, eventCache: openShellEventCache, shortcuts: { reserved: SHELL_CHORDS }, torrent: downloads.torrent, notifications, ...(theme ? { theme } : {}) });
   const sessionCache = browserOutboxCache();
-  const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCache: sessionCache } : host, ...signerAccounts(signer, host), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS, modules });
+  const kernl = core.createKernl({ host: sessionCache ? { ...host, outboxCache: sessionCache } : host, ...signerAccounts(signer, host, 'live'), builtins: [MESSAGES_APPLET], notices: SHELL_NOTICE_KINDS, modules });
   NostrConnectSigner.pool = kernl.pool;
   return { kernl, mode: 'live', downloads, signer };
 }

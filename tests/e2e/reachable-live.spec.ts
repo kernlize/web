@@ -107,6 +107,33 @@ for (const size of WINDOWS) {
       }
     });
 
+    test("every part of sigport's panel is reachable, with remembered identities and every option showing", async ({ page }) => {
+      await live(page);
+      await installMetaMask(page);
+      await page.goto('/app/?signer=sigport-panel');
+      await expect(page.locator('section.signin')).toHaveAttribute('data-signer', 'sigport-panel');
+      await expect(page.getByRole('button', { name: /^Read-only/ })).toBeVisible();
+      await expectReachable(page, 'panel, first visit');
+      await createIdentity(page);
+      await page.reload();
+      // The panel's title for them is not a heading yet (sigport/sigport#31, 3).
+      await expect(page.getByText('Remembered identities', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: /Other sign-in options/ }).click();
+      await proof(page, `panel-${size.width}x${size.height}`);
+      await expectReachable(page, 'panel, remembered identity and other options');
+      const rows = page.locator('sigport-signin [part~="list"] > li');
+      await wheelReaches(page, page.locator('sigport-signin [part~="header"] .label').first(), rows.last());
+      for (const method of [/^Remote signer/, /^Create a local identity/]) {
+        await page.reload();
+        await page.getByRole('button', { name: method }).click();
+        await expectReachable(page, `panel, ${method.source} open`);
+      }
+      await page.getByRole('button', { name: 'Back' }).click();
+      await page.getByRole('button', { name: /^Remote signer/ }).click();
+      await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+      await expectReachable(page, 'panel, pairing');
+    });
+
     test('the desktop, the applets window and every Settings section are reachable', async ({ page }) => {
       await live(page);
       await page.goto('/app/');

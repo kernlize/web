@@ -146,8 +146,11 @@ importers:
         specifier: workspace:^
         version: link:../../packages/ui-model
       '@sigport/core':
-        specifier: ^0.1.0
-        version: 0.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
+        specifier: ^0.1.1
+        version: 0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)
+      '@sigport/elements':
+        specifier: ^0.1.2
+        version: 0.1.2(@capacitor/core@8.6.0)(typescript@5.9.3)
       applesauce-accounts:
         specifier: ^7.1.0
         version: 7.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
@@ -1824,6 +1827,12 @@ packages:
   '@kehto/wm@0.0.2':
     resolution: {integrity: sha512-8cjneY8paT9jcBRE/XX1oEA0pWtojkO9BESQ7UMTL9gIc+2zClXGLmY0HwdHMHMeZ3+c1sIcxsF08IHVwI3pDQ==}
 
+  '@lit-labs/ssr-dom-shim@1.6.0':
+    resolution: {integrity: sha512-VHb0ALPMTlgKjM6yIxxoQNnpKyUKLD04VzeQdsiXkMqkvYlAHxq9glGLmgbb889/1GsohSOAjvQYoiBppXFqrQ==}
+
+  '@lit/reactive-element@2.1.2':
+    resolution: {integrity: sha512-pbCDiVMnne1lYUIaYNN5wrwQXDtHaYtg7YEFPeW+hws6U47WeFvISGUWekPGKWOP1ygrs0ef0o1VJMk1exos5A==}
+
   '@manypkg/find-root@1.1.0':
     resolution: {integrity: sha512-mki5uBvhHzO8kYYix/WRy2WX8S3B5wdVSc9D6KcU5lQNglP2yt58/VfLuAK49glRXChosY8ap2oJ1qgma3GUVA==}
 
@@ -2624,8 +2633,11 @@ packages:
   '@sigport/apps@1.0.0':
     resolution: {integrity: sha512-nQfrVMdir9/AfBT5h1cexR6FLn6l0bSx1JKbVFPZtAXDRY9GIFFyh4IbAkDk8k0dkeFeV9MCqmMBwj/IFe07Kw==}
 
-  '@sigport/core@0.1.0':
-    resolution: {integrity: sha512-OgH/C39WVPLVNuvGA41jc1h+wnLDU3RUJuXoMh9mARf0CijOsWzlTQT4PZwmXLfyykP/QXD78dk9EiE0Z88low==}
+  '@sigport/core@0.1.1':
+    resolution: {integrity: sha512-B39JwiHx5Ga+fs8LBJCWGmSClAgHETl5KMC7QvVizvEUssqfD8DQVW8dfu58YYNQlpBqhH7qpIpbD0XGtGCjzg==}
+
+  '@sigport/elements@0.1.2':
+    resolution: {integrity: sha512-RVXW1Y+oamgjqqrlxqCzBKGwTOoe9D123kY+Mcbeu0Ce9IYX2B9YiQwIAxHiEc4f3348LMUSSdtkXA6aoxpD8Q==}
 
   '@silentbot1/nat-api@0.4.9':
     resolution: {integrity: sha512-Bm2Fr0sJyGr4B/XgKjQxjGe7Rzs/OlK91OIHsghObxhP3Y4j2y8o7Xjlledu/pxzFEIWaTbZIBSl8ABqoP/WhQ==}
@@ -2737,6 +2749,9 @@ packages:
 
   '@types/three@0.187.0':
     resolution: {integrity: sha512-v+vKNarUtk4n2QRZ4+CN5ygMM0ARUjXjIQl0R/unMUfmStFeVqGbgqarbrpoGTXRZoulSH16ePrVJVxPJEbMUA==}
+
+  '@types/trusted-types@2.0.7':
+    resolution: {integrity: sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==}
 
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
@@ -4318,6 +4333,15 @@ packages:
 
   linkify-it@5.0.2:
     resolution: {integrity: sha512-ONTm2jCMAVZjgQa/Fy1kScXsuOoF5NPTsoFBdE1KVIZ2vAh/r9+Bqo+0jINCBYnavTPQZz38QzFTme79ENoN3Q==}
+
+  lit-element@4.2.2:
+    resolution: {integrity: sha512-aFKhNToWxoyhkNDmWZwEva2SlQia+jfG0fjIWV//YeTaWrVnOxD89dPKfigCUspXFmjzOEUQpOkejH5Ly6sG0w==}
+
+  lit-html@3.3.3:
+    resolution: {integrity: sha512-el8M6jK2o3RXBnrSHX3ZKrsN8zEV63pSExTO1wYJz7QndGYZ8353e2a5PPX+qHe2aGayfnchQmkAojaWAREOIA==}
+
+  lit@3.3.3:
+    resolution: {integrity: sha512-fycuvZg/hkpozL00lm1pEJH5nN/lr9ZXd6mJI2HSN4+Bzc+LDNdEApJ6HFbPkdFNHLvOplIIuJvxkS4XUxqirw==}
 
   load-ip-set@3.0.2:
     resolution: {integrity: sha512-UD1GM3CLlkC3b0gAKIxd+6SFJb1WQttWyYhwvjdWjGpJKzu32HnaSMfWtUtVgRtFY+K5vgrvecuVQLRxx5Ojag==}
@@ -7085,6 +7109,12 @@ snapshots:
 
   '@kehto/wm@0.0.2': {}
 
+  '@lit-labs/ssr-dom-shim@1.6.0': {}
+
+  '@lit/reactive-element@2.1.2':
+    dependencies:
+      '@lit-labs/ssr-dom-shim': 1.6.0
+
   '@manypkg/find-root@1.1.0':
     dependencies:
       '@babel/runtime': 7.29.10
@@ -7708,7 +7738,7 @@ snapshots:
 
   '@sigport/apps@1.0.0': {}
 
-  '@sigport/core@0.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)':
+  '@sigport/core@0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)':
     dependencies:
       '@noble/curves': 2.4.0
       '@noble/hashes': 2.4.0
@@ -7719,6 +7749,17 @@ snapshots:
       applesauce-signers: 7.3.0(@capacitor/core@8.6.0)(typescript@5.9.3)
       nostr-tools: 2.26.1(typescript@5.9.3)
       rxjs: 7.8.2
+    transitivePeerDependencies:
+      - '@capacitor/core'
+      - nostr-wasm
+      - typescript
+
+  '@sigport/elements@0.1.2(@capacitor/core@8.6.0)(typescript@5.9.3)':
+    dependencies:
+      '@sigport/core': 0.1.1(@capacitor/core@8.6.0)(typescript@5.9.3)
+      applesauce-accounts: 7.1.0(@capacitor/core@8.6.0)(typescript@5.9.3)
+      lit: 3.3.3
+      uqr: 0.1.3
     transitivePeerDependencies:
       - '@capacitor/core'
       - nostr-wasm
@@ -7858,6 +7899,8 @@ snapshots:
       '@types/webxr': 0.5.24
       fflate: 0.8.3
       meshoptimizer: 1.1.1
+
+  '@types/trusted-types@2.0.7': {}
 
   '@types/unist@3.0.3': {}
 
@@ -9635,6 +9678,22 @@ snapshots:
   linkify-it@5.0.2:
     dependencies:
       uc.micro: 2.1.0
+
+  lit-element@4.2.2:
+    dependencies:
+      '@lit-labs/ssr-dom-shim': 1.6.0
+      '@lit/reactive-element': 2.1.2
+      lit-html: 3.3.3
+
+  lit-html@3.3.3:
+    dependencies:
+      '@types/trusted-types': 2.0.7
+
+  lit@3.3.3:
+    dependencies:
+      '@lit/reactive-element': 2.1.2
+      lit-element: 4.2.2
+      lit-html: 3.3.3
 
   load-ip-set@3.0.2:
     dependencies:

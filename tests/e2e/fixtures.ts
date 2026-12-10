@@ -77,7 +77,19 @@ export async function clippedBoxes(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const hides = (value: string) => value === 'hidden' || value === 'clip';
     const name = (element: Element) => `${element.tagName.toLowerCase()}${element.id ? `#${element.id}` : ''}${[...element.classList].map((c) => `.${c}`).join('')}`;
-    return [...document.querySelectorAll<HTMLElement>('.shell-root, .shell-root *')]
+    // Every box under the shell, inside open shadow roots too: a custom element's insides are on screen like any other.
+    const boxes: HTMLElement[] = [];
+    const walk = (root: ParentNode) => {
+      for (const element of root.querySelectorAll<HTMLElement>('*')) {
+        boxes.push(element);
+        if (element.shadowRoot) walk(element.shadowRoot);
+      }
+    };
+    for (const root of document.querySelectorAll<HTMLElement>('.shell-root')) {
+      boxes.push(root);
+      walk(root);
+    }
+    return boxes
       .filter((element) => element.getClientRects().length > 0 && element.clientHeight > 0 && element.clientWidth > 0)
       // A form field scrolls its own text with the caret; a screen-reader label is clipped to nothing on purpose.
       .filter((element) => !element.matches('input, textarea, select, .visually-hidden'))

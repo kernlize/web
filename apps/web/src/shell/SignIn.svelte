@@ -10,8 +10,7 @@
   import PairingCode from './PairingCode.svelte';
   import SignInOptions from './SignInOptions.svelte';
   import type { SignerModule } from './signers';
-  import { MIN_PASSWORD } from './signers/shared';
-  import { namesProtocol } from './vocabulary';
+  import { MIN_PASSWORD, PREVIEW_WAITING, explainSignIn } from './signers/shared';
 
   const { kernl, mode, signer }: { kernl: ShellKernl; mode: BootMode; signer: SignerModule } = $props();
 
@@ -53,29 +52,7 @@
   };
   const labelOf = (account: IAccount): string => (account.metadata as { name?: string } | undefined)?.name ?? abbreviate(account.pubkey);
 
-  /** The reasons a signer module gives, in the shell's words; one it does not know is said plainly (D-006). */
-  const REASONS: Readonly<Record<string, string>> = {
-    'invalid:person': 'That is not an identity. Paste one as it was shared with you, or as 64 letters and digits.',
-    'invalid:pairing-code': 'That is not a pairing code. Copy the whole code from your signer app and paste it again.',
-    'invalid:password-mismatch': 'The two passwords differ.',
-    'denied:passkey-cancelled': 'The passkey was not used.',
-    'denied:passkey-mismatch': 'That passkey belongs to a different identity.',
-    'unavailable:passkey-secret': 'This passkey cannot sign here. Try another one, or another way to sign in.',
-    'unavailable:wallet-missing': 'The wallet is not in this browser any more.',
-  };
-
-  function explain(reason: unknown): string {
-    const message = reason instanceof Error ? reason.message : String(reason);
-    const known = REASONS[message];
-    if (known) return known;
-    if (message.startsWith('invalid:wallet')) return 'The wallet answered with something that does not check out.';
-    const network = /pool|subscription|publish|relay|connect|timeout/i.test(message);
-    if (network && mode === 'preview') return 'This needs the network, which the preview never reaches.';
-    if (network) return 'The signer did not answer. Check that it is open, then try again.';
-    // Library errors can name the protocol, and a reason code is not words; the user sees plain words (D-006).
-    if (namesProtocol(message) || /^(denied|invalid|unavailable):/.test(message)) return 'That did not work. Check what you entered and try again.';
-    return message;
-  }
+  const explain = (reason: unknown): string => explainSignIn(reason, mode);
 
   async function attempt(work: () => Promise<void>): Promise<void> {
     busy = true;
@@ -163,6 +140,11 @@
   const remembered = $derived(accounts.value.filter((account) => account.type !== THROWAWAY_IDENTITY_TYPE));
 </script>
 
+{#if signer.screen}
+  <section class="signin" data-signer={signer.id}>
+    <div class="signer-screen" {@attach (target) => signer.screen?.(target, { kernl, mode }, adopt)}></div>
+  </section>
+{:else}
 <section class="signin" aria-labelledby="signin-title" data-signer={signer.id}>
   <div class="card">
     <p class="label">kernl</p>
@@ -222,7 +204,7 @@
           </form>
           {#if pairingCode}
             <PairingCode code={pairingCode} />
-            <p class="shell-muted">{mode === 'preview' ? 'The preview never reaches the network, so no signer can answer here.' : 'Waiting for the signer to accept…'}</p>
+            <p class="shell-muted">{mode === 'preview' ? PREVIEW_WAITING : 'Waiting for the signer to accept…'}</p>
           {/if}
         {:else if method === 'readonly'}
           <h3>Read-only</h3>
@@ -244,6 +226,7 @@
     {#if error}<p class="shell-error" role="alert">{error}</p>{/if}
   </div>
 </section>
+{/if}
 
 <style>
   /* The shell root hides overflow, so the screen is exactly its height and scrolls itself (D-084). */

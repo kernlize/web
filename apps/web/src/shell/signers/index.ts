@@ -32,6 +32,7 @@ export function signerIdFor(search: URLSearchParams, build: string | undefined =
 const LOADERS: Readonly<Record<SignerId, () => Promise<SignerModule>>> = {
   kernl: () => import('./kernl').then((module) => module.kernlSigner),
   sigport: () => import('./sigport').then((module) => module.sigportSigner),
+  'sigport-panel': () => import('./sigport-panel').then((module) => module.sigportPanelSigner),
 };
 
 /**

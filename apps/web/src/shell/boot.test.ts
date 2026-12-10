@@ -57,7 +57,7 @@ describe('boot', () => {
     const accounts = { kind: 'accounts' };
     const own: SignerModule = { ...signer, id: 'sigport', accounts: vi.fn(() => accounts as never) };
     const booted = await boot(host, new URLSearchParams(), undefined, own);
-    expect(own.accounts).toHaveBeenCalledWith(host.storage);
+    expect(own.accounts).toHaveBeenCalledWith(host.storage, 'live');
     expect(createKernl).toHaveBeenCalledWith(expect.objectContaining({ accounts }));
     expect(booted.signer).toBe(own);
   });

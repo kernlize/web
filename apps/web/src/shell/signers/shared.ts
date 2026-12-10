@@ -1,4 +1,6 @@
 import { NEVER } from 'rxjs';
+import type { BootMode } from '../contract';
+import { namesProtocol } from '../vocabulary';
 import type { SignerContext } from './contract';
 
 /** The shortest password a local identity takes. */
@@ -24,3 +26,34 @@ export const OFFLINE_POOL = { subscription: OFFLINE_PAIRING.subscriptionMethod, 
 
 /** What a throwaway identity is called (D-044). */
 export const throwawayName = (context: SignerContext): string => (context.mode === 'preview' ? 'Preview identity' : 'Just looking');
+
+/** What the preview says while its pairing code waits: nobody can answer it. */
+export const PREVIEW_WAITING = 'The preview never reaches the network, so no signer can answer here.';
+
+/** What the preview says when a way in needs the network. */
+export const PREVIEW_OFFLINE = 'This needs the network, which the preview never reaches.';
+
+/** The reasons a signer module gives, in the shell's words; one it does not know is said plainly (D-006). */
+export const SIGN_IN_REASONS: Readonly<Record<string, string>> = {
+  'invalid:person': 'That is not an identity. Paste one as it was shared with you, or as 64 letters and digits.',
+  'invalid:pairing-code': 'That is not a pairing code. Copy the whole code from your signer app and paste it again.',
+  'invalid:password-mismatch': 'The two passwords differ.',
+  'denied:passkey-cancelled': 'The passkey was not used.',
+  'denied:passkey-mismatch': 'That passkey belongs to a different identity.',
+  'unavailable:passkey-secret': 'This passkey cannot sign here. Try another one, or another way to sign in.',
+  'unavailable:wallet-missing': 'The wallet is not in this browser any more.',
+};
+
+/** What went wrong, in the shell's words: a reason it knows, else plain words, never a code or the protocol's (D-006). */
+export function explainSignIn(reason: unknown, mode: BootMode): string {
+  const message = reason instanceof Error ? reason.message : String(reason);
+  const known = SIGN_IN_REASONS[message];
+  if (known) return known;
+  if (message.startsWith('invalid:wallet')) return 'The wallet answered with something that does not check out.';
+  const network = /pool|subscription|publish|relay|connect|timeout/i.test(message);
+  if (network && mode === 'preview') return PREVIEW_OFFLINE;
+  if (network) return 'The signer did not answer. Check that it is open, then try again.';
+  // Library errors can name the protocol, and a reason code is not words.
+  if (namesProtocol(message) || /^(denied|invalid|unavailable):/.test(message)) return 'That did not work. Check what you entered and try again.';
+  return message;
+}

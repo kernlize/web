@@ -3,7 +3,7 @@ import type { SignInPlan } from '@kernlize/ui-model';
 import type { BootMode, ShellKernl, StorageLike } from '../contract';
 
 /** The signer modules the shell can sign in through (D-089). */
-export const SIGNER_IDS = ['kernl', 'sigport'] as const;
+export const SIGNER_IDS = ['kernl', 'sigport', 'sigport-panel'] as const;
 
 /** A signer module's name. */
 export type SignerId = (typeof SIGNER_IDS)[number];
@@ -50,8 +50,13 @@ export interface SignerSession {
 export interface SignerModule {
   readonly id: SignerId;
   /** The account manager the kernel restores and keeps identities with; the kernel's own when left out. */
-  accounts?(storage: StorageLike): AccountManager;
+  accounts?(storage: StorageLike, mode: BootMode): AccountManager;
   /** How a restored identity must be unlocked before it signs; `undefined` when it can sign as it is. */
   unlockOf(account: IAccount): SignerUnlock | undefined;
   open(context: SignerContext): SignerSession;
+  /**
+   * The signer's own sign-in screen, drawn into `target` in place of the shell's; each identity it
+   * signs in is handed to `adopt`. Returns what takes it down. Left out, the shell draws its own.
+   */
+  screen?(target: HTMLElement, context: SignerContext, adopt: (account: IAccount) => Promise<void>): () => void;
 }
