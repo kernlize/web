@@ -63,7 +63,7 @@ export default defineConfig({
       // Rune stores (`*.svelte.ts`) and Svelte components only run under the Svelte compiler; tests/e2e covers them in Playwright.
       exclude: ['packages/*/src/**/*.test.ts', 'packages/*/src/**/types.ts', 'packages/*/src/**/*.d.ts', 'apps/web/src/shell/**/*.test.ts', 'apps/web/src/shell/**/*.svelte.ts'],
       thresholds: { statements: 100, branches: 100, functions: 100, lines: 100 },
-      reporter: ['text-summary', 'json-summary'],
+      reporter: [['text', { skipFull: true }], 'text-summary', 'json-summary'],
     },
   },
 });
