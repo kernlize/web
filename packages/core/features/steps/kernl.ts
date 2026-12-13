@@ -423,6 +423,26 @@ export function mountFrame(world: CoreWorld): void {
 
 When('the shell mounts the plan into a fake frame', mountFrame);
 
+When('the shell tries to mount on a page without the frame policy', async (world: CoreWorld) => {
+  const state = k(world);
+  const { plan } = state;
+  if (!plan) throw new Error('plan first');
+  const frame = createFakeFrame({ missingPolicy: true });
+  state.frame = frame;
+  await attempt(world, () => state.kernl.mount(plan, frame));
+});
+
+When('the mounted applet loads with a child frame', (world: CoreWorld) => {
+  const { frame } = k(world);
+  if (!frame?.contentWindow) throw new Error('mount first');
+  Object.defineProperty(frame.contentWindow, 'length', { value: 1 });
+  frame.fireLoad();
+});
+
+Then('the frame never received the applet', (world: CoreWorld) => {
+  expect(k(world).frame?.srcdoc).toBe('');
+});
+
 Given('a mounted applet', async (world: CoreWorld) => {
   const { kernl } = k(world);
   k(world).summary = await kernl.resolve(kernl.decodePointer(`${vector(world).pubkey}:35129:chat`));

@@ -117,31 +117,31 @@ export function createFakePool(): FakePool {
 }
 
 /** A frame with the shape `mountApplet` needs, recording what the shell did to it. */
-export interface FakeFrame extends FrameLike {
+export type FakeFrame = FrameLike & {
   readonly attributes: Map<string, string>;
   removed: boolean;
   readonly listeners: Map<string, Array<(event: Event) => void>>;
   fireLoad(): void;
-  getAttribute?(name: string): string | null;
-}
+};
 
-export function createFakeFrame(options: { detached?: boolean; withGetAttribute?: boolean } = {}): FakeFrame {
+export function createFakeFrame(options: { detached?: boolean; withGetAttribute?: boolean; missingPolicy?: boolean } = {}): FakeFrame {
   const attributes = new Map<string, string>();
   const listeners = new Map<string, Array<(event: Event) => void>>();
   const win = {} as Window;
-  const frame: FakeFrame = {
+  const frame = {
+    ownerDocument: { querySelectorAll: () => options.missingPolicy ? [] : [{ content: "frame-src 'none'" }] },
     contentWindow: options.detached ? null : win,
     srcdoc: '',
     attributes,
     removed: false,
     listeners,
-    addEventListener(type, listener) {
+    addEventListener(type: string, listener: (event: Event) => void) {
       listeners.set(type, [...(listeners.get(type) ?? []), listener]);
     },
-    removeEventListener(type, listener) {
+    removeEventListener(type: string, listener: (event: Event) => void) {
       listeners.set(type, (listeners.get(type) ?? []).filter((entry) => entry !== listener));
     },
-    setAttribute(name, value) {
+    setAttribute(name: string, value: string) {
       attributes.set(name, value);
     },
     remove() {
@@ -151,7 +151,7 @@ export function createFakeFrame(options: { detached?: boolean; withGetAttribute?
       const current = [...(listeners.get('load') ?? [])];
       for (const listener of current) listener({ type: 'load' } as Event);
     },
-  };
+  } as unknown as FakeFrame;
   if (options.withGetAttribute) frame.getAttribute = (name) => attributes.get(name) ?? null;
   return frame;
 }

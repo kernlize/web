@@ -79,6 +79,7 @@ Feature: The shell host
       | w1     | second-hello      | Notes was stopped     | It tried to connect to the shell twice.              | applet | Reload it. If it repeats, the applet has a bug. |
       | w1     | invalid-hello     | Notes was stopped     | It connected to the shell the wrong way.             | applet | Reload it. If it repeats, the applet has a bug. |
       | w1     | second-load       | Notes was stopped     | It reloaded or left its own page.                    | applet | Reload it.                                      |
+      | w1     | nested-context    | Notes was stopped     | It opened another frame inside its window.          | applet | Reload it. If it repeats, the applet has a bug. |
       | w1     | port-closed       | Notes was stopped     | Its connection to the shell closed.                  |        | Reload it.                                      |
       | w1     | deferred-overflow | Notes was stopped     | It sent too much while waiting to be seen.           | applet | Reload it.                                      |
       | w9     | expired           | An applet was stopped | It was stopped for a reason the shell does not know. |        | Reload it.                                      |

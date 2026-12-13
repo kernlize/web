@@ -75,7 +75,7 @@
     "@kehto/nip": "^0.8.1",
     "@kehto/runtime": "^0.32.0",
     "@kehto/services": "^0.36.1",
-    "@kehto/shell": "^0.37.1",
+    "@kehto/shell": "^0.39.0",
     "@kehto/wm": "^0.0.2",
     "@kernlize/guard": "workspace:^",
     "@sqlite.org/sqlite-wasm": "3.54.1-build1",

@@ -28,6 +28,17 @@ Feature: Planning and mounting an applet
     When the shell tries to plan the mount in window "w1"
     Then the shell refused with "denied:nested-frame"
 
+  Scenario Outline: a connection hint is refused before the applet runs
+    Given a verified applet summary for "chat" with markup '<html><head><link rel="<hint>" href="https://example.org"></head></html>'
+    When the shell tries to plan the mount in window "w1"
+    Then the shell refused with "denied:resource-hint"
+
+    Examples:
+      | hint         |
+      | dns-prefetch |
+      | preconnect   |
+      | prerender    |
+
   Scenario: a srcdoc kehto shaped differently is refused rather than mounted unlocked
     When the insertion lock splices "<b>" into "a<i>c"
     Then the shell refused with "unavailable:frame-lock"

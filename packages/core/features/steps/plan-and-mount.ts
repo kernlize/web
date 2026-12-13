@@ -146,7 +146,7 @@ Then('the plan srcdoc CSP ends with {string}', (world: CoreWorld, directives: st
 
 Then("the plan srcdoc prelude is kehto's locked prelude", (world: CoreWorld) => {
   const { srcdoc, environment } = plan(world);
-  const locked = renderNappletNamespacePrelude({ domains: environment.capabilities.domains, experimental: { nestedContextLock: true } });
+  const locked = renderNappletNamespacePrelude({ domains: environment.capabilities.domains, experimental: { nestedContextLock: true, resourceHintLock: true } });
   expect(locked).not.toBe(renderNappletNamespacePrelude({ domains: environment.capabilities.domains }));
   expect(srcdoc).toContain(locked);
 });

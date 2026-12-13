@@ -46,6 +46,14 @@ afterEach(() => {
 const NOTIFIES = { system: expect.objectContaining({ permission: expect.any(Function) }), isPageVisible: expect.any(Function) };
 
 describe('boot', () => {
+  it.each(['preview=1', 'preview=0'])('refuses to start without the host frame policy (%s)', async (query) => {
+    const createKernl = vi.fn();
+    const { boot } = await bootWith({ createKernl });
+    vi.stubGlobal('document', { querySelectorAll: () => [] });
+    await expect(boot(host, new URLSearchParams(query), undefined, signer)).rejects.toThrow('Missing frame-src lock');
+    expect(createKernl).not.toHaveBeenCalled();
+  });
+
   it.each([{}, { createKernl: 'not a function' }])('says why, and starts nothing in its place, when the build has no live shell (%o)', async (core) => {
     const { boot } = await bootWith(core);
     await expect(boot(host, new URLSearchParams(), undefined, signer)).rejects.toThrow('This build has no live shell.');

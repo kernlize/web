@@ -72,6 +72,11 @@ async function live(host: KernlHost, theme: ShellTheme | undefined, signer: Sign
  * const booted = await boot(host, search, theme, await loadSigner(search));
  * ```
  */
-export function boot(host: KernlHost, search: URLSearchParams, theme: ShellTheme | undefined, signer: SignerModule): Promise<Booted> {
+export async function boot(host: KernlHost, search: URLSearchParams, theme: ShellTheme | undefined, signer: SignerModule): Promise<Booted> {
+  // Check before either shell can ask for consent or create an applet frame.
+  if (typeof document !== 'undefined') {
+    const { assertNappletFramePolicy } = await import('@kehto/shell');
+    assertNappletFramePolicy(document);
+  }
   return search.get('preview') === '1' ? preview(host, theme, signer) : live(host, theme, signer);
 }

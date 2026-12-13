@@ -181,6 +181,9 @@ test('an applet frame cannot reach the network on its own, directly or through a
   // `@kehto/shell` 0.37.1: a framework's own policy name no longer throws under `trusted-types default`, and its output still meets the lock.
   expect(results.ownPolicy).toEqual({ registered: 'registered', plain: 'rendered', frame: KEHTO_DENIED, restored: 'pinned' });
 
+  const hintDenied = 'threw TypeError: kehto: napplets may not add dns-prefetch, preconnect or prerender hints';
+  expect(results.hints.preconnect).toBe(hintDenied);
+  expect(results.hints.dnsPrefetch).toBe(hintDenied);
   expect(results.fetch).toMatch(/^failed/);
   expect(results.webSocket).not.toBe('opened');
   expect(results.rtcPeerConnection).toBe('undefined');

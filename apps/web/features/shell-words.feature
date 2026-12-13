@@ -36,6 +36,8 @@ Feature: Shell words
     And the shell explains the open failure "unavailable:somewhere else" as "The applet cannot be reached right now. Try again later."
     And the shell explains the open failure "denied:because" as "The shell refused to open this applet."
     And the shell explains the open failure "timeout" as "Looking up the applet took too long. Try again."
+    And the shell explains the thrown open failure "denied:frame-policy" as "This page cannot open applets safely."
+    And the shell explains the thrown open failure "denied:resource-hint" as "This applet asks the browser to contact a site before it opens."
     And the shell explains the thrown open failure "denied:blocked" as "You blocked this applet. Unblock it from its grants first."
 
   Scenario: a failure the shell has no reason for is said generically and flagged as unexpected

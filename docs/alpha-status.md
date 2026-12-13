@@ -84,7 +84,7 @@ One mitigation goes beyond kehto: `@kehto/shell` 0.30.0 ships `experimental.nest
 | `@kehto/firewall` | `^0.11.1` |
 | `@kehto/rate-limit` | `^0.2.0` |
 | `@kehto/runtime` | `^0.32.0` |
-| `@kehto/shell` | `^0.37.1` |
+| `@kehto/shell` | `^0.39.0` |
 | `@kehto/services` | `^0.36.1` |
 | `@kehto/nip` | `^0.8.1` |
 | `@kehto/wm` | `^0.0.2` |
