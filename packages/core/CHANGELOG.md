@@ -1,5 +1,20 @@
 # @kernlize/core
 
+## 0.33.0
+
+### Minor Changes
+
+- de25fae: Upgrade to `@kehto/shell` 0.39.0. Hosts must put `KERNL_FRAME_POLICY_META` in the page head before creating any iframe and pass the attached `HTMLIFrameElement` to `mount`. `FrameLike` now names that element. Without the policy, the kernel removes the frame and refuses the mount with `denied:frame-policy`.
+
+  The applet prelude locks native WebRTC before handoff. The bridge revokes an applet that holds a child frame. Remove `dns-prefetch`, `preconnect` and `prerender` links from applets before signing them, as planning now refuses them with `denied:resource-hint`.
+
+### Patch Changes
+
+- Updated dependencies [de25fae]
+  - @kernlize/kernel@0.12.0
+  - @kernlize/modules@0.8.3
+  - @kernlize/preset@0.7.2
+
 ## 0.32.3
 
 ### Patch Changes
