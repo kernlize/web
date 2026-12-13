@@ -1,5 +1,12 @@
 # @kernlize/modules
 
+## 0.8.3
+
+### Patch Changes
+
+- Updated dependencies [de25fae]
+  - @kernlize/kernel@0.12.0
+
 ## 0.8.2
 
 ### Patch Changes
