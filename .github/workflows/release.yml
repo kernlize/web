@@ -112,7 +112,7 @@ jobs:
         with:
           node-version: 24
       - id: registries
-        run: node scripts/check-unpublished.mjs
+        run: node scripts/check-unpublished.mjs --wait
       - if: steps.registries.outputs.pending == 'true'
         run: |
           echo "::error::A publish job reported success but a registry still lacks a version; see the list above."

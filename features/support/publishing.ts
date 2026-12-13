@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect } from 'vitest';
 import ts from 'typescript';
+import { checkRegistries } from '../../scripts/check-unpublished.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const slugs = ['bridges', 'core', 'guard', 'kernel', 'messaging', 'modules', 'preset', 'ui-model'];
@@ -77,4 +78,31 @@ Then("every kehto and napplet dependency is exempt from Deno's minimum dependenc
 Then("every other dependency keeps Deno's default minimum dependency age", () => {
   const { minimumDependencyAge } = json(join(root, '.jsr/deno.json'));
   expect(Object.keys(minimumDependencyAge)).toEqual(['exclude']);
+});
+
+interface RegistryWorld {
+  misses: number;
+  waits: number;
+  pending: number;
+}
+
+Given('npm lists the release after {int} missing answers and JSR lists it immediately', (world: RegistryWorld, misses: number) => {
+  world.misses = misses;
+  world.waits = 0;
+});
+
+When('the registry check allows {int} retries', async (world: RegistryWorld, retries: number) => {
+  const pkg = { name: '@kernlize/kernel', slug: 'kernel', version: '0.12.0' };
+  const published = new Set([pkg.version]);
+  const lookups = {
+    npm: async () => world.misses-- > 0 ? new Set<string>() : published,
+    jsr: async () => published,
+  };
+  const rows = await checkRegistries([pkg], lookups, retries, async () => { world.waits += 1; });
+  world.pending = rows.length;
+});
+
+Then('the check reports {int} missing versions after {int} waits', (world: RegistryWorld, pending: number, waits: number) => {
+  expect(world.pending).toBe(pending);
+  expect(world.waits).toBe(waits);
 });
