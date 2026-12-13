@@ -2,7 +2,7 @@ import { mkdtemp, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { expect, test } from 'vitest';
-import { JSR_REGISTRY, listPackages, NPM_REGISTRY, registryLookups, renderPending, unpublished } from './check-unpublished.mjs';
+import { checkRegistries, JSR_REGISTRY, listPackages, NPM_REGISTRY, registryLookups, renderPending, unpublished } from './check-unpublished.mjs';
 
 const packages = [
   { slug: 'core', name: '@kernlize/core', version: '0.6.0' },
@@ -39,6 +39,12 @@ test('a package the registry has never seen is null; any other failure is an err
   const { npm, jsr } = registryLookups(registry({ [`${NPM_REGISTRY}@kernlize%2Fguard`]: 404, [`${JSR_REGISTRY}@kernl/guard/meta.json`]: 503 }));
   expect(await npm(packages[1])).toBeNull();
   await expect(jsr(packages[1])).rejects.toThrow('answered HTTP 503');
+});
+
+test('a registry outage fails verification without waiting for publication', async () => {
+  const lookups = registryLookups(registry({ [`${NPM_REGISTRY}@kernlize%2Fcore`]: 503 }));
+  const wait = async () => { throw new Error('unexpected retry'); };
+  await expect(checkRegistries(packages, lookups, 10, wait)).rejects.toThrow('answered HTTP 503');
 });
 
 test('lists each version a registry is missing, with why', async () => {

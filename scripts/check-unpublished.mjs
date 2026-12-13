@@ -3,6 +3,7 @@
 // asked is an error, never an empty list, so an outage cannot look like "nothing to publish".
 import { appendFile, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 export const NPM_REGISTRY = 'https://registry.npmjs.org/';
@@ -84,9 +85,29 @@ export function renderPending(rows, count) {
   return [...lines, `${count} packages checked on npm and JSR: ${summary}`].join('\n');
 }
 
+/**
+ * Give newly published versions time to appear. Registry errors still fail immediately.
+ * @param {Awaited<ReturnType<typeof listPackages>>} packages Workspace versions.
+ * @param {ReturnType<typeof registryLookups>} lookups Registry clients.
+ * @param {number} retries Extra checks allowed after publishing.
+ * @param {(ms: number) => Promise<void>} wait Pause between checks.
+ * @returns {ReturnType<typeof unpublished>} Versions still missing after the last check.
+ * @example
+ * await checkRegistries(await listPackages('.'), registryLookups(), 10);
+ */
+export async function checkRegistries(packages, lookups, retries, wait = delay) {
+  let rows = await unpublished(packages, lookups);
+  for (let attempt = 1; rows.length && attempt <= retries; attempt += 1) {
+    console.log(`${rows.length} version(s) not visible yet. Retrying in 60 seconds (${attempt}/${retries}).`);
+    await wait(60_000);
+    rows = await unpublished(packages, lookups);
+  }
+  return rows;
+}
+
 async function main() {
   const packages = await listPackages(path.resolve(import.meta.dirname, '..'));
-  const rows = await unpublished(packages, registryLookups());
+  const rows = await checkRegistries(packages, registryLookups(), process.argv.includes('--wait') ? 10 : 0);
   process.stdout.write(`${renderPending(rows, packages.length)}\n`);
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `pending=${rows.length > 0}\n`);
 }

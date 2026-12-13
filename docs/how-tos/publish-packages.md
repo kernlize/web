@@ -45,7 +45,7 @@ pnpm check:unpublished                       # what a release would publish righ
 gh workflow run release.yml --ref main       # publish without waiting for a push
 ```
 
-The release first runs all gates and both artifact checks. Independent npm and JSR jobs publish only after validation passes. npm uses Changesets and pnpm packing, so `workspace:^` dependencies become ordinary npm ranges. JSR publishes the generated workspace in dependency order. A last job asks the registries again and fails if either still lacks a version. Concurrent release runs are serialized.
+The release first runs all gates and both artifact checks. Independent npm and JSR jobs publish only after validation passes. npm uses Changesets and pnpm packing, so `workspace:^` dependencies become ordinary npm ranges. JSR publishes the generated workspace in dependency order. The final job runs `node scripts/check-unpublished.mjs --wait`. If a version is missing, it checks again once a minute for up to ten retries. A version still missing after the last check fails the release. Registry errors fail immediately. Concurrent release runs are serialized.
 
 Both publishers skip versions already present, so a rerun at the same commit, or the next push to `main`, finishes whatever the last run left. Inspect both jobs before announcing a release. If an artifact itself was wrong, fix the source and create a new changeset; published versions are immutable. Reverting this migration before publishing is a normal Git revert; after publication, retain the registry names for existing consumers.
 
