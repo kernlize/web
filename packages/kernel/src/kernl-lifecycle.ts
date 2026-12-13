@@ -141,6 +141,28 @@ async function resolveShipped(context: LifecycleContext, id: string): Promise<Re
   return resolved;
 }
 
+function mountAdmitted(context: LifecycleContext, plan: MountPlan, frame: FrameLike, ended: (identity: AppletIdentity) => void): MountedApplet {
+  const { bridge, pipeline, admissions } = context;
+  try {
+    return mountApplet(plan, frame, {
+      bridge,
+      originRegistry,
+      guard: {
+        setVisibility(windowId, visibility) {
+          pipeline.setVisibility(windowId, visibility);
+          context.onVisibility(windowId, visibility);
+        },
+        forget: (windowId) => pipeline.forget(windowId),
+      },
+      onRevoked: (windowId, reason, details) => context.host.onRevoked(windowId, reason, details),
+    });
+  } catch (reason) {
+    admissions.discard(plan.windowId);
+    ended(plan.summary.identity);
+    throw reason;
+  }
+}
+
 /**
  * The applet lifecycle: `resolve` fetches and verifies (or loads an applet the host ships), `plan` narrows the
  * environment under the user's grants, puts the start to the firewall and installs the applet, `mount` performs the NIP-5D mount order
@@ -241,18 +263,7 @@ export function createAppletLifecycle(context: LifecycleContext): AppletLifecycl
       if (!admissions.isCurrent(plan.windowId)) throw new Error('denied:admission-expired');
       admissions.mounted(plan.windowId);
       planned.delete(plan.windowId);
-      const handle = mountApplet(plan, frame, {
-        bridge,
-        originRegistry,
-        guard: {
-          setVisibility(windowId, visibility) {
-            pipeline.setVisibility(windowId, visibility);
-            context.onVisibility(windowId, visibility);
-          },
-          forget: (windowId) => pipeline.forget(windowId),
-        },
-        onRevoked: (windowId, reason, details) => context.host.onRevoked(windowId, reason, details),
-      });
+      const handle = mountAdmitted(context, plan, frame, reviews.ended);
       handles.set(plan.windowId, handle);
       const narrowed = context.grants.changes$.subscribe((record) => {
         const reason = grantNarrowingReason(plan, record, context.grants.baselineDomains());

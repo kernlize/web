@@ -42,7 +42,7 @@
     "@kehto/rate-limit": "^0.2.0",
     "@kehto/runtime": "^0.32.0",
     "@kehto/services": "^0.36.1",
-    "@kehto/shell": "^0.37.1",
+    "@kehto/shell": "^0.39.0",
     "@kernlize/bridges": "workspace:^",
     "@kernlize/guard": "workspace:^",
     "@kernlize/messaging": "workspace:^",

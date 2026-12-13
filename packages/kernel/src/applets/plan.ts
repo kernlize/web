@@ -1,5 +1,6 @@
 import {
-  assertNappletHasNoFrame,
+  nappletMarkupHasFrame,
+  nappletMarkupHasResourceHint,
   prepareNappletSrcdoc,
   renderNappletCspMeta,
   renderNappletNamespacePrelude,
@@ -57,23 +58,8 @@ export function spliceOnce(text: string, find: string, replacement: string): str
   return `${text.slice(0, at)}${replacement}${text.slice(at + find.length)}`;
 }
 
-/** kehto's nested-context lock: Trusted Types directives in the CSP, the policy and factory pins in the prelude. */
-const NESTED_CONTEXT_LOCK: NappletExperimentalOptions = Object.freeze({ nestedContextLock: true });
-
-/**
- * Refuse verified markup that declares a nested frame, with kernl's stable
- * reason in place of kehto's message.
- *
- * @param html - Verified applet HTML.
- * @throws `Error('denied:nested-frame')` when kehto's scan finds a frame element.
- */
-function assertNoFrame(html: string): void {
-  try {
-    assertNappletHasNoFrame(html);
-  } catch {
-    throw new Error('denied:nested-frame');
-  }
-}
+// The low-level prelude renderer needs both flags explicitly to match prepareNappletSrcdoc.
+const REALM_LOCKS: NappletExperimentalOptions = Object.freeze({ nestedContextLock: true, resourceHintLock: true });
 
 /**
  * Insert kernl's insertion lock (D-014) immediately after the CSP meta and
@@ -123,8 +109,8 @@ function narrowEnvironment(environment: ShellEnvironment, domains: readonly stri
  * The environment is kehto's `resolveShellEnvironment`, so it is the live
  * domains narrowed by the host's `capabilities.resolveEnvironment` (kernl's
  * grants), and then by `domains` when the firewall admitted fewer. The CSP is the guard's zero-network profile, inserted first in
- * `<head>` by `prepareNappletSrcdoc` with kehto's nested-context lock enabled
- * (`experimental.nestedContextLock`): the policy gains kehto's Trusted Types
+ * `<head>` by `prepareNappletSrcdoc` with kehto's nested-context and resource-hint
+ * locks enabled: the policy gains kehto's Trusted Types
  * directives and the mandatory namespace prelude installs kehto's creation
  * lock. kernl's insertion lock follows the prelude. Markup that declares a
  * nested frame is refused by kehto's scan before any of that (D-014).
@@ -136,6 +122,7 @@ function narrowEnvironment(environment: ShellEnvironment, domains: readonly stri
  * @param options - Summary, verified HTML, adapter, guard profile and window id.
  * @returns A plan whose `srcdoc` is ready to assign.
  * @throws `Error('denied:nested-frame')` when the verified markup declares a frame element.
+ * @throws `Error('denied:resource-hint')` when the markup declares a connection hint.
  * @throws `Error('unavailable:frame-lock')` when kehto's head cannot be found to place the insertion lock.
  * @example
  * ```ts
@@ -145,13 +132,14 @@ function narrowEnvironment(environment: ShellEnvironment, domains: readonly stri
  */
 export function planMount(options: PlanMountOptions): MountPlan {
   const { summary } = options;
-  assertNoFrame(options.indexHtml);
+  if (nappletMarkupHasFrame(options.indexHtml)) throw new Error('denied:nested-frame');
+  if (nappletMarkupHasResourceHint(options.indexHtml)) throw new Error('denied:resource-hint');
   // The firewall admitted kehto's domains and the extension domains together; the plan holds only what it admitted (D-056).
   const live = narrowEnvironment(resolveAppletEnvironment(options.adapter, summary), options.domains);
   const domains = Object.freeze([...live.capabilities.domains, ...(options.extensions?.domains ?? [])]);
   // kehto reads a window's domains from the environment the host sets at mount, so an extension domain is admitted by being in it.
   const environment = Object.freeze({ capabilities: Object.freeze({ domains }), services: live.services });
-  const prelude: BoundPreludeOptions = { domains, experimental: NESTED_CONTEXT_LOCK, ...bindingsFor(options.extensions) };
+  const prelude: BoundPreludeOptions = { domains, experimental: REALM_LOCKS, ...bindingsFor(options.extensions) };
   const guardCsp = createAppletCsp(options.guardProfile);
   const csp: NappletCspOptions = { connectOrigins: guardCsp.connectOrigins, directives: guardCsp.directives as NappletCspDirectives };
   return {

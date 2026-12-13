@@ -24,6 +24,8 @@ deno add jsr:@kernl/kernel
 
 ## Compose a shell from the kernel
 
+Put `KERNL_FRAME_POLICY_META` in the host page's head before any scripts or frames. It sets `frame-src 'none'` for the whole page. Pass an attached, empty `HTMLIFrameElement` to `mount`. The kernel removes the frame and throws `denied:frame-policy` if it cannot verify that policy on the host document. See [the host page](../tutorials/build-a-shell.md#_2-write-the-page).
+
 `createKernel` composes the kernel with the modules a host lists and nothing else. Each module's api appears beside the kernel's members, typed by the list.
 
 ```ts

@@ -41,6 +41,7 @@ const STOPS: Readonly<Record<string, StopWords>> = {
   'second-hello': { words: 'It tried to connect to the shell twice.', by: 'applet', next: BUG },
   'invalid-hello': { words: 'It connected to the shell the wrong way.', by: 'applet', next: BUG },
   'second-load': { words: 'It reloaded or left its own page.', by: 'applet', next: AGAIN },
+  'nested-context': { words: 'It opened another frame inside its window.', by: 'applet', next: BUG },
   'port-closed': { words: 'Its connection to the shell closed.', next: AGAIN },
   'deferred-overflow': { words: 'It sent too much while waiting to be seen.', by: 'applet', next: AGAIN },
 };

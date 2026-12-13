@@ -111,17 +111,8 @@ export interface AppletStopDetails {
 
 export type AppletStatus = 'mounting' | 'running' | 'revoked' | 'closed';
 
-/** The structural subset of an iframe element `mountApplet` needs. Lets the core stay DOM-free in tests. */
-export interface FrameLike {
-  readonly contentWindow: Window | null;
-  /** Not read: the mount replaces the `sandbox` attribute through `setAttribute`, whatever tokens it held. */
-  sandbox?: unknown;
-  srcdoc: string;
-  addEventListener(type: 'load', listener: (event: Event) => void): void;
-  removeEventListener(type: 'load', listener: (event: Event) => void): void;
-  setAttribute(name: string, value: string): void;
-  remove(): void;
-}
+/** An attached iframe. Kehto observes the element and checks the frame policy on its owner document. */
+export type FrameLike = HTMLIFrameElement;
 
 /** A running applet as the host sees it. */
 export interface AppletHandle {

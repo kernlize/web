@@ -1,5 +1,5 @@
 import { BehaviorSubject } from 'rxjs';
-import { denyNappletControllerAccess, type OriginRegistry, type ShellBridge } from '@kehto/shell';
+import { assertNappletFramePolicy, denyNappletControllerAccess, type OriginRegistry, type ShellBridge } from '@kehto/shell';
 import type { WindowVisibility } from '@kernlize/guard';
 import type { AppletHandle, AppletStatus, AppletStopDetails, FrameLike, MountPlan } from '../types.js';
 import { permissionPrincipalFor } from '../firewall/permissions.js';
@@ -38,14 +38,16 @@ export interface MountedApplet extends AppletHandle {
   revoked(reason: string, details?: AppletStopDetails): void;
 }
 
-function hasGetAttribute(frame: FrameLike): frame is FrameLike & { getAttribute(name: string): string | null } {
-  return typeof (frame as { getAttribute?: unknown }).getAttribute === 'function';
-}
-
 function harden(frame: FrameLike): void {
+  try {
+    assertNappletFramePolicy(frame.ownerDocument);
+  } catch {
+    frame.remove();
+    throw new Error('denied:frame-policy');
+  }
   // The attribute is replaced, not added to: a token the host left on the frame, such as allow-same-origin, would widen the sandbox (AGENTS.md, security posture).
   frame.setAttribute('sandbox', 'allow-scripts');
-  if (hasGetAttribute(frame)) denyNappletControllerAccess(frame);
+  if (typeof frame.getAttribute === 'function') denyNappletControllerAccess(frame);
   else frame.setAttribute('allow', CONTROLLER_DENY_POLICY);
 }
 
@@ -61,9 +63,10 @@ function harden(frame: FrameLike): void {
  * frame is removed on every revocation reason; it is never reused.
  *
  * @param plan - The plan from {@link planMount}.
- * @param frame - An iframe, or any object with its shape, already in the DOM.
+ * @param frame - An empty iframe attached to a page with the frame policy in its head.
  * @param deps - Bridge, origin registry, guard hooks and the host's revocation callback.
  * @returns The running applet's handle.
+ * @throws `denied:frame-policy` when the host page does not forbid frame navigation.
  * @throws `invalid:frame-detached` when the frame has no `contentWindow`.
  * @example
  * ```ts

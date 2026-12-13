@@ -110,8 +110,8 @@ importers:
         specifier: ^0.36.1
         version: 0.36.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
       '@kehto/shell':
-        specifier: ^0.37.1
-        version: 0.37.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
+        specifier: ^0.39.0
+        version: 0.39.0(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
       '@kernlize/applet-messages':
         specifier: workspace:^
         version: link:../../applets/messages
@@ -271,8 +271,8 @@ importers:
         specifier: ^0.36.1
         version: 0.36.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
       '@kehto/shell':
-        specifier: ^0.37.1
-        version: 0.37.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
+        specifier: ^0.39.0
+        version: 0.39.0(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
       '@kehto/wm':
         specifier: ^0.0.2
         version: 0.0.2
@@ -371,8 +371,8 @@ importers:
         specifier: ^0.36.1
         version: 0.36.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
       '@kehto/shell':
-        specifier: ^0.37.1
-        version: 0.37.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
+        specifier: ^0.39.0
+        version: 0.39.0(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))
       '@kernlize/bridges':
         specifier: workspace:^
         version: link:../bridges
@@ -1817,8 +1817,8 @@ packages:
       nostr-tools:
         optional: true
 
-  '@kehto/shell@0.37.1':
-    resolution: {integrity: sha512-chXk91FQofLt5OusSHP6x4MIo8qRdoE3rqBONevNj1uv5pJrYQzzfJ3aPT7sZmhrbyqXBpV06+j7GChbodVcXQ==}
+  '@kehto/shell@0.39.0':
+    resolution: {integrity: sha512-HMdiPWUzBoCPW5wQOj7qGzhGDUs7ChkX2pQOr5YfPZYRmpQZvjVzlky1oNxweGYEcS4ud2RwEXNGDiJCAfvc8w==}
     peerDependencies:
       '@napplet/core': '>=0.32.0 <0.47.0'
       '@napplet/nap': '>=0.32.0 <0.46.0'
@@ -7099,7 +7099,7 @@ snapshots:
     optionalDependencies:
       nostr-tools: 2.26.1(typescript@5.9.3)
 
-  '@kehto/shell@0.37.1(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))':
+  '@kehto/shell@0.39.0(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))(nostr-tools@2.26.1(typescript@5.9.3))':
     dependencies:
       '@kehto/acl': 0.20.8(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))
       '@kehto/runtime': 0.32.0(@napplet/core@0.45.0)(@napplet/nap@0.45.0(typescript@5.9.3))

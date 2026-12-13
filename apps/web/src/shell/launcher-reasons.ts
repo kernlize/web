@@ -16,6 +16,8 @@ const ERRORS: Readonly<Record<string, string>> = {
   'invalid:artifact-hash': 'The copy of this applet that came with the shell is damaged. Reload the page and try again.',
   'denied:required-permissions': 'The shell did not grant a required permission, so the applet was not opened.',
   'denied:link-withdrawn': 'The applet that asked to open this link is no longer available.',
+  'denied:frame-policy': 'This page cannot open applets safely.',
+  'denied:resource-hint': 'This applet asks the browser to contact a site before it opens.',
   'denied:blocked': 'You blocked this applet. Unblock it from its grants first.',
   'denied:signed-out': 'Sign in to open applets.',
 };

@@ -230,6 +230,25 @@ Feature: The composed shell
     When the shell plans the summary
     Then the shell plan is for window "applet-2" with domains "shell,storage,inc,theme,keys"
 
+  Scenario: the bridge revokes an applet with a child frame on its first load
+    Given a kernl shell over that host and pool
+    And a mounted applet
+    When the mounted applet loads with a child frame
+    Then the host was told the window was revoked for "nested-context"
+    And the mounted frame was removed
+    And the shell has 0 applets
+
+  Scenario: a host without a frame policy cannot mount a plan or reuse its admission
+    Given a kernl shell over that host and pool
+    When the shell resolves the manifest address
+    And the shell plans the summary
+    And the shell tries to mount on a page without the frame policy
+    Then the shell refused with "denied:frame-policy"
+    And the mounted frame was removed
+    And the frame never received the applet
+    And the shell has 0 applets
+    And mounting the plan fails with "denied:admission-expired"
+
   Scenario: planning an applet that was never resolved is refused
     Given a kernl shell over that host and pool
     When the shell plans an unresolved summary
