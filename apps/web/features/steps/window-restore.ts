@@ -143,6 +143,7 @@ async function restore(world: RestoreWorld, catching: boolean): Promise<void> {
   let next = 0;
   const deps = {
     kernl: fakeKernl(world, () => `w${(next += 1)}`),
+    storage: storageOf(world),
     windows: {
       open: (plan: MountPlan, options?: { readonly focus?: boolean }) => {
         scratch.opened.push({ id: plan.windowId, title: plan.summary.title });
@@ -191,10 +192,6 @@ Then('the applet {string} is minimised', (world: RestoreWorld, name: string) => 
   const window = scratch.opened.find((entry) => entry.title === name);
   expect(window).toBeDefined();
   expect(scratch.minimised.has(window?.id ?? '')).toBe(true);
-});
-
-Then('the restore would try {string} again', (world: RestoreWorld, names: string) => {
-  expect(scratchOf(world).report?.missing.map((entry) => entry.title)).toEqual(names === '' ? [] : names.split(' and '));
 });
 
 Then('the person was told nothing about the restore', (world: RestoreWorld) => expect(scratchOf(world).problems).toEqual([]));

@@ -30,7 +30,7 @@
   import { UnreadMessages } from './unread-messages.svelte';
   import WindowLayer from './WindowLayer.svelte';
   import { panelWindowId, type WindowStack, type WindowStore } from './window-store.svelte';
-  import { readWindowSession, rememberedWindows, restoreWindows, writeWindowSession, type RememberedWindow } from './window-restore';
+  import { readWindowSession, rememberedWindows, restoreWindows, writeWindowSession } from './window-restore';
   import { panelToClose } from './windows';
 
   interface Props {
@@ -308,13 +308,11 @@
   /** A linked start is not a restored one: it opens the applet its link named, and what is open from there is what is remembered. */
   let restored = $state(askedForApplet);
   let restoring = false;
-  /** The windows this page could not open, kept in the session so the next page tries them again (D-090). */
-  let missing = $state.raw<readonly RememberedWindow[]>([]);
 
   $effect(() => {
     const open = windows.windows;
     if (!restored) return;
-    writeWindowSession(storage, [...rememberedWindows(open), ...missing]);
+    writeWindowSession(storage, rememberedWindows(open));
   });
 
   $effect(() => {
@@ -322,7 +320,7 @@
     if (askedForApplet || restoring) return;
     restoring = true;
     untrack(() => {
-      void restoreWindows(readWindowSession(storage), { kernl, windows, onproblem }).then((report) => (missing = report.missing)).finally(() => (restored = true));
+      void restoreWindows(readWindowSession(storage), { kernl, windows, storage, onproblem }).finally(() => (restored = true));
     });
   });
 </script>

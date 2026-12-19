@@ -113,6 +113,8 @@ export interface RestoreDeps {
     plan(summary: AppletSummary): Promise<MountPlan>;
     readonly grants: { get(identity: AppletIdentity): { readonly blocked: boolean } | undefined };
   };
+  /** The shell's storage: a window that did not open is written out of the session once the person is told about it. */
+  readonly storage: StorageLike;
   readonly windows: {
     open(plan: MountPlan, options?: { readonly focus?: boolean }): void;
     minimise(id: string): void;
@@ -130,8 +132,6 @@ export interface RestoreReport {
   readonly opened: readonly string[];
   /** The titles of the windows that did not, as they were remembered. */
   readonly failed: readonly string[];
-  /** What did not open, kept in the session so the next page tries again: a relay that was down is not the person closing a window. */
-  readonly missing: readonly RememberedWindow[];
 }
 
 /** `a`, `a and b`, or `a, b and c`. */
@@ -144,11 +144,13 @@ function nameList(names: readonly string[]): string {
  * Open the applet windows a previous page had open. Each address is resolved and planned again, so
  * a window comes back only when its applet can be fetched, its admission stands and its grants are
  * not withdrawn: the person's own start again, with the same questions they would be asked for it.
- * A blocked applet is left out silently, since the person asked for that. One restore runs one
- * window at a time, so the questions a plan raises are asked one after another.
+ * A blocked applet is left out silently, since the person asked for that. A window that could not
+ * be opened is named in one notice and written out of the session, so the person is told once
+ * rather than on every reload. One restore runs one window at a time, so the questions a plan
+ * raises are asked one after another.
  *
  * @param remembered - The windows to open, oldest first.
- * @param deps - The shell, the windows and where the account of a failure goes.
+ * @param deps - The shell, the windows, storage and where the account of a failure goes.
  * @returns Which windows opened again, and which did not.
  * @example
  * ```ts
@@ -160,7 +162,7 @@ export async function restoreWindows(remembered: readonly RememberedWindow[], de
   const warn = deps.warn ?? console.warn;
   const opened: { readonly id: string; readonly title: string; readonly minimised: boolean; readonly focused: boolean }[] = [];
   const failed: string[] = [];
-  const missing: RememberedWindow[] = [];
+  const dropped = new Set<RememberedWindow>();
   for (const entry of remembered.slice(0, MAX_REMEMBERED_WINDOWS)) {
     try {
       const summary = await deps.kernl.resolve(deps.kernl.decodePointer(entry.address));
@@ -171,7 +173,7 @@ export async function restoreWindows(remembered: readonly RememberedWindow[], de
     } catch (reason) {
       warn(`kernl: ${entry.address} could not be opened again`, reason);
       failed.push(entry.title);
-      missing.push(entry);
+      dropped.add(entry);
     }
   }
   // Minimised first, then focus: focusing shows a window, and one that was left minimised stays so.
@@ -179,7 +181,8 @@ export async function restoreWindows(remembered: readonly RememberedWindow[], de
   const front = opened.find((win) => win.focused && !win.minimised);
   if (front) deps.windows.focus(front.id);
   if (failed.length > 0) {
+    writeWindowSession(deps.storage, remembered.filter((entry) => !dropped.has(entry)));
     deps.onproblem('Some applets were not opened again', `${nameList(failed)} did not open again. Open ${failed.length === 1 ? 'it' : 'them'} from Open an applet.`);
   }
-  return { opened: opened.map((win) => win.title), failed, missing };
+  return { opened: opened.map((win) => win.title), failed };
 }

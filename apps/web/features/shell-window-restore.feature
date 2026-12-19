@@ -73,15 +73,16 @@ Feature: The windows a page reload opens again
     When the shell restores its windows
     Then the shell opened the applets "pulse"
     And the person was told once that "notes and profiles" were not opened again
-    And the restore would try "notes and profiles" again
+    And the shell has written down the windows "pulse"
 
-  Scenario: one applet that did not open is named in the singular
+  Scenario: one applet that did not open is named in the singular, and the session is emptied
     Given an empty shell storage for the window session
     And the applet "notes" cannot be reached again
     And the shell last left the windows "notes"
     When the shell restores its windows
     Then the shell opened the applets ""
     And the person was told once that "notes" were not opened again
+    And the shell has no window session stored
 
   Scenario: three applets that did not open are named in a list
     Given an empty shell storage for the window session
@@ -92,6 +93,7 @@ Feature: The windows a page reload opens again
     When the shell restores its windows
     Then the shell opened the applets ""
     And the person was told once that "notes, pulse and profiles" were not opened again
+    And the shell has no window session stored
 
   Scenario: a failure is left in the console when the shell has nowhere else to put it
     Given an empty shell storage for the window session
