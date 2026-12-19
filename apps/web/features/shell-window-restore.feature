@@ -16,6 +16,42 @@ Feature: The windows a page reload opens again
     And the applet "notes" has the person's attention
     And the person was told nothing about the restore
 
+  Scenario: the desktop says which applets it is reopening while it does
+    Given an empty shell storage for the window session
+    And the applet "notes" can be opened again
+    And the applet "pulse" can be opened again
+    And the shell last left the windows "notes focused, pulse"
+    When the shell restores its windows
+    Then the desktop said "Reopening notes and pulse…" while it restored
+    And the desktop said "Reopening pulse…" while it restored
+    And the desktop stopped saying it was reopening
+    And the person was told nothing about the restore
+
+  Scenario: one window is named while it reopens
+    Given an empty shell storage for the window session
+    And the applet "notes" can be opened again
+    And the shell last left the windows "notes"
+    When the shell restores its windows
+    Then the desktop said "Reopening notes…" while it restored
+    And the desktop stopped saying it was reopening
+
+  Scenario: more than two windows are counted while they reopen
+    Given an empty shell storage for the window session
+    And the applet "notes" can be opened again
+    And the applet "pulse" can be opened again
+    And the applet "profiles" can be opened again
+    And the shell last left the windows "notes, pulse, profiles"
+    When the shell restores its windows
+    Then the desktop said "Reopening 3 applets…" while it restored
+    And the desktop said "Reopening pulse and profiles…" while it restored
+    And the desktop stopped saying it was reopening
+
+  Scenario: with nothing remembered the desktop says nothing while it restores
+    Given an empty shell storage for the window session
+    When the shell restores its windows
+    Then the desktop said nothing while it restored
+    And the desktop stopped saying it was reopening
+
   Scenario: a minimised window comes back minimised
     Given an empty shell storage for the window session
     And the applet "notes" can be opened again

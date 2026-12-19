@@ -30,7 +30,7 @@
   import { UnreadMessages } from './unread-messages.svelte';
   import WindowLayer from './WindowLayer.svelte';
   import { panelWindowId, type WindowStack, type WindowStore } from './window-store.svelte';
-  import { readWindowSession, rememberedWindows, restoreWindows, writeWindowSession } from './window-restore';
+  import { readWindowSession, rememberedWindows, reopeningWords, restoreWindows, writeWindowSession } from './window-restore';
   import { panelToClose } from './windows';
 
   interface Props {
@@ -308,6 +308,8 @@
   /** A linked start is not a restored one: it opens the applet its link named, and what is open from there is what is remembered. */
   let restored = $state(askedForApplet);
   let restoring = false;
+  /** The titles still to be opened again, so the desktop says what it is reopening instead of offering an empty one. */
+  let reopening = $state.raw<readonly string[]>([]);
 
   $effect(() => {
     const open = windows.windows;
@@ -320,7 +322,7 @@
     if (askedForApplet || restoring) return;
     restoring = true;
     untrack(() => {
-      void restoreWindows(readWindowSession(storage), { kernl, windows, storage, onproblem }).finally(() => (restored = true));
+      void restoreWindows(readWindowSession(storage), { kernl, windows, storage, onproblem, onprogress: (pending) => (reopening = pending) }).finally(() => (restored = true));
     });
   });
 </script>
@@ -347,7 +349,11 @@
     </WindowLayer>
     <IframeLayer {kernl} {windows} />
 
-    {#if windows.listed.length === 0}
+    {#if reopening.length > 0}
+      <p class="reopening shell-muted" role="status">{reopeningWords(reopening)}</p>
+    {/if}
+
+    {#if windows.listed.length === 0 && reopening.length === 0}
       <div class="empty">
         <p class="shell-muted">No applets open. Press <kbd>Alt</kbd> + <kbd>/</kbd> or use the button above.</p>
         <button type="button" class="shell-button primary" onclick={() => openLauncher()}>Open an applet</button>
@@ -408,6 +414,23 @@
 
   .empty button {
     display: none;
+  }
+
+  .reopening {
+    position: absolute;
+    bottom: 1rem;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    padding: 0.45rem 0.9rem;
+    max-width: calc(100% - 2rem);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    font-size: 0.85rem;
+    text-align: center;
+    pointer-events: none;
+    z-index: 180;
   }
 
   /* A phone's empty workspace keeps one big launcher in the middle, and the bar leaves the

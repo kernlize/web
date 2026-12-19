@@ -2,7 +2,7 @@ import { expect } from 'vitest';
 import { Given, Then, When } from 'quickpickle';
 import type { AppletPointer, AppletSummary, MountPlan, StorageLike } from '../../src/shell/contract.ts';
 import { PREVIEW_STORAGE_PREFIX, scopedStorage } from '../../src/shell/host.ts';
-import { MAX_REMEMBERED_WINDOWS, forgetWindowSession, readWindowSession, rememberedWindows, restoreWindows, writeWindowSession, type RememberedWindow, type RestoreDeps, type SessionWindow } from '../../src/shell/window-restore.ts';
+import { MAX_REMEMBERED_WINDOWS, forgetWindowSession, readWindowSession, rememberedWindows, reopeningWords, restoreWindows, writeWindowSession, type RememberedWindow, type RestoreDeps, type SessionWindow } from '../../src/shell/window-restore.ts';
 
 /** How an applet answers when the shell tries to open it again. */
 type Outcome = 'opens' | 'unreachable' | 'refused';
@@ -21,6 +21,8 @@ interface RestoreScratch {
   readonly minimised: Set<string>;
   readonly problems: Array<{ title: string; body: string }>;
   readonly warnings: unknown[];
+  /** What the restore said was still to reopen, one entry per call, the last one empty. */
+  readonly pending: Array<readonly string[]>;
   focused: string | null;
   report: { opened: readonly string[]; failed: readonly string[] } | null;
 }
@@ -31,7 +33,7 @@ interface RestoreWorld {
 
 function scratchOf(world: RestoreWorld): RestoreScratch {
   if (world.restore) return world.restore;
-  const scratch: RestoreScratch = { items: new Map(), applets: new Map(), opened: [], minimised: new Set(), problems: [], warnings: [], focused: null, report: null };
+  const scratch: RestoreScratch = { items: new Map(), applets: new Map(), opened: [], minimised: new Set(), problems: [], warnings: [], pending: [], focused: null, report: null };
   world.restore = scratch;
   return scratch;
 }
@@ -153,6 +155,7 @@ async function restore(world: RestoreWorld, catching: boolean): Promise<void> {
       focus: (id: string) => void (scratch.focused = id),
     },
     onproblem: (title: string, body: string) => void scratch.problems.push({ title, body }),
+    onprogress: (pending: readonly string[]) => void scratch.pending.push([...pending]),
     ...(catching ? { warn: (_message: string, reason: unknown) => void scratch.warnings.push(reason) } : {}),
   };
   scratch.report = await restoreWindows(readWindowSession(storageOf(world)), deps);
@@ -192,6 +195,20 @@ Then('the applet {string} is minimised', (world: RestoreWorld, name: string) => 
   const window = scratch.opened.find((entry) => entry.title === name);
   expect(window).toBeDefined();
   expect(scratch.minimised.has(window?.id ?? '')).toBe(true);
+});
+
+/** The words the desktop showed while it restored, in order. */
+function reopeningSaid(world: RestoreWorld): readonly string[] {
+  return scratchOf(world).pending.map((titles) => reopeningWords(titles)).filter((words): words is string => words !== undefined);
+}
+
+Then('the desktop said {string} while it restored', (world: RestoreWorld, words: string) => expect(reopeningSaid(world)).toContain(words));
+
+Then('the desktop said nothing while it restored', (world: RestoreWorld) => expect(reopeningSaid(world)).toEqual([]));
+
+Then('the desktop stopped saying it was reopening', (world: RestoreWorld) => {
+  const { pending } = scratchOf(world);
+  expect(pending[pending.length - 1]).toEqual([]);
 });
 
 Then('the person was told nothing about the restore', (world: RestoreWorld) => expect(scratchOf(world).problems).toEqual([]));

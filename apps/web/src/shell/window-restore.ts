@@ -120,6 +120,8 @@ export interface RestoreDeps {
     minimise(id: string): void;
     focus(id: string): void;
   };
+  /** Say which windows are still to be tried, before the first attempt and after each one, so the desktop can say it is reopening them. */
+  readonly onprogress?: (pending: readonly string[]) => void;
   /** Say once, in one notice, which applets did not come back. */
   readonly onproblem: (title: string, body: string) => void;
   /** Where a reason the person cannot act on is left; the console by default. */
@@ -138,6 +140,24 @@ export interface RestoreReport {
 function nameList(names: readonly string[]): string {
   if (names.length <= 2) return names.join(' and ');
   return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * What the desktop says while it is opening remembered windows again, so an empty desktop is not
+ * mistaken for an empty session. Up to two windows are named; past that they are counted.
+ *
+ * @param titles - The titles of the windows still to be tried, in opening order.
+ * @returns The status line, or undefined when nothing is left to reopen.
+ * @example
+ * ```ts
+ * reopeningWords(['Notes', 'Pulse']); // 'Reopening Notes and Pulse…'
+ * reopeningWords([]); // undefined
+ * ```
+ */
+export function reopeningWords(titles: readonly string[]): string | undefined {
+  if (titles.length === 0) return undefined;
+  if (titles.length > 2) return `Reopening ${titles.length} applets…`;
+  return `Reopening ${nameList(titles)}…`;
 }
 
 /**
@@ -163,18 +183,23 @@ export async function restoreWindows(remembered: readonly RememberedWindow[], de
   const opened: { readonly id: string; readonly title: string; readonly minimised: boolean; readonly focused: boolean }[] = [];
   const failed: string[] = [];
   const dropped = new Set<RememberedWindow>();
-  for (const entry of remembered.slice(0, MAX_REMEMBERED_WINDOWS)) {
+  const entries = remembered.slice(0, MAX_REMEMBERED_WINDOWS);
+  const pendingTitles = (rest: readonly RememberedWindow[]): readonly string[] => rest.map((entry) => entry.title);
+  deps.onprogress?.(pendingTitles(entries));
+  for (const [index, entry] of entries.entries()) {
     try {
       const summary = await deps.kernl.resolve(deps.kernl.decodePointer(entry.address));
-      if (deps.kernl.grants.get(summary.identity)?.blocked) continue;
-      const plan = await deps.kernl.plan(summary);
-      deps.windows.open(plan, { focus: false });
-      opened.push({ id: plan.windowId, title: summary.title, minimised: entry.minimised, focused: entry.focused });
+      if (!deps.kernl.grants.get(summary.identity)?.blocked) {
+        const plan = await deps.kernl.plan(summary);
+        deps.windows.open(plan, { focus: false });
+        opened.push({ id: plan.windowId, title: summary.title, minimised: entry.minimised, focused: entry.focused });
+      }
     } catch (reason) {
       warn(`kernl: ${entry.address} could not be opened again`, reason);
       failed.push(entry.title);
       dropped.add(entry);
     }
+    deps.onprogress?.(pendingTitles(entries.slice(index + 1)));
   }
   // Minimised first, then focus: focusing shows a window, and one that was left minimised stays so.
   for (const win of opened) if (win.minimised) deps.windows.minimise(win.id);
