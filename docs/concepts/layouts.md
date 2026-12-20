@@ -100,7 +100,7 @@ This matters beyond layout. The guard holds a hidden window's requests until it 
 The shell app decides its window management in one file, `apps/web/src/shell/windows.ts`:
 
 - `createShellLayouts()` is kernl's five layouts with 8 px between windows and none at the desktop edge. The bar's layout control steps through them in order.
-- `createShellWindowManager(storage)` is `createWindowManager` with those layouts, starting in the layout stored under `kernl:layout:v1` and storing the next choice there ([Persistence](./persistence.md)).
+- `createShellWindowManager(storage)` is `createWindowManager` with those layouts, starting in the layout stored under `kernl:layout:v1` or in `stacked` when none was chosen (`DEFAULT_SHELL_LAYOUT`), and storing the next choice there ([Persistence](./persistence.md), [D-095](../decisions.md#d-095)).
 
 The rest of the shell knows the manager only through the `WindowManager` interface: `WindowStore` keeps which applet is in which window and passes the person's actions on, and the components draw what the manager publishes. To add or change a layout, see [Change the shell's layout](../how-tos/change-the-shells-layout.md); to replace the manager, see [Write your own window manager](../how-tos/write-a-window-manager.md).
 

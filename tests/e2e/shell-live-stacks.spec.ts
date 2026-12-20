@@ -197,6 +197,70 @@ test('a stack’s address opens the stack itself, with only its publisher’s en
   await expect(await installedInYours(page)).toHaveText(['Notes', 'Profiles']);
 });
 
+// A stack's link shows what is being looked up before its review lands: the stack, its count, and each
+// applet as its lookup settles, while the relay holds the manifests back.
+test('a stack’s link shows a detailed loading screen as its applets are checked, then its review', async ({ page }) => {
+  const notes = signApplet({ servers: [BLOBS], title: 'Notes', requires: [], optional: [] });
+  const profiles = signApplet({ servers: [BLOBS], title: 'Profiles', requires: [], optional: [], html: '<!doctype html><title>Profiles</title>' });
+  const members = [notes, profiles].map(({ pubkey }) => `35129:${pubkey}:feed`);
+  const stack = finalizeEvent({
+    kind: 30267,
+    created_at: 1_790_000_000,
+    content: '',
+    tags: [['d', 'basics'], ['title', 'Basics'], ['description', 'A starter set.'], ...members.map((address) => ['a', address, RELAY]), ['start', members[0]!]],
+  }, generateSecretKey());
+  const manifests = [notes.event, profiles.event];
+  const pending: (() => void)[] = [];
+  await page.routeWebSocket(/^wss:\/\//, (socket) => {
+    socket.onMessage((raw) => {
+      const [verb, id, ...filters] = JSON.parse(String(raw)) as [string, string, ...Filter[]];
+      if (verb !== 'REQ') return;
+      const onRelay = new URL(socket.url()).hostname === RELAY_HOST;
+      const reply = (events: readonly (typeof manifests)[number][]): void => {
+        if (onRelay) for (const event of events) if (matchFilters(filters, event)) socket.send(JSON.stringify(['EVENT', id, event]));
+        socket.send(JSON.stringify(['EOSE', id]));
+      };
+      if (filters.some((filter) => filter.kinds?.includes(35129))) {
+        if (onRelay) pending.push(() => reply(manifests));
+        else reply([]);
+        return;
+      }
+      reply(filters.some((filter) => filter.kinds?.includes(30267)) ? [stack] : []);
+    });
+  });
+  await page.route(`${BLOBS}/**`, (route) => {
+    const wanted = [notes, profiles].find(({ hash }) => route.request().url().endsWith(`/${hash}`)) ?? notes;
+    return route.fulfill({ body: wanted.html, headers: { 'access-control-allow-origin': '*' } });
+  });
+  const releaseNext = async (): Promise<void> => {
+    await expect.poll(() => pending.length).toBeGreaterThan(0);
+    pending.shift()?.();
+  };
+  await installSignerExtension(page);
+  await page.goto(`/app/?open=${encodeURIComponent(`30267:${stack.pubkey}:basics`)}`);
+  await page.getByRole('button', { name: /^Browser extension/ }).click();
+
+  const opening = page.getByRole('region', { name: 'Opening from a link' });
+  const bar = opening.getByRole('progressbar', { name: "Checking the stack's applets" });
+  await expect(opening).toBeVisible();
+  await expect(opening).toContainText('Looking up the applets in Basics');
+  await expect(opening).toContainText('A starter set.');
+  await expect(opening).toContainText('2 applets · 1 opens · 0 of 2 checked');
+  await expect(opening.getByRole('list', { name: 'Applets in Basics' }).getByRole('listitem')).toHaveCount(2);
+  await expect(opening).toContainText('Checking applet 1 of 2…');
+  await expect(bar).toHaveAttribute('aria-valuenow', '0');
+
+  await releaseNext();
+  await expect(bar).toHaveAttribute('aria-valuenow', '1');
+  await expect(opening).toContainText('Notes');
+  await expect(opening).toContainText('1 of 2 checked');
+  await expect(opening).toContainText('Checking applet 2 of 2…');
+
+  await releaseNext();
+  await expect(page.getByRole('article')).toContainText('1 applet in Basics: Notes.');
+  await expect(opening).toHaveCount(0);
+});
+
 // A link is not consent: following one resolves the stack and shows its review, and backing out leaves
 // Yours, and the intent handlers, exactly as they were.
 test('backing out of a stack’s address installs nothing', async ({ page }) => {

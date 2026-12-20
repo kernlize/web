@@ -10,11 +10,13 @@
   import StackBrowser from './StackBrowser.svelte';
   import { stackMembers, startingStackChoices, type StackChoices, type StackGrantMember } from './stack-grants';
   import type { GrantChoices } from '@kernlize/ui-model';
-  import { installStack, missedWords, openStack, resolveStack } from './stack-opening';
+  import { installStack, missedWords, openStack, resolveStack, type StackLookupProgress } from './stack-opening';
   import { entryPointsOf, isStackPointer, stackPointerOf, type StackAddress } from './stack-link';
   import StackReview from './StackReview.svelte';
   import StoreBrowser from './StoreBrowser.svelte';
   import ScrollBrowser from './ScrollBrowser.svelte';
+  import OpenLoading from './OpenLoading.svelte';
+  import { openLinkTarget, readOpenLink, type OpenLinkTarget } from './open-link';
   import type { WindowStack } from './window-store.svelte';
 
   interface Props {
@@ -50,6 +52,20 @@
   let recent = $state.raw<readonly RecentApplet[]>(readRecent(storage));
   // Whose applets the store shows, after their name was clicked in a listing or under Authors.
   let author = $state<string | null>(null);
+
+  interface OpeningState {
+    readonly target: OpenLinkTarget;
+    readonly stack?: AppletStack | undefined;
+    readonly looked: readonly StackLookupProgress[];
+  }
+
+  function openingOf(address: string): OpeningState | null {
+    const target = readOpenLink(address, (input) => kernl.decodePointer(input));
+    return target ? { target, looked: [] } : null;
+  }
+
+  /** The detailed loading screen a `?open=` link shows while its lookup runs (D-096). */
+  let opening = $state.raw<OpeningState | null>(initialAddress ? openingOf(initialAddress) : null);
   const showAuthor = (pubkey: string): void => {
     info = null;
     error = null;
@@ -71,20 +87,23 @@
     }
   }
 
-  async function resolve(target: string): Promise<void> {
+  async function resolve(target: string, fromLink = false): Promise<void> {
     const address = target.trim();
     let pointer: AppletPointer;
     try {
       pointer = kernl.decodePointer(address);
     } catch (reason) {
+      opening = null;
       error = explainOpenFailure(reason);
       return;
     }
-    if (isStackPointer(pointer)) {
-      await openStackAddress(pointer);
-      return;
+    if (fromLink) opening = { target: openLinkTarget(pointer), looked: [] };
+    try {
+      if (isStackPointer(pointer)) await openStackAddress(pointer);
+      else await look(pointer, address);
+    } finally {
+      if (fromLink) opening = null;
     }
-    await look(pointer, address);
   }
 
   /**
@@ -104,7 +123,10 @@
         error = explainOpenFailure('unavailable:stack');
         return;
       }
-      await reviewStack(stack, entryPointsOf(stack), true);
+      if (opening) opening = { ...opening, stack };
+      await reviewStack(stack, entryPointsOf(stack), true, (step) => {
+        if (opening) opening = { ...opening, looked: [...opening.looked, step] };
+      });
     } catch (reason) {
       error = explainOpenFailure(reason);
     } finally {
@@ -131,14 +153,14 @@
    * the tab is installed at once; one that arrived in a link holds its installs until the person
    * confirms, so backing out of a link leaves Yours, and the intent handlers, as they were.
    */
-  async function reviewStack(stack: AppletStack, chosen: readonly StackMember[], holds: boolean): Promise<void> {
+  async function reviewStack(stack: AppletStack, chosen: readonly StackMember[], holds: boolean, onprogress?: (step: StackLookupProgress) => void): Promise<void> {
     review = null;
     info = null;
     error = null;
     busy = true;
     openingStack = chosen.length > 0 ? stack.id : null;
     try {
-      const { found, missed } = await resolveStack(kernl, stack);
+      const { found, missed } = await resolveStack(kernl, stack, onprogress);
       if (found.length === 0) {
         error = missedWords({ opened: 0, missed }, stack) ?? null;
         return;
@@ -205,12 +227,14 @@
   }
 
   $effect(() => {
-    if (initialAddress) void resolve(initialAddress);
+    if (initialAddress) void resolve(initialAddress, true);
   });
 </script>
 
 <div class="launcher">
-  {#if pending}
+  {#if opening}
+    <OpenLoading {kernl} target={opening.target} stack={opening.stack} looked={opening.looked} />
+  {:else if pending}
     <StackReview
       stack={pending.stack}
       members={pending.members}

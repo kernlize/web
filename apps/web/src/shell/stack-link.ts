@@ -2,7 +2,7 @@ import { STACK_KIND, type StackPointer } from '@kernlize/modules/stacks';
 import type { AppletPointer, AppletStack, StackMember } from './contract';
 
 /** An address that names a stack: the one shape {@link isStackPointer} narrows to. */
-export type StackAddress = Extract<AppletPointer, { kind: 'address' }>;
+export type StackAddress = Extract<AppletPointer, { kind: 'address' }> & { readonly eventKind: typeof STACK_KIND };
 
 /**
  * Whether a decoded address names a stack rather than an applet.

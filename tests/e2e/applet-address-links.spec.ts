@@ -82,6 +82,8 @@ test('applet addresses stay internal and review verified permissions before inst
   expect(await targetRecords(page, target.pubkey, target.hash)).toEqual({ installed: true, grants: true });
   expect(context.pages()).toEqual([page]);
 
+  // In Stacked the newer window covers the first; bring the asking applet back before pressing its button.
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Toy Rocket' }).click();
   await frame.getByRole('button', { name: 'Stats' }).click();
   await question.getByRole('button', { name: 'Look up applet' }).click();
   await expect(review.getByRole('heading', { name: 'Toy Rocket wants to open Routstr Stats' })).toBeVisible();

@@ -14,23 +14,27 @@ export const TITLE_BAR_HEIGHT = 36;
 /** Ids an earlier build stored under `LAYOUT_KEY`, and what each is called now. */
 const RENAMED_LAYOUTS: Readonly<Record<string, string>> = { tiled: 'dwindle' };
 
+/** The layout the shell starts in when the person has not chosen one (D-095). */
+export const DEFAULT_SHELL_LAYOUT = 'stacked';
+
 /** The layouts the bar's layout control steps through: kernl's defaults, with 8 px between windows and none at the desktop edge. */
 export function createShellLayouts(): LayoutRegistry {
   return createDefaultLayouts({ gap: 8, margin: 0 });
 }
 
-/** The layout the person last chose, by its current id. */
+/** The layout the person last chose, by its current id; an id no longer offered reads as none. */
 export function rememberedLayout(storage: StorageLike): string | undefined {
   const stored = storage.getItem(LAYOUT_KEY);
   if (stored === null) return undefined;
-  return RENAMED_LAYOUTS[stored] ?? stored;
+  const id = RENAMED_LAYOUTS[stored] ?? stored;
+  return createShellLayouts().get(id) ? id : undefined;
 }
 
-/** The shell's window manager: kernl's own, starting in the remembered layout and remembering the next choice. */
+/** The shell's window manager: kernl's own, starting in the remembered layout or stacked, and remembering the next choice. */
 export function createShellWindowManager(storage: StorageLike): WindowManager {
   return createWindowManager({
     layouts: createShellLayouts(),
-    layout: rememberedLayout(storage),
+    layout: rememberedLayout(storage) ?? DEFAULT_SHELL_LAYOUT,
     windowSize: DEFAULT_WINDOW_SIZE,
     onLayout: (id) => storage.setItem(LAYOUT_KEY, id),
   });

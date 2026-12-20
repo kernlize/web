@@ -138,12 +138,12 @@ test('workspace moves into Menu in landscape and returns to a wide bar', async (
   const sheet = bar.getByRole('navigation', { name: 'Shell menu' });
   await expect(sheet.getByText('Workspace 1 · 0 windows')).toBeVisible();
   await expectReachable(page, 'folded menu in landscape');
-  await sheet.getByRole('button', { name: 'Layout: floating' }).click();
+  await sheet.getByRole('button', { name: 'Layout: stacked' }).click();
   await expect(sheet).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator('.empty button')).toBeHidden();
   await expect(bar.getByRole('button', { name: 'Open an applet' })).toBeVisible();
-  await expect(bar.getByRole('button', { name: /^Layout: tiled/ })).toBeVisible();
+  await expect(bar.getByRole('button', { name: /^Layout: floating/ })).toBeVisible();
   await expect(bar.getByRole('button', { name: /^Menu/ })).toHaveCount(0);
 });
 

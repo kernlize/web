@@ -7,7 +7,7 @@ import type { AppletPointer, AppletStack, AppletSummary, Booted, KernlHost, Moun
 import { boot } from '../../src/shell/boot.ts';
 import { kernlSigner } from '../../src/shell/signers/kernl.ts';
 import { PREVIEW_STORAGE_PREFIX, scopedStorage } from '../../src/shell/host.ts';
-import { installStack, missedWords, openStack as openStackMembers, resolveStack, type StackOpening } from '../../src/shell/stack-opening.ts';
+import { installStack, missedWords, openStack as openStackMembers, resolveStack, type StackLookupProgress, type StackOpening } from '../../src/shell/stack-opening.ts';
 import { applyStackGrants, stackGrantGroups, changeStackGrant, openReviewedMember, type StackChoices, stackMembers, startingStackChoices, type StackGrantMember } from '../../src/shell/stack-grants.ts';
 import { createFakeFrame } from '../../../../packages/core/features/steps/world.ts';
 
@@ -70,6 +70,8 @@ interface StackScratch {
   built?: readonly AppletSummary[];
   /** What opening a stack produced, and what the shell says about it. */
   opening?: StackOpening;
+  /** Each lookup step a watched stack reported, in order. */
+  progress?: StackLookupProgress[];
   /** The plans the shell made while opening, in order. */
   plans: MountPlan[];
   /** A stack of applets built only to count admissions, and what its members did. */
@@ -233,6 +235,17 @@ When('the shell looks up the preview stack {string}', async (world: PreviewWorld
   const lookup = await resolveStack(preview(world).kernl, stack);
   scratchOf(world).members = stackMembers(preview(world).kernl, lookup.found);
   scratchOf(world).opening = { opened: 0, missed: lookup.missed };
+});
+
+When('the shell watches the preview stack {string} being looked up', async (world: PreviewWorld, identifier: string) => {
+  const steps: StackLookupProgress[] = [];
+  await resolveStack(preview(world).kernl, stackOf(world, identifier), (step) => steps.push(step));
+  scratchOf(world).progress = steps;
+});
+
+Then('the lookup reported {string}', (world: PreviewWorld, expected: string) => {
+  const reported = (scratchOf(world).progress ?? []).map((step) => `${step.member.identifier}:${step.missed ? 'missed' : 'found'}`);
+  expect(reported.join(', ')).toBe(expected);
 });
 
 When('the shell opens the preview stack {string}', async (world: PreviewWorld, identifier: string) => {

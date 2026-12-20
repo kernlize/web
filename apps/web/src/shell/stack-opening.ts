@@ -1,9 +1,21 @@
-import type { AppletStack, AppletSummary, ShellKernl } from './contract';
+import type { AppletStack, AppletSummary, ShellKernl, StackMember } from './contract';
 
 /** How many applets in a stack opened and how many could not. */
 export interface StackOpening {
   readonly opened: number;
   readonly missed: number;
+}
+
+/** One applet of a stack as its lookup settles, for the loading screen a `?open=` link shows (D-096). */
+export interface StackLookupProgress {
+  /** The member whose lookup just settled. */
+  readonly member: StackMember;
+  /** Where it sits in the stack's order, from zero. */
+  readonly index: number;
+  /** The verified applet, when the lookup found one. */
+  readonly summary?: AppletSummary | undefined;
+  /** True when the applet could not be resolved or verified. */
+  readonly missed: boolean;
 }
 
 /** What a stack's applets came to when they were looked up, before any of them was planned. */
@@ -22,20 +34,24 @@ export interface StackLookup {
  *
  * @param kernl - The shell's applet lifecycle.
  * @param stack - The stack to open.
+ * @param onprogress - Called as each applet's lookup settles, with the resolved applet or that it was missed.
  * @returns The applets that were found, in the order the stack listed them, and how many were missed.
  * @example
  * ```ts
- * const { found, missed } = await resolveStack(kernl, stack);
+ * const { found, missed } = await resolveStack(kernl, stack, (step) => show(step.member, step.summary));
  * ```
  */
-export async function resolveStack(kernl: ShellKernl, stack: AppletStack): Promise<StackLookup> {
+export async function resolveStack(kernl: ShellKernl, stack: AppletStack, onprogress?: (progress: StackLookupProgress) => void): Promise<StackLookup> {
   const found: AppletSummary[] = [];
   let missed = 0;
-  for (const member of stack.members) {
+  for (const [index, member] of stack.members.entries()) {
     try {
-      found.push(await kernl.resolve({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays }));
+      const summary = await kernl.resolve({ kind: 'address', pubkey: member.pubkey, identifier: member.identifier, eventKind: member.eventKind, relays: member.relays });
+      found.push(summary);
+      onprogress?.({ member, index, summary, missed: false });
     } catch {
       missed += 1;
+      onprogress?.({ member, index, missed: true });
     }
   }
   return { found, missed };

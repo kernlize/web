@@ -65,7 +65,8 @@ test('in the preview, the store names the samples publisher, whose name shows th
   await expect(chooser).toHaveCount(0);
   await expect(page.frameLocator('iframe[data-window-id]').first().getByText(/^Another applet asked this applet to open a profile for [0-9a-f]{8}….$/)).toBeVisible();
 
-  // Profiles now sits over the store, so the click is dispatched to the button rather than at its position.
+  // Profiles now sits over the store in Stacked; bring the store window back before using its buttons.
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Applets', exact: true }).click();
   await page.getByRole('region', { name: 'Applets window' }).getByRole('button', { name: 'Open Notes' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Run' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Info for Notes' }).click();
@@ -101,10 +102,11 @@ test('an applet asks for a profile, the user picks a handler from the store, and
   const profiles = page.frameLocator('iframe[data-window-id]').nth(1);
   await expect(profiles.locator('#granted')).toHaveText(/^Granted:/);
   await expect(profiles.getByText('Another applet asked this applet to open a profile for decade00….')).toBeVisible();
+  // Profiles is in front in Stacked; bring Notes back to read its answer and ask again.
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Notes', exact: true }).click();
   await expect(notes.getByText('Profiles is taking it.')).toBeVisible();
 
   // The choice was remembered: asking again goes straight to the open Profiles window, no chooser.
-  // Profiles now sits over Notes, so the click is dispatched to the button rather than at its position.
   await notes.getByRole('button', { name: 'Open a profile' }).dispatchEvent('click');
   await expect(profiles.getByText('Another applet asked this applet to open a profile for decade00….')).toHaveCount(2);
   await expect(page.getByRole('dialog', { name: 'Choose an applet' })).toHaveCount(0);
@@ -121,6 +123,8 @@ test('the store is a window like any other: inside the desktop, scrolled to its 
   await page.getByRole('button', { name: 'Open an applet' }).click();
   const store = page.getByRole('region', { name: 'Applets window' });
   await expect(store.getByRole('list', { name: 'Applets' }).getByRole('listitem')).toHaveCount(3);
+  // Moving a window is Floating's: the default Stacked fills the desktop.
+  await page.getByRole('button', { name: /^Layout: stacked\./ }).click();
   const desk = (await page.locator('.desk').boundingBox())!;
   const box = (await store.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(desk.x);

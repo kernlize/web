@@ -112,6 +112,8 @@ test('a blocked applet offers no reload, only closing', async ({ page }) => {
 
 test('reloading one applet leaves another one running untouched', async ({ page }) => {
   const address = await runCounter(page);
+  // Both windows must be visible to click each one's controls: the default Stacked layout hides the back one.
+  await page.getByRole('button', { name: /^Layout: stacked\./ }).click();
   // The same applet again, in a second window after the first.
   await page.getByRole('button', { name: 'Open an applet' }).click();
   await page.getByRole('searchbox', { name: 'Find an applet' }).fill(address);

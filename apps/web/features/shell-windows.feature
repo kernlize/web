@@ -33,17 +33,18 @@ The shell hands its windows to kernl's window manager, with its own spacing
       | floating | floating |
       | stacked  | stacked  |
       | tiled    | dwindle  |
-      | spiral   | floating |
+      | spiral   | stacked  |
 
-  Scenario: with nothing stored the shell starts floating, and the next choice is remembered
+  Scenario: with nothing stored the shell starts stacked, and the next choice is remembered
     Given the shell's window manager on a desktop of 1000 by 600
-    Then the shell layout is "floating"
+    Then the shell layout is "stacked"
     When the person picks the shell layout "master-stack"
     Then the shell layout is "master-stack"
     And the shell has remembered the layout "master-stack" under "kernl:layout:v1"
 
   Scenario: a new shell window opens at the default size, kept on the desktop
     Given the shell's window manager on a desktop of 1000 by 600
+    And the person picks the shell layout "floating"
     When the shell opens 1 windows
     Then the shell windows sit at:
       | x  | y | w   | h   |

@@ -156,8 +156,8 @@ test('a standing rule answers the question, and a provider that is switched off 
 test('a message that arrives while the user is elsewhere is counted on the bar until they look', async ({ page }) => {
   const applet = await openMessages(page);
   await write(applet, 'Ada', 'Back in a moment');
-  // The user turns to the desktop before the answer comes.
-  await page.locator('.wallpaper').click({ position: { x: 1100, y: 600 } });
+  // The user turns to the desktop before the answer comes; the Stacked window covers the wallpaper, so blur it directly.
+  await page.locator('.wallpaper').dispatchEvent('pointerdown');
   await expect(page.getByRole('button', { name: 'Messages, 1 unread' })).toBeVisible({ timeout: 5000 });
   await proof(page, '07-unread-on-the-bar');
   await page.getByRole('button', { name: 'Messages, 1 unread' }).click();

@@ -1526,3 +1526,29 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** A URL now causes a stack lookup on the shell's relays and on any relay the link names — the fan-out one link can ask for is bounded by the ones it names, and the stack's members are still resolved and verified one at a time before any review. A stack with no `start` tags ticks every member, so such a link, confirmed as it arrives, opens as many windows as the stack holds; the review says how many are installed behind them before the person answers, and Back installs nothing. The review asks for permissions, not for applets: which applets open is the publisher's `start` tags (D-073), so someone who wants a different set opens the stack from the Stacks tab. The stacks module gains a public method and its timing, which is a minor release: `AppletStacks.find`, `findStack`, `STACK_FIND_TIMING` and the `settleMs`/`patienceMs` options are additive, and a host that never calls them is unaffected.
 
 **Reversal cost.** Low. Drop the `isStackPointer` branch from the launcher's `resolve` and a stack link is an applet lookup again; `findStack` stays behind `kernl.stacks` for a host that still wants it.
+
+## D-095 · The shell starts in Stacked, not Floating
+
+**Context.** `createDefaultLayouts()` lists floating first (D-022) and the shell passed no starting layout when the person had stored none, so a fresh browser opened in Floating: windows cascaded over one another and the desktop looked unfinished until the person clicked the layout control. In the beta shell port Stacked became the natural first view — one applet fills the desktop and the tab strip names the rest — while Floating is a layout a person picks when they want to arrange windows by hand.
+
+**Decision.** `apps/web/src/shell/windows.ts` names `DEFAULT_SHELL_LAYOUT = 'stacked'`. `createShellWindowManager` uses the stored layout when it is one the shell still offers, otherwise `stacked`. `rememberedLayout` resolves the renamed `tiled` id and returns nothing for an id no longer in the registry, so an old unknown value also falls back to stack. The layout registry itself, its order, the control's cycle (`floating`, `dwindle`, `columns`, `master-stack`, `stacked`) and the generic window manager's first-registered default are unchanged.
+
+**Consequences.** A browser with no stored `kernl:layout:v1` starts in Stacked, where one window fills the desktop and the rest sit in the tab strip without being unmounted; clicking the layout control steps to Floating first and then around the unchanged cycle. A stored valid choice still wins, so anyone who chose Floating stays there; a stored unknown id now falls back to Stacked rather than the registry's first layout. Tests that need floating geometry or two visible windows pick Floating or store the layout explicitly.
+
+**Reversal cost.** Low. Change `DEFAULT_SHELL_LAYOUT` or remove the fallback in `createShellWindowManager`.
+
+## D-096 · A `?open=` link says what it is opening while it looks it up
+
+**Context.** Following `/app/?open=<address>` opened the launcher window, resolved the applet or stack and only then showed its review. While the relay lookup ran, the person saw the ordinary launcher tabs with no sign of what the link was doing; a stack also resolves every member before its review, so a slow or silent relay could look like a broken link for several seconds. The launcher's own `busy` flag dimmed buttons but said nothing about the target.
+
+**Decision.**
+
+- **A dedicated loading screen for links.** `Launcher` keeps an `opening` state only for the link's first `resolve(initialAddress, true)` and renders `OpenLoading.svelte` in place of its tabs until a review, stack, or failure is ready. Typing an address in the store is unchanged.
+- **Details before and during the lookup.** `open-link.ts` reads the decoded pointer into what the screen can say without asking a server: whether it is an applet or a stack, the manifest or stack `d`, a pinned version or root applet, the publisher the link names (shown through `PersonName`), and the relay hints by host, followed by the shell's own relays. A built-in says it comes with kernl and needs no relay. A stack that has answered adds its title, description, applet count, how many the publisher starts, a progress bar and a member list.
+- **Progress as each stack member settles.** `resolveStack` takes an optional `onprogress` callback and reports each member with its index, the verified summary when found and whether it was missed. `OpenLoading` shows each member waiting, checking, checked or not found, with its title once found, its `d` before, or the short publisher for a root applet, and counts the checked and missed ones. Lookups remain one at a time and in the stack's order.
+- **Nothing is echoed raw.** The loading screen never shows the encoded address or the search text. Names, publishers and relay hosts are shown the way the rest of the shell shows them, and the same public-vocabulary rule applies.
+- **The address is still consumed.** The query is removed before the lookup starts, as in D-093; the loading screen sits in the launcher window that replaced the tabs.
+
+**Consequences.** A link now shows an `Opening from a link` screen with the kind, name, publisher, relay hints and status; a stack also shows its description and member-by-member progress until `StackReview` replaces it. The loading screen lives inside the Applets window, which fills the desktop under Stacked (D-095). Lookups are not cancelled: closing the window or waiting through the relay timeout ends the screen the same way it ends the lookup. The preview's instant in-page relays may finish before the screen is perceived, while live lookups show it for as long as the network takes.
+
+**Reversal cost.** Low. Delete `OpenLoading.svelte`, `open-link.ts` and the `opening` state in `Launcher`, and drop `resolveStack`'s optional callback.
