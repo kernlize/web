@@ -8,14 +8,14 @@ import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, Fir
 
 /**
  * What the person answered when asked to sign for an applet: refuse, allow this one write, or let
- * this window's routine writes through for a while (D-092).
+ * this window's routine writes through for one of the offered lease lengths (D-092).
  *
  * @example
  * ```ts
- * const answer: SignAnswer = 'timed'; // allow, and stop asking about routine writes for a while
+ * const answer: SignAnswer = { leaseMs: 5 * 60_000 }; // allow, and stop asking about routine writes for five minutes
  * ```
  */
-export type SignAnswer = 'deny' | 'once' | 'timed';
+export type SignAnswer = 'deny' | 'once' | { readonly leaseMs: number };
 
 /**
  * Every question the kernel puts to the person, by kind: the facts the host receives, kernl's own
@@ -24,12 +24,12 @@ export type SignAnswer = 'deny' | 'once' | 'timed';
  */
 export interface AskKinds {
   /**
-   * Signing a write an applet asked for. `facts.leaseMs` is present only when a timed answer covers
-   * the write, which is to say when it is not destructive: a replacing or erasing write is asked
-   * about every time.
+   * Signing a write an applet asked for. `facts.leaseChoicesMs` lists the lease lengths a timed
+   * answer may take, and is present only when a timed answer covers the write, which is to say
+   * when it is not destructive: a replacing or erasing write is asked about every time.
    */
   readonly 'sign.replace': {
-    readonly facts: { readonly draft: NostrEvent; readonly before?: NostrEvent; readonly leaseMs?: number };
+    readonly facts: { readonly draft: NostrEvent; readonly before?: NostrEvent; readonly leaseChoicesMs?: readonly number[] };
     readonly text: ConsentSummary;
     readonly answer: SignAnswer;
   };

@@ -95,7 +95,7 @@ export { createEnvironmentResolver, createGrants, type GrantsOptions, type Kernl
 export { abbreviate, describeChange, isDestructiveKind } from './consent/describe-change.js';
 export {
   CURRENT_VERSION_TIMEOUT_MS,
-  SIGNING_LEASE_MS,
+  SIGNING_LEASE_CHOICES_MS,
   UNKNOWN_CURRENT_VERSION,
   createConsentHandler,
   createSigningConsent,
