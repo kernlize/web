@@ -16,7 +16,7 @@ export interface ConsentQuestion {
 
 function questionOf(ask: Ask<ConsentKind> | undefined): ConsentQuestion | undefined {
   if (!ask) return undefined;
-  const leaseChoicesMs = (ask.facts as { leaseChoicesMs?: readonly number[] }).leaseChoicesMs;
+  const leaseChoicesMs = (ask.facts as { leaseChoicesMs?: readonly number[] } | undefined)?.leaseChoicesMs;
   return { kind: ask.kind, summary: ask.defaultText as ConsentSummary, ...(leaseChoicesMs === undefined ? {} : { leaseChoicesMs }) };
 }
 
