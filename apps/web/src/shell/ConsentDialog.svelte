@@ -4,6 +4,7 @@
   import { shortId } from './contract';
   import { trapFocus } from './focus-trap';
   import { eventDetails } from './event-details';
+  import { leaseWords } from './lease-words';
 
   interface Props {
     prompt: ConsentQuestion;
@@ -15,8 +16,8 @@
 
   const { prompt, appletTitle, accountKey, onanswer }: Props = $props();
   const summary = $derived(prompt.summary);
-  // A routine write may be allowed for a while; a replacing or erasing one is asked about every time (D-092).
-  const timed = $derived(prompt.leaseMs === undefined ? '' : `Allow for ${Math.round(prompt.leaseMs / 60_000)} minutes`);
+  // A routine write may be allowed for 5 minutes, 10 minutes, an hour or a day; a replacing or erasing one is asked about every time (D-092).
+  const timedChoices = $derived(prompt.leaseChoicesMs ?? []);
   // Signing takes three answers, the other three kinds take yes or no (D-092).
   const refusal = $derived<'deny' | false>(prompt.kind === 'sign.replace' ? 'deny' : false);
   const allowance = $derived<'once' | true>(prompt.kind === 'sign.replace' ? 'once' : true);
@@ -68,9 +69,9 @@
     <div class="shell-actions">
       <button type="button" class="shell-button" bind:this={denyButton} onclick={() => onanswer(refusal)}>Deny</button>
       <button type="button" class="shell-button primary" onclick={() => onanswer(allowance)}>Allow</button>
-      {#if timed}
-        <button type="button" class="shell-button" onclick={() => onanswer('timed')}>{timed}</button>
-      {/if}
+      {#each timedChoices as leaseMs (leaseMs)}
+        <button type="button" class="shell-button" onclick={() => onanswer({ leaseMs })}>Allow for {leaseWords(leaseMs)}</button>
+      {/each}
     </div>
   </section>
 </div>

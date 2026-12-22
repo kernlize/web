@@ -75,7 +75,9 @@ test('the preview asks before every publish, offering a timed answer for a routi
   const routine = page.getByRole('dialog', { name: 'Publish a post' });
   await expect(routine).toBeVisible();
   await expect(routine.locator('#consent-lines')).toContainText('Hello from a sample applet.');
-  await expect(routine.getByRole('button', { name: /^Allow for \d+ minutes$/ })).toBeVisible();
+  for (const name of ['Allow for 5 minutes', 'Allow for 10 minutes', 'Allow for 1 hour', 'Allow for 1 day']) {
+    await expect(routine.getByRole('button', { name, exact: true })).toBeVisible();
+  }
   await routine.getByRole('button', { name: 'Allow', exact: true }).click();
   await expect(applet.locator('#log li').first()).toContainText('Note: done.');
 
@@ -84,7 +86,7 @@ test('the preview asks before every publish, offering a timed answer for a routi
   const dialog = page.getByRole('dialog', { name: /^Delete/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('destructive')).toBeVisible();
-  await expect(dialog.getByRole('button', { name: /^Allow for \d+ minutes$/ })).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /^Allow for / })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Deny' })).toBeFocused();
   await dialog.getByRole('button', { name: 'Allow', exact: true }).click();
   await expect(applet.locator('#log li').first()).toContainText('done');

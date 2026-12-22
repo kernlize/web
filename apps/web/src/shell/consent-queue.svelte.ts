@@ -6,18 +6,18 @@ import { observe } from './observe.svelte';
 /** The four kinds the consent dialog draws. */
 export type ConsentKind = 'sign.replace' | 'upload.file' | 'download.add' | 'connection.direct';
 
-/** What the dialog shows for the question in front: what the person is told, and whether a timed answer is offered. */
+/** What the dialog shows for the question in front: what the person is told, and the timed answers it offers. */
 export interface ConsentQuestion {
   readonly kind: ConsentKind;
   readonly summary: ConsentSummary;
-  /** How long a timed answer lasts, when the kernel offers one; absent for a write it never covers (D-092). */
-  readonly leaseMs?: number;
+  /** Each length a timed answer may last, when the kernel offers them; absent for a write it never covers (D-092). */
+  readonly leaseChoicesMs?: readonly number[];
 }
 
 function questionOf(ask: Ask<ConsentKind> | undefined): ConsentQuestion | undefined {
   if (!ask) return undefined;
-  const leaseMs = (ask.facts as { leaseMs?: number }).leaseMs;
-  return { kind: ask.kind, summary: ask.defaultText as ConsentSummary, ...(leaseMs === undefined ? {} : { leaseMs }) };
+  const leaseChoicesMs = (ask.facts as { leaseChoicesMs?: readonly number[] }).leaseChoicesMs;
+  return { kind: ask.kind, summary: ask.defaultText as ConsentSummary, ...(leaseChoicesMs === undefined ? {} : { leaseChoicesMs }) };
 }
 
 /** The consent dialog's binding to its ask queue: one question at a time across the four kinds, in arrival order (#74). */
