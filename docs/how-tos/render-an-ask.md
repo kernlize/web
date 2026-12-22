@@ -43,7 +43,7 @@ const signing = (ask: Ask<'sign.replace'>): Promise<SignAnswer> =>
 const consent = (ask: Ask<'upload.file' | 'download.add' | 'connection.direct'>): Promise<boolean> => drawConsent(ask.defaultText).then((answer) => answer !== 'deny');
 ```
 
-A `sign.replace` ask carries `facts.leaseChoicesMs` when the kernel offers timed answers, which is only for a routine write: show a button for each length beside **Allow** (kernl's dialog says **Allow for 5 minutes**, **Allow for 10 minutes**, **Allow for 1 hour** and **Allow for 1 day**), and answer `{ leaseMs }` with the chosen length. An answer naming a length the ask did not offer, or a timed answer to a destructive ask (whose facts carry no choices), is a refusal ([D-092](../decisions.md#d-092)).
+A `sign.replace` ask carries `facts.leaseChoicesMs` when the kernel offers timed answers, which is only for a routine write: show a button for each length beside **Allow** (kernl's dialog says **Allow for 5 minutes**, **Allow for 10 minutes**, **Allow for 1 hour** and **Allow for 1 day**), and answer `{ leaseMs }` with the chosen length. An answer naming a length the ask did not offer, or a timed answer to a destructive ask (whose facts carry no choices), is a refusal ([D-092](../decisions.md#d-092)). Say in your dialog that a timed answer covers the applet's other routine writes until it runs out, as kernl's does.
 
 `severity` is why the person is asked: `destructive` replaces or erases part of their record, `public` puts something where anyone can fetch it, and `direct` connects them to someone who learns their network address. Show the last three so they read differently from routine questions.
 
@@ -56,7 +56,7 @@ You may say it your own way, as long as the facts reach the person. Here the upl
 function uploadQuestion(ask: Ask<'upload.file'>): Promise<boolean> {
   const { filename, mimeType, size, servers } = ask.facts;
   const where = servers.map((server) => new URL(server).host).join(', ');
-  return chooseInMyDialog(`Put ${filename ?? 'a file'} online?`, [`${size} bytes of ${mimeType}`, `Anyone with its address can read it, on ${where}`], ['allow', 'deny']).then((answer) => answer === 'allow');
+  return chooseInMyDialog(`Put ${filename ?? 'a file'} online?`, [`${size} bytes of ${mimeType}`, `Anyone with its address can read it, on ${where}`], 'warning', []).then((answer) => answer === 'allow');
 }
 ```
 
