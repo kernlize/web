@@ -534,7 +534,12 @@ Feature: The composed shell
     And a mounted applet granted "relay" that has said hello
     When the applet publishes a kind 1 event with content 'hello' over its port
     Then the host was asked "Publish a post" marked "routine" for applet "chat"
-    And the signing prompt offers a timed answer of 300000 ms
+    And the signing prompt offers these timed answers:
+      | ms       |
+      | 300000   |
+      | 600000   |
+      | 3600000  |
+      | 86400000 |
     When the host answers the signing prompt "once"
     Then the applet's publish succeeded
     And the fake pool published a kind 1 event

@@ -9,8 +9,8 @@ import type { ReplyAnswer, ReplyPrompt } from '@kernlize/messaging';
 /** One recorded consent question: what the person was told, and how to answer it. */
 export interface RecordedPrompt {
   readonly summary: ConsentSummary;
-  /** Present when the kernel offers a timed answer: this write may be allowed for a while. */
-  readonly leaseMs?: number;
+  /** Present when the kernel offers timed answers: these are the lease lengths this write may be allowed for. */
+  readonly leaseChoicesMs?: readonly number[];
   /** Answer the way this kind is answered: `SignAnswer` for signing, yes or no for the others. */
   resolve(answer: boolean | SignAnswer): void;
 }
@@ -27,8 +27,8 @@ export function consentAsks(present: (prompt: RecordedPrompt) => void): AskRende
       new Promise((resolve) =>
         present({
           summary: ask.defaultText,
-          ...(ask.facts.leaseMs === undefined ? {} : { leaseMs: ask.facts.leaseMs }),
-          resolve: (answer) => resolve(typeof answer === 'string' ? answer : answer ? 'once' : 'deny'),
+          ...(ask.facts.leaseChoicesMs === undefined ? {} : { leaseChoicesMs: ask.facts.leaseChoicesMs }),
+          resolve: (answer) => (typeof answer === 'boolean' ? resolve(answer ? 'once' : 'deny') : resolve(answer)),
         }),
       ),
     'upload.file': yesOrNo,

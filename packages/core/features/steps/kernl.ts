@@ -696,12 +696,17 @@ When('the host answers the signing prompt {string}', async (world: CoreWorld, an
   await settle();
 });
 
-Then('the signing prompt offers a timed answer of {int} ms', (world: CoreWorld, leaseMs: number) => {
-  expect(latestPrompt(world).leaseMs).toBe(leaseMs);
+When('the host answers the signing prompt with a timed lease of {int} ms', async (world: CoreWorld, leaseMs: number) => {
+  latestPrompt(world).resolve({ leaseMs });
+  await settle();
+});
+
+Then('the signing prompt offers these timed answers:', (world: CoreWorld, table: DataTable) => {
+  expect(latestPrompt(world).leaseChoicesMs).toEqual(table.hashes().map((row) => Number(row.ms)));
 });
 
 Then('the signing prompt offers no timed answer', (world: CoreWorld) => {
-  expect(latestPrompt(world).leaseMs).toBeUndefined();
+  expect(latestPrompt(world).leaseChoicesMs).toBeUndefined();
 });
 
 Then('the host was not asked for consent', (world: CoreWorld) => {

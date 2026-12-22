@@ -72,7 +72,7 @@ When('the kernel asks {string} and an hour passes', async (world: CoreWorld, kin
 
 /** The answer a kind reads as yes and as no: signing takes `SignAnswer`, the rest take a boolean (D-092). */
 const answersOf = (kind: AskKind | undefined, yes: boolean): readonly unknown[] =>
-  kind === 'sign.replace' ? (yes ? ['once', 'timed'] : ['deny']) : [yes];
+  kind === 'sign.replace' ? (yes ? ['once'] : ['deny']) : [yes];
 
 Then('the ask was answered no', async (world: CoreWorld) => {
   expect(answersOf(asks(world).asked, false)).toContain(await asks(world).answer);
