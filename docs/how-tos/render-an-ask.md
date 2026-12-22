@@ -8,7 +8,7 @@ The kernel raises two kinds whatever you compose. Each module raises the kinds i
 
 | Kind | Raised by | Answer | Refusal, when nothing draws it |
 | --- | --- | --- | --- |
-| `sign.replace` | the kernel | a `SignAnswer`: `'once'`, `'timed'` or `'deny'` | `'deny'`: the write fails with `denied:consent` |
+| `sign.replace` | the kernel | a `SignAnswer`: `'once'`, `{ leaseMs }` or `'deny'` | `'deny'`: the write fails with `denied:consent` |
 | `firewall.approve` | the kernel | a `FirewallChoice` | `undefined`: refused |
 | `upload.file` | files | `boolean` | `false` |
 | `download.add` | downloads | `boolean` | `false` |
@@ -27,22 +27,23 @@ Each ask carries `facts`, the structured data, and `defaultText`, kernl's wordin
 ```ts
 import type { Ask, ConsentSummary, KernlHost, SignAnswer } from '@kernlize/kernel';
 
-/** Your own dialog: resolves 'allow', 'timed' or 'deny'. */
-declare function chooseInMyDialog(title: string, lines: readonly string[], tone: 'calm' | 'warning', timed?: string): Promise<'allow' | 'timed' | 'deny'>;
+/** Your own dialog: resolves with the chosen lease in ms, 'allow', or 'deny'. */
+declare function chooseInMyDialog(title: string, lines: readonly string[], tone: 'calm' | 'warning', leases: readonly number[]): Promise<number | 'allow' | 'deny'>;
 
-function drawConsent(summary: ConsentSummary, leaseMs?: number): Promise<'allow' | 'timed' | 'deny'> {
+function drawConsent(summary: ConsentSummary, leaseChoicesMs?: readonly number[]): Promise<number | 'allow' | 'deny'> {
   const lines = summary.lines.map((line) => [line.label, line.before && `was ${line.before}`, line.after && `becomes ${line.after}`].filter(Boolean).join(': '));
-  return chooseInMyDialog(summary.title, lines, summary.severity === 'routine' ? 'calm' : 'warning', leaseMs === undefined ? undefined : `Allow for ${Math.round(leaseMs / 60_000)} minutes`);
+  return chooseInMyDialog(summary.title, lines, summary.severity === 'routine' ? 'calm' : 'warning', leaseChoicesMs ?? []);
 }
 
-/** Signing answers `'once'`, `'timed'` or `'deny'`. */
-const signing = (ask: Ask<'sign.replace'>): Promise<SignAnswer> => drawConsent(ask.defaultText, ask.facts.leaseMs).then((answer) => (answer === 'allow' ? 'once' : answer));
+/** Signing answers `'once'`, a chosen lease or `'deny'`. */
+const signing = (ask: Ask<'sign.replace'>): Promise<SignAnswer> =>
+  drawConsent(ask.defaultText, ask.facts.leaseChoicesMs).then((answer) => (answer === 'allow' ? 'once' : typeof answer === 'number' ? { leaseMs: answer } : answer));
 
 /** The other three consent kinds answer yes or no. */
 const consent = (ask: Ask<'upload.file' | 'download.add' | 'connection.direct'>): Promise<boolean> => drawConsent(ask.defaultText).then((answer) => answer !== 'deny');
 ```
 
-A `sign.replace` ask carries `facts.leaseMs` when the kernel offers a timed answer, which is only for a routine write: show **Allow for that long** beside **Allow**, and answer `'timed'`. Answering `'timed'` to a destructive ask is allowed once, like `'once'` ([D-092](../decisions.md#d-092)).
+A `sign.replace` ask carries `facts.leaseChoicesMs` when the kernel offers timed answers, which is only for a routine write: show a button for each length beside **Allow** (kernl's dialog says **Allow for 5 minutes**, **Allow for 10 minutes**, **Allow for 1 hour** and **Allow for 1 day**), and answer `{ leaseMs }` with the chosen length. An answer naming a length the ask did not offer, or a timed answer to a destructive ask (whose facts carry no choices), is a refusal ([D-092](../decisions.md#d-092)).
 
 `severity` is why the person is asked: `destructive` replaces or erases part of their record, `public` puts something where anyone can fetch it, and `direct` connects them to someone who learns their network address. Show the last three so they read differently from routine questions.
 

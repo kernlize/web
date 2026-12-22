@@ -59,7 +59,7 @@ The kernel puts its questions to the person as asks, one renderer per kind ([Ask
 - **Revoked windows.** `dismissWindow(windowId)` answers every waiting question from a window with its refusal, for when the shell stops an applet.
 - **Withdrawn questions.** One the kernel withdraws through its `signal`, such as a firewall question left unanswered, leaves the queue by itself.
 
-`createAskRenderers` turns queues into `KernlHost.asks`, and several kinds may share one queue when they share an answer type: the three consent kinds that answer yes or no, say. Signing answers a `SignAnswer` instead (`'once'`, `'timed'` or `'deny'`, [D-092](../decisions.md#d-092)), so a queue it shares with a yes-or-no kind is typed over both and each renderer is handed its own kind — which is what kernl.run's consent dialog does, in one line of cast in `apps/web/src/shell/host.ts`. The queues read the kinds from `@kernlize/kernel/asks`, so they load without the network stack.
+`createAskRenderers` turns queues into `KernlHost.asks`, and several kinds may share one queue when they share an answer type: the three consent kinds that answer yes or no, say. Signing answers a `SignAnswer` instead (`'once'`, `{ leaseMs }` or `'deny'`, [D-092](../decisions.md#d-092)), so a queue it shares with a yes-or-no kind is typed over both and each renderer is handed its own kind — which is what kernl.run's consent dialog does, in one line of cast in `apps/web/src/shell/host.ts`. The queues read the kinds from `@kernlize/kernel/asks`, so they load without the network stack.
 
 ```ts
 import { createKernl, type KernlHost } from '@kernlize/core';
