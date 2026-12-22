@@ -61,6 +61,15 @@ it('offers the lease lengths the host configured, and refuses a length it did no
   await expect(unoffered.gate('w1', { kind: 1, content: 'hello' })).rejects.toThrow('denied:consent');
 });
 
+it('sorts and cleans the lease lengths a host configured before offering them', async () => {
+  const { gate, asks } = gateFor({ leaseMs: 5_000 }, { leaseChoicesMs: [10_000, 5_000, 5_000, 0, -1, Number.POSITIVE_INFINITY, Number.NaN] });
+  await gate('w1', { kind: 1, content: 'hello' });
+  expect(asks()[0]?.facts.leaseChoicesMs).toEqual([5_000, 10_000]);
+  const reversed = gateFor('once', { leaseChoicesMs: [20_000, 10_000] });
+  await reversed.gate('w1', { kind: 1, content: 'hello' });
+  expect(reversed.asks()[0]?.facts.leaseChoicesMs).toEqual([10_000, 20_000]);
+});
+
 it('offers no timed answer when the host configured no lease lengths', async () => {
   const { gate, asks } = gateFor('once', { leaseChoicesMs: [] });
   await gate('w1', { kind: 1, content: 'hello' });
@@ -79,6 +88,15 @@ it('asks about a destructive write every time, and offers no lease to choose', a
 it('refuses a timed answer to a destructive write, which offered no lease to choose', async () => {
   const { gate } = gateFor({ leaseMs: 5 * 60_000 });
   await expect(gate('w1', { kind: 0, content: '{"name":"bob"}' })).rejects.toThrow('denied:consent');
+});
+
+it("keeps a lease to the window it was given for, so another window of the applet asks again", async () => {
+  const { gate, asks } = gateFor({ leaseMs: 5 * 60_000 });
+  await gate('w1', { kind: 1, content: 'hello' });
+  await gate('w1', { kind: 1, content: 'again' });
+  expect(asks()).toHaveLength(1);
+  await gate('w2', { kind: 1, content: 'other' });
+  expect(asks()).toHaveLength(2);
 });
 
 it('ends a lease with the window, with every window, and with the key that asked', async () => {

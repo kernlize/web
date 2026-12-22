@@ -198,7 +198,7 @@ export interface SigningConsentOptions {
   readonly pubkey: () => string | undefined;
   /** The clock a lease is measured against; `Date.now` when left out. */
   readonly now?: () => number;
-  /** The lengths a timed answer may take, in milliseconds; {@link SIGNING_LEASE_CHOICES_MS} when left out. */
+  /** The lengths a timed answer may take, in milliseconds; {@link SIGNING_LEASE_CHOICES_MS} when left out. Duplicates, and values that are not positive and finite, are dropped, and the list is sorted shortest first. */
   readonly leaseChoicesMs?: readonly number[];
 }
 
@@ -218,6 +218,11 @@ function draftOf(template: SigningTemplate, kind: number, pubkey: string): Nostr
 interface Lease {
   readonly pubkey: string;
   readonly until: number;
+}
+
+/** The lease lengths to offer: finite positive numbers only, each once, shortest first. */
+function normalizedChoices(choices: readonly number[]): readonly number[] {
+  return Object.freeze([...new Set(choices.filter((ms) => Number.isFinite(ms) && ms > 0))].sort((a, b) => a - b));
 }
 
 /** The lease length a timed answer chose, when it is one of the offered choices; undefined otherwise. */
@@ -255,7 +260,7 @@ function timedLeaseOf(answer: SignAnswer, choices: readonly number[] | undefined
  */
 export function createSigningConsent(options: SigningConsentOptions): SigningConsentGate {
   const now = options.now ?? Date.now;
-  const leaseChoicesMs = options.leaseChoicesMs ?? SIGNING_LEASE_CHOICES_MS;
+  const leaseChoicesMs = normalizedChoices(options.leaseChoicesMs ?? SIGNING_LEASE_CHOICES_MS);
   const leases = new Map<string, Lease>();
   const leased = (windowId: string, pubkey: string): boolean => {
     const lease = leases.get(windowId);

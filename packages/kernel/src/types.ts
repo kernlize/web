@@ -296,6 +296,9 @@ export interface Firewall {
   forgetAll(): boolean;
 }
 
+/**
+ * @deprecated The old callback-shaped consent prompt; signing answers a `SignAnswer` now (D-092).
+ */
 export interface ConsentPrompt {
   readonly summary: ConsentSummary;
   resolve(allowed: boolean): void;
@@ -453,6 +456,8 @@ export interface KernelBaseOptions {
   readonly secrets?: SecretsProvider;
   /** The kinds of notice the host raises through `kernl.notify`, each id starting `shell.` (D-081). */
   readonly notices?: readonly NoticeKind[];
+  /** The lease lengths a timed signing answer may take, in milliseconds (D-092); `SIGNING_LEASE_CHOICES_MS` by default. */
+  readonly leaseChoicesMs?: readonly number[];
 }
 
 /** What `createKernel` takes: the host, optional pre-built parts, and the modules, which are all the opinions it loads. */

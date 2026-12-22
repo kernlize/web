@@ -586,6 +586,10 @@ Given('a kernl shell over that host and pool whose clock can be moved', (world: 
   boot(world, {}, { ...blobFetcher(world), ...movableClock(world) });
 });
 
+Given('a kernl shell over that host and pool offering signing leases of {string} seconds', (world: CoreWorld, seconds: string) => {
+  boot(world, { leaseChoicesMs: splitList(seconds).map((value) => Number(value) * 1000) }, blobFetcher(world));
+});
+
 Given('the shell is signed in and its store holds the profile {string}', async (world: CoreWorld, content: string) => {
   await k(world).kernl.login(await passwordAccount('alice'));
   const profile = await passwordSigner.signEvent({ kind: 0, tags: [], content, created_at: 1_700_000_000 });

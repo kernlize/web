@@ -279,6 +279,7 @@ export function createKernel<const M extends readonly AnyKernlModule[]>(options:
     resolveApplet: identityOf,
     pubkey: () => accounts.active?.pubkey,
     ...(host.now ? { now: host.now.bind(host) } : {}),
+    ...(options.leaseChoicesMs === undefined ? {} : { leaseChoicesMs: options.leaseChoicesMs }),
   });
   // A lease is the window's, and a window that goes away, or an account that changes, ends it (D-092).
   subscriptions.add(accounts.active$.subscribe(() => consent.forgetAll()));

@@ -107,6 +107,21 @@ Feature: Floor: a write that replaces or erases the person's record waits for th
         | 3600000  | 60    |
         | 86400000 | 1440  |
 
+    Scenario: a host may offer its own lease lengths
+      Given a kernl shell over that host and pool offering signing leases of "60, 3600" seconds
+      And the shell is signed in
+      And a mounted applet granted "relay" that has said hello
+      When the applet publishes a kind 1 event with content 'hello' over its port
+      Then the host was asked "Publish a post" marked "routine" for applet "chat"
+      And the signing prompt offers these timed answers:
+        | ms      |
+        | 60000   |
+        | 3600000 |
+      When the host answers the signing prompt with a timed lease of 3600000 ms
+      Then the applet's publish succeeded
+      When the applet publishes a kind 1 event with content 'again' over its port
+      Then the host was asked for consent 1 time
+
     Scenario: a timed answer naming a lease the prompt did not offer is refused
       Given a kernl shell over that host and pool
       And the shell is signed in
