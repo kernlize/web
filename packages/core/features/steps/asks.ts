@@ -9,6 +9,8 @@ import { attempt, scratch, splitList, type CoreWorld } from './world.js';
 interface AsksScratch {
   channel?: AskChannel;
   answer?: Promise<unknown>;
+  /** The kind the scenario asked through the channel, so its answer can be read the way that kind is answered. */
+  asked?: AskKind;
   drawn: Ask[];
   answers: Array<(answer: unknown) => void>;
   password?: string;
@@ -45,13 +47,15 @@ Given('an ask channel over a host whose {string} renderer answers yes after an h
 });
 
 Given('an ask channel whose windows run other applets than the ones that asked, over a host that answers {string} yes', (world: CoreWorld, kind: AskKind) =>
-  channelOver(world, { asks: { [kind]: () => true } as AskRenderers }, () => false));
+  channelOver(world, { asks: { [kind]: () => (kind === 'sign.replace' ? 'once' : true) } as AskRenderers }, () => false));
 
 When('the kernel asks {string}', (world: CoreWorld, kind: AskKind) => {
+  asks(world).asked = kind;
   asks(world).answer = (asks(world).channel as AskChannel).ask(askOf(kind));
 });
 
 When('the kernel asks {string} for window {string}', (world: CoreWorld, kind: AskKind, windowId: string) => {
+  asks(world).asked = kind;
   asks(world).answer = (asks(world).channel as AskChannel).ask(askOf(kind, windowId));
 });
 
@@ -66,12 +70,16 @@ When('the kernel asks {string} and an hour passes', async (world: CoreWorld, kin
   }
 });
 
+/** The answer a kind reads as yes and as no: signing takes `SignAnswer`, the rest take a boolean (D-092). */
+const answersOf = (kind: AskKind | undefined, yes: boolean): readonly unknown[] =>
+  kind === 'sign.replace' ? (yes ? ['once'] : ['deny']) : [yes];
+
 Then('the ask was answered no', async (world: CoreWorld) => {
-  expect(await asks(world).answer).toBe(false);
+  expect(answersOf(asks(world).asked, false)).toContain(await asks(world).answer);
 });
 
 Then('the ask was answered yes', async (world: CoreWorld) => {
-  expect(await asks(world).answer).toBe(true);
+  expect(answersOf(asks(world).asked, true)).toContain(await asks(world).answer);
 });
 
 Then('the ask was answered with nothing', async (world: CoreWorld) => {
@@ -110,12 +118,12 @@ Then('the ask names the applet {string}, carries a kind {int} draft and says {st
 });
 
 When('the host answers the ask yes', async (world: CoreWorld) => {
-  asks(world).answers[0]?.(true);
+  asks(world).answers[0]?.(asks(world).drawn[0]?.kind === 'sign.replace' ? 'once' : true);
   await settle();
 });
 
 When('the host answers the ask no', async (world: CoreWorld) => {
-  asks(world).answers[0]?.(false);
+  asks(world).answers[0]?.(asks(world).drawn[0]?.kind === 'sign.replace' ? 'deny' : false);
   await settle();
 });
 

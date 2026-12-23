@@ -1,4 +1,4 @@
-import type { AskRenderers, ConsentPrompt, FirewallPrompt, HandlerChoice, HandlerPrompt, SettingsPrompt } from '@kernlize/core';
+import type { AskRenderers, ConsentSummary, FirewallPrompt, HandlerChoice, HandlerPrompt, SettingsPrompt, SignAnswer } from '@kernlize/core';
 import type { ReplyAnswer, ReplyPrompt } from '@kernlize/messaging';
 
 /**
@@ -6,11 +6,35 @@ import type { ReplyAnswer, ReplyPrompt } from '@kernlize/messaging';
  * prompt shaped the way the scenario records it, so a step can read the summary and resolve.
  */
 
-/** The four kinds the person answers yes or no to, each drawn as a consent prompt. */
-export function consentAsks(present: (prompt: ConsentPrompt) => void): AskRenderers {
-  const draw = (ask: { readonly defaultText: ConsentPrompt['summary'] }): Promise<boolean> =>
-    new Promise((resolve) => present({ summary: ask.defaultText, resolve }));
-  return { 'sign.replace': draw, 'upload.file': draw, 'download.add': draw, 'connection.direct': draw };
+/** One recorded consent question: what the person was told, and how to answer it. */
+export interface RecordedPrompt {
+  readonly summary: ConsentSummary;
+  /** Present when the kernel offers timed answers: these are the lease lengths this write may be allowed for. */
+  readonly leaseChoicesMs?: readonly number[];
+  /** Answer the way this kind is answered: `SignAnswer` for signing, yes or no for the others. */
+  resolve(answer: boolean | SignAnswer): void;
+}
+
+/**
+ * The four kinds the person answers, each drawn as a consent prompt. Signing takes the three
+ * answers D-092 gives it; the other three take yes or no.
+ */
+export function consentAsks(present: (prompt: RecordedPrompt) => void): AskRenderers {
+  const yesOrNo = (ask: { readonly defaultText: ConsentSummary }): Promise<boolean> =>
+    new Promise((resolve) => present({ summary: ask.defaultText, resolve: (answer) => resolve(answer === true) }));
+  return {
+    'sign.replace': (ask) =>
+      new Promise((resolve) =>
+        present({
+          summary: ask.defaultText,
+          ...(ask.facts.leaseChoicesMs === undefined ? {} : { leaseChoicesMs: ask.facts.leaseChoicesMs }),
+          resolve: (answer) => (typeof answer === 'boolean' ? resolve(answer ? 'once' : 'deny') : resolve(answer)),
+        }),
+      ),
+    'upload.file': yesOrNo,
+    'download.add': yesOrNo,
+    'connection.direct': yesOrNo,
+  };
 }
 
 /** The firewall's question, withdrawn through the ask's signal. */

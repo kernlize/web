@@ -320,16 +320,17 @@ Feature: Modules
       When the probe loads a follow list for "3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d"
       Then the probe asked the pool for kind 3
 
-    Scenario: a module signs a routine note without asking, for a window it can name
+    Scenario: a module's routine note is put to the person, for a window it can name
       Given a kernl shell over that host and pool with modules "probe"
       And the shell is signed in
       And a mounted applet granted "relay" that has said hello
       Then the probe sees the signed-in identity, able to sign
       And the probe holds the signed-in signer, and finds nothing by the name "directory"
       And the probe sees "chat" in the mounted window
-      When the probe signs a kind 1 note for the mounted window
+      When the probe starts signing a kind 1 note for the mounted window
+      Then the host was asked "Publish a post" marked "routine" for applet "chat"
+      When the host answers the signing prompt "once"
       Then the probe holds a signed kind 1 note by the signed-in identity
-      And the host was not asked for consent
 
     Scenario: a module's write that replaces the person's record waits for them
       Given a kernl shell over that host and pool with modules "probe"

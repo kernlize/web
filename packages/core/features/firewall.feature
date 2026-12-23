@@ -242,6 +242,7 @@ Feature: The firewall
     And the shell is signed in
     And the firewall rule for '{"operation":"<operation>"}' is set to "ask"
     And a mounted applet granted "<domain>" that has said hello
+    And the host approves signing the note for this scenario
     When the applet sends a kind 1 note as "<type>"
     Then the host was asked a "request" firewall question by "Chat" with choices "allow-once,allow-session,allow-always,deny"
     And the firewall question is about "<operation>" of "wss://nos.lol" in domain "<domain>"

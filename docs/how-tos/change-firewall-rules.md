@@ -67,7 +67,7 @@ A rule that asks needs a host that can ask. An embedding host draws `firewall.ap
 
 - **Grants.** A rule cannot give an applet a domain its grant does not. The grant is the ceiling; [Grant and revoke](./grant-and-revoke.md) covers it.
 - **Rates.** How often an applet may act is the guard profile's ([Change the guard profile](./change-guard-profile.md)). An approval does not lift a rate limit.
-- **Consent for destructive writes.** Signing a change that overwrites or deletes still asks as a `sign.replace` ask, whatever the rules say.
+- **Consent for every write.** Signing asks as a `sign.replace` ask whatever the rules say: the firewall decides where an applet may go, and the person decides what is signed with their key (D-092).
 - **How long a link answer lasts.** With the rule on "ask", a link is answered for that one opening. To stop the questions, set the rule for links to `allow`.
 
 ## Related

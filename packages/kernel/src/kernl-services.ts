@@ -325,10 +325,28 @@ function createIdentitySigner(auth: KernlServiceDeps['auth']): () => Signer | nu
   };
 }
 
-function publishingPubkey(auth: KernlServiceDeps['auth']): string {
-  const pubkey = auth.getUserPubkey?.() ?? null;
-  if (pubkey === null || !auth.getSigner()?.signEvent) throw new Error('denied:read-only');
-  return pubkey;
+/**
+ * The key a planned outbox publish would be signed with; a session that cannot sign is refused here, before the plan.
+ *
+ * The active account's known key is returned synchronously when the auth hooks expose it, so an
+ * extension or remote signer is not contacted merely to plan. A host that supplies only `getSigner`
+ * falls back to the signer's own key, which the plan awaits.
+ *
+ * @param auth - The shell's auth hooks.
+ * @returns The signing pubkey, or a promise of it when only the signer knows it.
+ * @example
+ * ```ts
+ * publishingPubkey({ getSigner: () => signer, getUserPubkey: () => signer.getPublicKey() }); // hex pubkey
+ * ```
+ */
+export function publishingPubkey(auth: KernlServiceDeps['auth']): string | Promise<string> {
+  const signer = auth.getSigner() as Signer | null | undefined;
+  if (!signer?.signEvent) throw new Error('denied:read-only');
+  const known = auth.getUserPubkey?.();
+  if (typeof known === 'string') return known;
+  const fromSigner = signer.getPublicKey?.();
+  if (fromSigner === undefined) throw new Error('denied:read-only');
+  return fromSigner;
 }
 
 function createOutbox(deps: KernlServiceDeps, identity: IdentityProviders) {

@@ -14,8 +14,8 @@ import {
   privateDm,
   type AppletHandle,
   type AppletSummary,
-  type ConsentPrompt,
   type GuardFacade,
+  type SignAnswer,
   type Kernl,
   type KernlHost,
   type KernlOptions,
@@ -26,10 +26,10 @@ import {
 } from '@kernlize/core';
 import type { DmSendRequest } from '@napplet/core';
 import { attempt, author, createFakeArtifactCache, createFakeFrame, createFakePool, passwordAccount, passwordSigner, scratch, signManifest, splitList, type CoreWorld, type FakeFrame, type ManifestVector } from './world.js';
-import { consentAsks } from './prompt-asks.js';
+import { consentAsks, type RecordedPrompt } from './prompt-asks.js';
 
 interface HostRecord {
-  prompts: ConsentPrompt[];
+  prompts: RecordedPrompt[];
   notices: unknown[];
   links: string[];
   revoked: Array<{ windowId: string; reason: string }>;
@@ -98,6 +98,14 @@ export function guardOf(world: CoreWorld): GuardFacade {
   const { guard } = k(world).kernl;
   if (!guard) throw new Error('this shell was built without a guard');
   return guard;
+}
+
+/**
+ * A host whose clock a scenario can move, so a lease can be seen to end without waiting for it. Left
+ * out of the plain host, because a host without `now` is a shape other scenarios check.
+ */
+export function movableClock(world: CoreWorld): Pick<KernlHost, 'now'> {
+  return { now: () => Date.now() + ((scratch(world).clockOffset as number | undefined) ?? 0) };
 }
 
 export function blobFetcher(world: CoreWorld): Pick<KernlHost, 'fetchBlob'> {
@@ -570,6 +578,18 @@ Given('the shell is signed in', async (world: CoreWorld) => {
   await k(world).kernl.login(await passwordAccount('alice'));
 });
 
+Given('the shell is signed in with a read-only account', async (world: CoreWorld) => {
+  await k(world).kernl.login(ReadonlyAccount.fromPubkey('3bf0c63fcb93463407af97a5e5ee64fa883d107ef9e558472c4eb9aaaefa459d'));
+});
+
+Given('a kernl shell over that host and pool whose clock can be moved', (world: CoreWorld) => {
+  boot(world, {}, { ...blobFetcher(world), ...movableClock(world) });
+});
+
+Given('a kernl shell over that host and pool offering signing leases of {string} seconds', (world: CoreWorld, seconds: string) => {
+  boot(world, { leaseChoicesMs: splitList(seconds).map((value) => Number(value) * 1000) }, blobFetcher(world));
+});
+
 Given('the shell is signed in and its store holds the profile {string}', async (world: CoreWorld, content: string) => {
   await k(world).kernl.login(await passwordAccount('alice'));
   const profile = await passwordSigner.signEvent({ kind: 0, tags: [], content, created_at: 1_700_000_000 });
@@ -641,10 +661,17 @@ When('the applet sends {string} without an id or an event over its port', async 
   await settle();
 });
 
-function onlyPrompt(world: CoreWorld): ConsentPrompt {
+function onlyPrompt(world: CoreWorld): RecordedPrompt {
   const { prompts } = k(world).record;
   expect(prompts).toHaveLength(1);
-  return prompts[0] as ConsentPrompt;
+  return prompts[0] as RecordedPrompt;
+}
+
+/** The question in front, for scenarios that ask more than once. */
+function latestPrompt(world: CoreWorld): RecordedPrompt {
+  const { prompts } = k(world).record;
+  expect(prompts.length).toBeGreaterThan(0);
+  return prompts.at(-1) as RecordedPrompt;
 }
 
 Then('the host was asked {string} marked {string} for applet {string}', async (world: CoreWorld, title: string, severity: string, dTag: string) => {
@@ -668,8 +695,45 @@ When('the host answers the consent prompt with {word}', async (world: CoreWorld,
   await settle();
 });
 
+When('the host answers the signing prompt {string}', async (world: CoreWorld, answer: SignAnswer) => {
+  latestPrompt(world).resolve(answer);
+  await settle();
+});
+
+When('the host answers the signing prompt with a timed lease of {int} ms', async (world: CoreWorld, leaseMs: number) => {
+  latestPrompt(world).resolve({ leaseMs });
+  await settle();
+});
+
+Then('the signing prompt offers these timed answers:', (world: CoreWorld, table: DataTable) => {
+  expect(latestPrompt(world).leaseChoicesMs).toEqual(table.hashes().map((row) => Number(row.ms)));
+});
+
+Then('the signing prompt offers no timed answer', (world: CoreWorld) => {
+  expect(latestPrompt(world).leaseChoicesMs).toBeUndefined();
+});
+
 Then('the host was not asked for consent', (world: CoreWorld) => {
   expect(k(world).record.prompts).toEqual([]);
+});
+
+Then('the host was asked for consent {int} time', (world: CoreWorld, times: number) => {
+  expect(k(world).record.prompts).toHaveLength(times);
+});
+
+Then('the host was asked for consent {int} times', async (world: CoreWorld, times: number) => {
+  // A question about a replaceable write waits for the version it replaces, so the count is waited for and then held.
+  await vi.waitFor(() => expect(k(world).record.prompts.length).toBeGreaterThanOrEqual(times), { timeout: 5000 });
+  expect(k(world).record.prompts).toHaveLength(times);
+});
+
+Then('the last consent question was {string} marked {string}', (world: CoreWorld, title: string, severity: string) => {
+  const { prompts } = k(world).record;
+  expect(prompts.at(-1)?.summary).toMatchObject({ title, severity });
+});
+
+When('{int} minutes pass', (world: CoreWorld, minutes: number) => {
+  scratch(world).clockOffset = ((scratch(world).clockOffset as number | undefined) ?? 0) + minutes * 60_000;
 });
 
 function publishResult(world: CoreWorld): Record<string, unknown> | undefined {

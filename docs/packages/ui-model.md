@@ -59,7 +59,7 @@ The kernel puts its questions to the person as asks, one renderer per kind ([Ask
 - **Revoked windows.** `dismissWindow(windowId)` answers every waiting question from a window with its refusal, for when the shell stops an applet.
 - **Withdrawn questions.** One the kernel withdraws through its `signal`, such as a firewall question left unanswered, leaves the queue by itself.
 
-`createAskRenderers` turns queues into `KernlHost.asks`, and several kinds may share one queue, as kernl.run's consent dialog does. The queues read the kinds from `@kernlize/kernel/asks`, so they load without the network stack.
+`createAskRenderers` turns queues into `KernlHost.asks`, and several kinds may share one queue when they share an answer type: the three consent kinds that answer yes or no, say. Signing answers a `SignAnswer` instead (`'once'`, `{ leaseMs }` or `'deny'`, [D-092](../decisions.md#d-092)), so a queue it shares with a yes-or-no kind is typed over both and each renderer is handed its own kind — which is what kernl.run's consent dialog does, in one line of cast in `apps/web/src/shell/host.ts`. The queues read the kinds from `@kernlize/kernel/asks`, so they load without the network stack.
 
 ```ts
 import { createKernl, type KernlHost } from '@kernlize/core';
@@ -69,12 +69,13 @@ declare const host: KernlHost;
 declare function draw(title: string | undefined): void;
 
 const queues = createAskQueues();
-const consent = createAskQueue<'sign.replace' | 'upload.file'>();
-const kernl = createKernl({ host: { ...host, asks: createAskRenderers({ ...queues, 'sign.replace': consent, 'upload.file': consent }) } });
+const signing = createAskQueue<'sign.replace'>();
+const uploads = createAskQueue<'upload.file' | 'download.add'>();
+const kernl = createKernl({ host: { ...host, asks: createAskRenderers({ ...queues, 'sign.replace': signing, 'upload.file': uploads, 'download.add': uploads }) } });
 
-consent.current$.subscribe((ask) => draw(ask?.defaultText.title));
-// The person says yes to the question on screen:
-consent.answer(true);
+signing.current$.subscribe((ask) => draw(ask?.defaultText.title));
+// The person allows the question on screen once:
+signing.answer('once');
 ```
 
 ## Notifications

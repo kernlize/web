@@ -27,6 +27,15 @@ document.getElementById('save').addEventListener('click', () => {
 });
 </script></body></html>`;
 
+/** An applet that publishes a routine note, whose consent dialog offers every timed answer. */
+const NOTE_APPLET = `<!doctype html><html><head><meta charset="utf-8"><title>Writer</title></head><body><h1>Writer</h1>
+<button id="note" type="button">Publish a note</button>
+<script>
+document.getElementById('note').addEventListener('click', () => {
+  window.napplet.relay.publish({ kind: 1, content: 'hello from writer', tags: [], created_at: Math.floor(Date.now() / 1000) }).catch(() => undefined);
+});
+</script></body></html>`;
+
 /** An applet that asks the shell to open a link whose path never breaks. */
 const LINK = `https://docs.example.test/${HEX}${HEX}${HEX}`;
 const LINKING_APPLET = `<!doctype html><html><head><meta charset="utf-8"><title>Reader</title></head><body><h1>Reader</h1>
@@ -72,7 +81,7 @@ async function proof(page: Page, name: string): Promise<void> {
 async function expectAnswersReachable(dialog: Locator, answers = ['Deny', 'Allow']): Promise<void> {
   const box = await dialog.boundingBox();
   for (const name of answers) {
-    const button = dialog.getByRole('button', { name });
+    const button = dialog.getByRole('button', { name, exact: true });
     await expect(button).toBeInViewport({ ratio: 1 });
     const own = await button.boundingBox();
     expect(box && own, name).toBeTruthy();
@@ -104,6 +113,17 @@ test('on a short screen the dialog scrolls its body and keeps the answers in vie
   await expectAnswersReachable(dialog);
   await dialog.getByRole('button', { name: 'Allow' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('a routine publish keeps all six answers on screen on a small window', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 480 });
+  await run(page, NOTE_APPLET, ['relay'], []);
+  await page.frameLocator('iframe[data-window-id]').getByRole('button', { name: 'Publish a note' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Publish a post' });
+  await expect(dialog).toBeVisible({ timeout: 10_000 });
+  await expect(dialog).toContainText('other routine writes');
+  await proof(page, 'consent-timed-answers');
+  await expectAnswersReachable(dialog, ['Deny', 'Allow', 'Allow for 5 minutes', 'Allow for 10 minutes', 'Allow for 1 hour', 'Allow for 1 day']);
 });
 
 test('a firewall question about a link with no break keeps its answers on screen', async ({ page }) => {

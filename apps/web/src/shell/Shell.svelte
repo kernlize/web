@@ -172,7 +172,7 @@
 
   /** Close the topmost thing the shell has open; false when nothing was. */
   function dismiss(): boolean {
-    if (consent.current) consent.answer(false);
+    if (consent.current) consent.answer(consent.current.kind === 'sign.replace' ? 'deny' : false);
     else if (permissions.current) permissions.answer(undefined);
     else if (picks.current) picks.answer(undefined);
     else if (notifications?.open) notifications.center.close();
@@ -288,7 +288,7 @@
   {/if}
 
   {#if consent.current}
-    <ConsentDialog prompt={consent.current} appletTitle={consentTitle} accountKey={session?.pubkey} onanswer={(allowed) => consent.answer(allowed)} />
+    <ConsentDialog prompt={consent.current} appletTitle={consentTitle} accountKey={session?.pubkey} onanswer={(answer) => consent.answer(answer)} />
   {/if}
   <Notices {notices} {notifications} />
 </div>

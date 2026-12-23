@@ -7,13 +7,32 @@ import type { DownloadQuestion, FilePickAnswer, FilePickQuestion, UploadDetails 
 import type { AppletIdentity, AppletPointer, ConsentSummary, FirewallChoice, FirewallSummary, HandlerChoice, HandlerPrompt } from '../types.js';
 
 /**
+ * What the person answered when asked to sign for an applet: refuse, allow this one write, or let
+ * this window's routine writes through for one of the offered lease lengths (D-092).
+ *
+ * @example
+ * ```ts
+ * const answer: SignAnswer = { leaseMs: 5 * 60_000 }; // allow, and stop asking about routine writes for five minutes
+ * ```
+ */
+export type SignAnswer = 'deny' | 'once' | { readonly leaseMs: number };
+
+/**
  * Every question the kernel puts to the person, by kind: the facts the host receives, kernl's own
  * wording, and the answer it gives back (D-067). A host draws each kind it registers in
  * `KernlHost.asks`; one it does not register is refused.
  */
 export interface AskKinds {
-  /** Signing a write an applet asked for that replaces or erases part of the person's record. */
-  readonly 'sign.replace': { readonly facts: { readonly draft: NostrEvent; readonly before?: NostrEvent }; readonly text: ConsentSummary; readonly answer: boolean };
+  /**
+   * Signing a write an applet asked for. `facts.leaseChoicesMs` lists the lease lengths a timed
+   * answer may take, and is present only when a timed answer covers the write, which is to say
+   * when it is not destructive: a replacing or erasing write is asked about every time.
+   */
+  readonly 'sign.replace': {
+    readonly facts: { readonly draft: NostrEvent; readonly before?: NostrEvent; readonly leaseChoicesMs?: readonly number[] };
+    readonly text: ConsentSummary;
+    readonly answer: SignAnswer;
+  };
   /** Putting a file an applet chose on the person's file servers. */
   readonly 'upload.file': { readonly facts: UploadDetails; readonly text: ConsentSummary; readonly answer: boolean };
   /** A download program acting for an applet. The question is words only: no address, path or credential. */
@@ -91,11 +110,11 @@ export const ASK_KINDS: readonly AskKind[] = Object.freeze(['sign.replace', 'upl
  *
  * @example
  * ```ts
- * ASK_REFUSALS['sign.replace']; // false
+ * ASK_REFUSALS['sign.replace']; // 'deny'
  * ```
  */
 export const ASK_REFUSALS: { readonly [K in AskKind]: AskAnswer<K> } = Object.freeze({
-  'sign.replace': false,
+  'sign.replace': 'deny',
   'upload.file': false,
   'download.add': false,
   'connection.direct': false,

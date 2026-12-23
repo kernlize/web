@@ -33,6 +33,7 @@ interface FirewallScratch {
   rules?: FirewallRules;
   summary?: FirewallSummary;
   cancelled?: ApprovalAnswer;
+  approvesSigning?: boolean;
 }
 
 function fw(world: CoreWorld): FirewallScratch {
@@ -55,10 +56,17 @@ Given('a kernl shell whose host answers firewall questions', (world: CoreWorld) 
   const state = fw(world);
   boot(world, {}, {
     ...blobFetcher(world),
-    asks: approvalAsks((prompt) => void state.questions.push(prompt)),
+    asks: {
+      ...approvalAsks((prompt) => void state.questions.push(prompt)),
+      'sign.replace': () => state.approvesSigning ? 'once' : 'deny',
+    },
     openLink: (url, options) => void state.opened.push({ url, approved: options?.approved === true }),
   });
   k(world).kernl.firewall.decisions$.subscribe((list) => state.told.push(list));
+});
+
+Given('the host approves signing the note for this scenario', (world: CoreWorld) => {
+  fw(world).approvesSigning = true;
 });
 
 Then('the shipped firewall rules allow by default and ask about {string} only', (_world: CoreWorld, operation: string) => {

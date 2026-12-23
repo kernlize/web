@@ -21,7 +21,7 @@ Everything here is in `@kernlize/kernel`. No host option and no module weakens i
 | **Identity by artifact hash.** Grants belong to the exact bytes, and changed bytes start with none. | Otherwise a publisher could ship new code under grants the person gave to old code. |
 | **The restrictive ACL.** An applet holds only what the person's grants wrote ([D-020](../decisions.md#d-020)). | What an applet says it needs is advisory. Only the person grants. |
 | **Keys inside signers.** Keys live in applesauce signers, never in storage in the clear, and the kernel refuses an account that would persist one. | A key in storage is a key any script on the origin can read. |
-| **Consent before a destructive write.** A write that replaces or erases the person's record (profile, follows, relay lists, a deletion, a request to vanish) is put to them first, whether an applet or a module asked. | Those writes cannot be taken back once relays have them. |
+| **Consent before every write.** Every write is put to the person first, whether an applet or a module asked; one that replaces or erases their record (profile, follows, relay lists, a deletion, a request to vanish) is asked about every time, and a routine one may be allowed for five minutes, ten minutes, an hour or a day at a time. | A write cannot be taken back once relays have them, and a write that looks harmless is still signed with the person's key. |
 | **The guard.** Every message from an applet passes the guard before kehto sees it: rate limits, the hidden allowance, quarantine ([Guard](./guard.md)). | A flood or a hidden applet working in the background is how an applet abuses the person's network and battery. A profile can loosen limits, never remove the guard. |
 | **The firewall's admission.** kehto's firewall admits every domain an applet holds in `plan`, before its code runs, and a window the kernel did not plan is never served ([D-056](../decisions.md#d-056)). | A grant that arrived after the code started could not be refused in time. |
 | **The seal on messages.** An applet that reads private messages holds only the domains that cannot carry them anywhere. The list is in the kernel, and a module cannot add to it ([D-046](../decisions.md#d-046), [D-060](../decisions.md#d-060)). | Otherwise any domain a module adds would be a way to send someone's messages out. Only the person may keep one beside messages. |
@@ -124,9 +124,9 @@ What a browser downloads for three hosts, each bundled for the browser and minif
 <!-- bundle-sizes:start -->
 | Host | What it composes | Minified | Gzipped |
 | --- | --- | ---: | ---: |
-| The kernel alone | `createKernel` with no modules | 684.9 KB | 224.9 KB |
-| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 762.6 KB | 249.5 KB |
-| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1908.2 KB | 593.9 KB |
+| The kernel alone | `createKernel` with no modules | 685.8 KB | 226.1 KB |
+| The example host | the kernel, messaging with `privateDm()`, and files, as `examples/minimal-host` composes them | 763.5 KB | 251.0 KB |
+| kernl's preset | `createKernl`, which loads all nineteen of kernl.run's modules | 1909.2 KB | 596.7 KB |
 <!-- bundle-sizes:end -->
 
 ## Related

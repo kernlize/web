@@ -18,8 +18,8 @@ The preview is the real shell: the same kernel and kernl's own modules, over rel
 
 **You should now see** a card headed "Who is at the keyboard?" with a **Try the preview** button. Click it, then **Open an applet**; the store lists *Notes*, *Pulse* and *Profiles* with topic bubbles above them. Type `profle` into the search to see the loose matching, clear it, then open *Notes* and click **Run**. It appears in a window with buttons to try:
 
-- **Publish a note** goes out without a prompt: a note is routine.
-- **Update your profile** and **Delete a note** ask first: the consent dialog shows what changes, and nothing happens until you answer.
+- **Publish a note** asks first, as everything does: the dialog previews the note and offers **Allow for 5 minutes**, **Allow for 10 minutes**, **Allow for 1 hour** or **Allow for 1 day** for this window's routine writes.
+- **Update your profile** and **Delete a note** ask every time and show what changes: a replacing or erasing write is never covered by that answer, and nothing happens until you answer.
 - **Flood the shell** sends 40 network reads at once; the guard panel (*Guard · balanced · N* in the bar) records the burst.
 - **Open a profile** asks another applet to do it. None of yours can yet, so the shell offers the store's *Profiles*; pick it, tick **Always use it to open a profile**, and click **Use this applet**. *Profiles* opens and logs the request; ask again and it goes straight there. See [The store and intents](../concepts/store-and-intents.md).
 

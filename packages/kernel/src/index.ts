@@ -95,6 +95,7 @@ export { createEnvironmentResolver, createGrants, type GrantsOptions, type Kernl
 export { abbreviate, describeChange, isDestructiveKind } from './consent/describe-change.js';
 export {
   CURRENT_VERSION_TIMEOUT_MS,
+  SIGNING_LEASE_CHOICES_MS,
   UNKNOWN_CURRENT_VERSION,
   createConsentHandler,
   createSigningConsent,
@@ -103,6 +104,7 @@ export {
   type LookupReplaceableOptions,
   type ResolveAppletIdentity,
   type SigningConsent,
+  type SigningConsentGate,
   type SigningConsentOptions,
   type SigningTemplate,
 } from './consent/handler.js';
@@ -110,7 +112,7 @@ export { createFallbackSubtle, installCryptoFallback, randomUuidFallback, render
 export { createAppletConfig, type AppletConfigOptions, type SettingsPrompt } from './applets/applet-config.js';
 export { appletLinkTarget, type AppletLinkPointer } from './applets/link.js';
 export type { AnyKernlModule, IntersectionOf, KernelContext, KernlModule, ModuleApiEntry, ModuleApis, ModuleIdentity, ModuleInstance, ReplaceablePointer } from './module-host/module.js';
-export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal, type NotifyPermissionAnswer } from './asks/kinds.js';
+export { ASK_KINDS, ASK_REFUSALS, type Ask, type AskAnswer, type AskKind, type AskKinds, type AskRenderer, type AskRenderers, type AskSignal, type NotifyPermissionAnswer, type SignAnswer } from './asks/kinds.js';
 export {
   NOTIFICATION_PRIORITIES,
   NotificationRefused,

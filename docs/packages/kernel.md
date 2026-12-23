@@ -99,7 +99,7 @@ These entries load without the network stack.
 
 - `@kernlize/kernel/crypto`: the Web Crypto fallback, for pages outside a secure context ([D-024](../decisions.md#d-024)).
 - `@kernlize/kernel/seal`: the message seal ([D-046](../decisions.md#d-046)).
-- `@kernlize/kernel/asks`: the ask kinds and the ask channel, for a UI's ask queues.
+- `@kernlize/kernel/asks`: the ask kinds, including `SignAnswer`, and the ask channel, for a UI's ask queues.
 
 `@kernlize/core/crypto`, `@kernlize/core/seal` and `@kernlize/core/asks` re-export them.
 

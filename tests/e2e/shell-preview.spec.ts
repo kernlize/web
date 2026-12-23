@@ -66,20 +66,30 @@ async function runPulse(page: Page): Promise<FrameLocator> {
   return applet;
 }
 
-test('the preview asks only before destructive publishes, as the live shell does, and logs a flood', async ({ page }) => {
+test('the preview asks before every publish, offering a timed answer for a routine one, and logs a flood', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const applet = await runPulse(page);
 
+  // A routine write is asked about too, and may be allowed for a while (D-092).
   await applet.getByRole('button', { name: 'Publish a note' }).click();
+  const routine = page.getByRole('dialog', { name: 'Publish a post' });
+  await expect(routine).toBeVisible();
+  await expect(routine.locator('#consent-lines')).toContainText('Hello from a sample applet.');
+  await expect(routine).toContainText('A timed answer also covers this applet’s other routine writes until it runs out.');
+  for (const name of ['Allow for 5 minutes', 'Allow for 10 minutes', 'Allow for 1 hour', 'Allow for 1 day']) {
+    await expect(routine.getByRole('button', { name, exact: true })).toBeVisible();
+  }
+  await routine.getByRole('button', { name: 'Allow', exact: true }).click();
   await expect(applet.locator('#log li').first()).toContainText('Note: done.');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 
+  // A replacing or erasing write is asked about every time, and its answer lasts for one write.
   await applet.getByRole('button', { name: 'Delete a note' }).click();
   const dialog = page.getByRole('dialog', { name: /^Delete/ });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText('destructive')).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /^Allow for / })).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Deny' })).toBeFocused();
-  await dialog.getByRole('button', { name: 'Allow' }).click();
+  await dialog.getByRole('button', { name: 'Allow', exact: true }).click();
   await expect(applet.locator('#log li').first()).toContainText('done');
 
   await applet.getByRole('button', { name: 'Update your profile' }).click();

@@ -1,7 +1,7 @@
-import { createAskRenderers } from '@kernlize/ui-model';
-import type { AskRenderers, KernlHost, StorageLike } from './contract';
+import { createAskRenderers, type AskQueue } from '@kernlize/ui-model';
+import type { Ask, AskAnswer, AskRenderer, AskRenderers, KernlHost, StorageLike } from './contract';
 import type { AppletLinkQueue } from './applet-link-queue.svelte';
-import type { ConsentQueue } from './consent-queue.svelte';
+import type { ConsentKind, ConsentQueue } from './consent-queue.svelte';
 import type { FirewallQueue } from './firewall-queue.svelte';
 import type { HandlerQueue } from './handler-queue.svelte';
 import type { NoticeStore } from './notice-store.svelte';
@@ -73,14 +73,21 @@ export function scopedStorage(storage: StorageLike, prefix: string): StorageLike
 /** The prefix the preview keeps its state under. */
 export const PREVIEW_STORAGE_PREFIX = 'preview:';
 
+/**
+ * One renderer over the consent queue, for one of the kinds it holds.
+ *
+ * The four consent kinds share one queue and one dialog (#74), so the queue is typed over all four
+ * while each renderer is handed the single kind it draws. The cast is the seam: the dialog answers
+ * the question in front with that question's kind (D-092), which is the only one the queue hands out.
+ */
+function consentRenderer<K extends ConsentKind>(consent: AskQueue<ConsentKind>): AskRenderer<K> {
+  return ((ask: Ask<K>) => consent.enqueue(ask as Ask<ConsentKind>) as Promise<AskAnswer<K>>) as AskRenderer<K>;
+}
+
 /** Every question the kernel puts to the person, each kind waiting in its dialog's queue (D-067, #74). */
 function asksFor(deps: HostDeps): AskRenderers {
   const consent = deps.consent.model;
-  return createAskRenderers({
-    'sign.replace': consent,
-    'upload.file': consent,
-    'download.add': consent,
-    'connection.direct': consent,
+  const queued = createAskRenderers({
     'firewall.approve': deps.firewall.model,
     'link.open-applet': deps.appletLinks.model,
     'intent.choose-handler': deps.handlers.model,
@@ -89,6 +96,13 @@ function asksFor(deps: HostDeps): AskRenderers {
     'notify.permission': deps.permissions.model,
     'fs.pick': deps.picks.model,
   });
+  const renderers = {
+    'sign.replace': consentRenderer<'sign.replace'>(consent),
+    'upload.file': consentRenderer<'upload.file'>(consent),
+    'download.add': consentRenderer<'download.add'>(consent),
+    'connection.direct': consentRenderer<'connection.direct'>(consent),
+  };
+  return { ...queued, ...renderers };
 }
 
 /** The UI's side of the contract: dialogs, firewall questions, applet settings, the handler chooser, the reply question, the notify question, toasts when no module draws notifications, link confirmation, opening and focusing windows. */

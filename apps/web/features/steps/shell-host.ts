@@ -359,5 +359,6 @@ Then("the consent queue holds only window {string}'s question", (world: HostWorl
 
 Then("window {string}'s question was answered no", async (world: HostWorld, windowId: string) => {
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(hostOf(world).answers.get(windowId)).toBe(false);
+  // The scenario asks the shell host to sign, and signing's refusal is `deny` (D-092).
+  expect(hostOf(world).answers.get(windowId)).toBe('deny');
 });
