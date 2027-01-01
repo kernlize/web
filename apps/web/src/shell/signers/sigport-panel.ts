@@ -4,8 +4,8 @@ import { guest } from '@sigport/core/adapters/guest';
 import { remote, type RemoteOptions } from '@sigport/core/adapters/remote';
 import { OFFLINE_POOL, PREVIEW_WAITING, explainSignIn, pairingRelays } from './shared';
 import type { BootMode, StorageLike } from '../contract';
-import type { SignerContext, SignerModule } from './contract';
-import { ADAPTERS, APP, sigportSigner } from './sigport';
+import type { SignerModule } from './contract';
+import { ADAPTERS, APP, kernlPlan, sigportSigner } from './sigport';
 import { KERNL_PARTS, KERNL_STRINGS, KERNL_VIEWS } from './sigport-skin';
 
 let shared: { storage: StorageLike; sigport: Sigport } | undefined;
@@ -45,12 +45,13 @@ export function panelMessages(mode: BootMode): Readonly<Record<string, string>> 
 
 /**
  * One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in
- * through it. A pairing code asks for the relays that carry NIP-46, as both screens' do.
+ * through it. A pairing code asks for the relays that carry NIP-46, as both screens' do, and the list is
+ * kernl's, in kernl's order.
  */
 export function panelSession(storage: StorageLike, mode: BootMode): Sigport {
   if (shared?.storage !== storage) {
     const adapters = panelAdapters(mode, pairingRelays);
-    shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP(), messages: panelMessages(mode) }) };
+    shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP(), messages: panelMessages(mode), plan: kernlPlan }) };
   }
   return shared.sigport;
 }

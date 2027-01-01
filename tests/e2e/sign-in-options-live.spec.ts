@@ -5,11 +5,12 @@ import { fakeNetwork, generalRelays, installSignerExtension, signApplet } from '
 const base = process.env.PLAYWRIGHT_BASE_URL ?? '';
 
 /**
- * The sign-in list orders itself by what the browser has (D-080): a signing extension puts the
- * extension first, a wallet without one puts the wallets first, and nothing puts a passkey first.
- * A wallet that cannot be used waits behind "Other sign-in options" with a link to get it. The
- * wallets here are stand-ins injected into the page the way the real ones inject themselves;
- * OneKey's is the test signer under OneKey's own name, so signing in with it runs the real path.
+ * The sign-in list puts the remote signer first, then the signing extension (disabled when the
+ * page has none), then any wallet that is ready, a passkey, a new local identity, looking around
+ * and a read-only identity (D-098). A wallet that cannot be used waits behind "Other sign-in
+ * options" with a link to get it. The wallets here are stand-ins injected into the page the way
+ * the real ones inject themselves; OneKey's is the test signer under OneKey's own name, so
+ * signing in with it runs the real path.
  *
  * Every test runs through each signer module the shell can sign in through (D-089), chosen by
  * the page's `?signer=`: what a person sees and does is the same whichever one a build picks.
@@ -101,23 +102,23 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await expect(page.getByRole('button', { name: 'Open an applet' })).toBeVisible();
     });
 
-    test('a signing extension puts itself and the remote signer first', async ({ page }) => {
+    test('the remote signer leads, and the signing extension follows it', async ({ page }) => {
       await live(page);
       await installSignerExtension(page);
       await page.goto(`${base}/app/?signer=${signer}`);
       await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
-      await first(page, signer, 'extension');
-      expect(await methods(page, signer)).toEqual(['extension', 'remote', 'passkey', 'create', 'readonly', 'look']);
+      await first(page, signer, 'remote');
+      expect(await methods(page, signer)).toEqual(['remote', 'extension', 'passkey', 'create', 'look', 'readonly']);
       await expect(rows(page, signer).first()).toHaveClass(/top/);
     });
 
-    test('a wallet without an extension puts the wallet first and signs in through it', async ({ page }) => {
+    test('a wallet that can sign follows the extension, and one that cannot waits behind the other options', async ({ page }) => {
       await live(page);
       const pubkey = await installOneKey(page);
       await installMetaMask(page);
       await page.goto(`${base}/app/?signer=${signer}`);
-      await first(page, signer, 'onekey');
-      expect(await methods(page, signer)).toEqual(['onekey', 'passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+      await first(page, signer, 'remote');
+      expect(await methods(page, signer)).toEqual(['remote', 'extension', 'onekey', 'passkey', 'create', 'look', 'readonly']);
       await expect(page.getByRole('button', { name: /^Browser extension/ })).toBeDisabled();
       await expect(page.getByRole('link', { name: 'About Browser extension' })).toHaveAttribute('href', /07\.md$/);
 
@@ -130,12 +131,12 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       expect(await page.evaluate(() => JSON.parse(localStorage.getItem('kernl:accounts:v1') ?? '[]'))).toEqual([expect.objectContaining({ type: 'onekey', pubkey })]);
     });
 
-    test('a newcomer starts with a passkey, which brings the same identity back after a reload', async ({ page, baseURL }) => {
+    test('a passkey signs in, and brings the same identity back after a reload', async ({ page, baseURL }) => {
       await live(page);
       await passkeys(page);
       await page.goto(byName(baseURL, signer));
-      await first(page, signer, 'passkey');
-      expect(await methods(page, signer)).toEqual(['passkey', 'look', 'create', 'remote', 'readonly', 'extension']);
+      await first(page, signer, 'remote');
+      expect(await methods(page, signer)).toEqual(['remote', 'extension', 'passkey', 'create', 'look', 'readonly']);
 
       await page.getByRole('button', { name: /^Passkey/ }).click();
       await page.getByRole('button', { name: 'Make a new passkey' }).click();

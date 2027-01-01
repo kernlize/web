@@ -65,25 +65,19 @@ function unusableWallet(wallet: Wallet, state: Exclude<WalletState, 'ready'>): S
 const NO_EXTENSION: SignInOption = { method: 'extension', emphasis: 'quiet', usable: false, state: 'missing', link: { kind: 'info', href: INFO.extension } };
 const NO_PASSKEY: SignInOption = { method: 'passkey', emphasis: 'quiet', usable: false, state: 'unsupported', link: { kind: 'info', href: INFO.passkey } };
 
-/** Rows after the top pick, each `likely` until the cut, `quiet` from there. */
-function ranked(methods: readonly SignInMethod[], likely: number): SignInOption[] {
-  return methods.map((method, index) => row(method, index === 0 ? 'top' : index <= likely ? 'likely' : 'quiet'));
-}
-
 /**
- * Order the ways to sign in by what the page offers. A signing extension
- * means the person has an identity already, so it and the remote signer lead;
- * a wallet without an extension puts the wallets first; nothing at all puts a
- * passkey first, then looking around. The extension always stays in the list,
- * disabled when absent. A wallet or passkey that cannot be used moves to
- * `others`, linked to its download page or an explanation.
+ * Order the ways to sign in: the remote signer leads, then the signing extension
+ * (shown disabled when absent), then any wallet that is ready, a passkey when the
+ * device has one, a new local identity, looking around and a read-only identity. A
+ * wallet or passkey that cannot be used here moves to `others`, linked to its
+ * download page or an explanation (D-098).
  *
  * @param detection - What `detectSignIn` found.
  * @returns The list and the rows behind "Other sign-in options".
  * @example
  * ```ts
  * const plan = planSignIn(await detectSignIn({ snapId }));
- * plan.shown[0]; // { method: 'extension', emphasis: 'top', usable: true }
+ * plan.shown[0]; // { method: 'remote', emphasis: 'top', usable: true }
  * ```
  */
 export function planSignIn(detection: SignInDetection): SignInPlan {
@@ -94,15 +88,15 @@ export function planSignIn(detection: SignInDetection): SignInPlan {
     return state === 'ready' ? [] : [unusableWallet(wallet, state)];
   });
   if (!passkey) others.push(NO_PASSKEY);
-  const withPasskey = (methods: readonly SignInMethod[]): SignInMethod[] => methods.filter((method) => passkey || method !== 'passkey');
 
-  if (detection.extension) {
-    return { shown: ranked(withPasskey(['extension', 'remote', ...ready, 'passkey', 'create', 'readonly', 'look']), 1 + ready.length), others };
-  }
-  if (ready.length) {
-    const order = withPasskey([...ready, 'passkey', 'look', 'create', 'remote', 'readonly']);
-    return { shown: [...ranked(order, order.indexOf('look')), NO_EXTENSION], others };
-  }
-  const order = withPasskey(['passkey', 'look', 'create', 'remote', 'readonly']);
-  return { shown: [...ranked(order, order.indexOf('create')), NO_EXTENSION], others };
+  const shown: SignInOption[] = [
+    row('remote', 'top'),
+    detection.extension ? row('extension', 'likely') : NO_EXTENSION,
+    ...ready.map((wallet) => row(wallet, 'likely')),
+    ...(passkey ? [row('passkey', 'likely')] : []),
+    row('create', 'likely'),
+    row('look', 'likely'),
+    row('readonly', 'quiet'),
+  ];
+  return { shown, others };
 }
