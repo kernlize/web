@@ -5,7 +5,7 @@ import { fakeNetwork, signApplet, type SignedApplet } from './live-network';
 /**
  * The live shell, the real core and kehto's bridge, against a network that exists only in this
  * browser. A page reload opens the applet windows the last page had open, in opening order, with
- * the same window focused (D-090); each is resolved, verified and admitted again, so it starts
+ * the same window focused (D-094); each is resolved, verified and admitted again, so it starts
  * fresh in a new frame.
  */
 

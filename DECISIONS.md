@@ -1510,7 +1510,7 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** Low. One early return in `createSigningConsent`, the lease map beside it, one ask field and the dialog's choices.
 
-## D-090 · A page reload opens the applet windows it left, one admission at a time
+## D-094 · A page reload opens the applet windows it left, one admission at a time
 
 **Context.** A refresh emptied the desktop. Persistence said so plainly ("Applets are not reopened on reload"), and D-022 gave the window manager one persisted thing, the layout: `WindowStore` kept which applet was in which window in memory, so a person with five applets open got nothing back but the recent list, one click and one lookup per applet. Everything else about a window survives — the grant record, the installed applet, the recent entry, the layout — which made the loss look like a bug rather than the limit it was.
 

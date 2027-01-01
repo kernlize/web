@@ -208,7 +208,7 @@
 
   async function signOut(): Promise<void> {
     for (const win of [...windows.windows, ...windows.panels]) windows.close(win.id);
-    // The desktop goes with the session: the next identity to sign in here starts with its own (D-090).
+    // The desktop goes with the session: the next identity to sign in here starts with its own (D-094).
     forgetWindowSession(storage);
     while (firewall.current) firewall.answer(undefined);
     while (appletLinks.model.current()) appletLinks.model.answer(false);

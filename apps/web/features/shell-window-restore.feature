@@ -2,7 +2,7 @@ Feature: The windows a page reload opens again
   A refresh used to leave the person with an empty desktop. The shell now writes
   down the applet windows it has open, and opens them again on the next boot,
   in the order they were opened, with the same window focused and the same ones
-  minimised (D-090). Windows are the applets' own windows only: the launcher and
+  minimised (D-094). Windows are the applets' own windows only: the launcher and
   Settings are how the person gets somewhere, not somewhere they were.
 
   Scenario: a refresh opens the applet windows again, in opening order, and the focused one keeps focus
