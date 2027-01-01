@@ -1,10 +1,11 @@
 /**
  * Words a person must never read in the shell (DECISIONS D-006): protocol names, key and address
  * encodings, and remote-signer jargon. A relay is called a relay (D-051), so that word is not
- * here. The browser vocabulary test imports this same pattern, so what the shell avoids and what
- * the test rejects cannot drift apart.
+ * here. The `bunker://` URI scheme is the one exception (D-099): the remote-signer field shows it
+ * as the shape to paste, while the word alone stays denied. The browser vocabulary test imports
+ * this same pattern, so what the shell avoids and what the test rejects cannot drift apart.
  */
-export const DENIED_WORDS = /\b(accounts?|nostr|nip-?\d+|napplets?|pubkeys?|npub\w*|nsec\w*|naddr\w*|nevent\w*|bunker)\b/i;
+export const DENIED_WORDS = /\b(accounts?|nostr|nip-?\d+|napplets?|pubkeys?|npub\w*|nsec\w*|naddr\w*|nevent\w*|bunker(?!:\/\/))\b/i;
 
 /** Whether a piece of visible text would name the protocol underneath. */
 export function namesProtocol(text: string): boolean {

@@ -1533,3 +1533,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** The remote signer is first and the extension stays second, disabled rather than moved to the end, when absent. A wallet row is drawn only when that wallet can sign here; the wallets that cannot wait behind "Other sign-in options" with their links, as before, so that toggle is there whenever any of the three is missing. Wallet rows, adapters and the identities people saved with them are unchanged. The ordering changes for every host that calls `planSignIn`, a minor bump for `@kernlize/ui-model`.
 
 **Reversal cost.** Low. The order is one list in `planSignIn`; sigport's panel takes the planner as an option and can be handed sigport's own again.
+
+## D-099 · The remote signer field names the URI shape and Amber
+
+**Context.** The remote-signer form asked people to paste "the code your signer shows" without saying what that string looks like, and its button said "Or pair from the signer", which did not say that it makes a QR code for Amber, the common signer app that the pairing code now reaches (D-097).
+
+**Decision.** The pairing-code field shows `bunker://...` as its placeholder, and the button beside **Connect** reads **Scan the QR code (Amber)**. `SignIn.svelte` and sigport's panel skin (`sigport-skin.ts`) use the same two strings, so both sign-in screens read the same. The shell's vocabulary rule keeps `bunker` denied as prose while allowing the `bunker://` scheme, which is the one place the field shows it (D-006).
+
+**Consequences.** A person sees the shape of the string to paste and knows which app scans the QR code. `tests/e2e/public-vocabulary.spec.ts` still rejects the word `bunker` outside the scheme.
+
+**Reversal cost.** Low: restore the previous placeholder and button copy, and put `bunker` back in the denylist.

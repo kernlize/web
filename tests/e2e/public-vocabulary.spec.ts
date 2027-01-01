@@ -29,7 +29,7 @@ test('sign-in, including remote-signer pairing, names no protocol', async ({ pag
   await expect(page.getByRole('alert')).toBeVisible();
   await expectClean(page, 'remote signer error');
 
-  await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+  await page.getByRole('button', { name: 'Scan the QR code (Amber)' }).click();
   await expect(page.getByRole('img', { name: 'Pairing code as a QR code' })).toBeVisible();
   await expectClean(page, 'pairing code');
   await page.getByRole('button', { name: 'Copy pairing code' }).click();

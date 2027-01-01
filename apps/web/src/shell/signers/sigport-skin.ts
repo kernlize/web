@@ -8,6 +8,7 @@ export const KERNL_STRINGS = {
   signInRemembered: 'Sign in',
   forget: 'Forget',
   orPair: 'Or pair from the signer',
+  pairInstead: 'Scan the QR code (Amber)',
   back: 'Back',
   waiting: 'Waiting for the signer to accept…',
   copy: 'Copy pairing code',
@@ -15,7 +16,7 @@ export const KERNL_STRINGS = {
 
 /** kernl's words on each of sigport's views, by adapter id. */
 export const KERNL_VIEWS = {
-  remote: { title: 'Connect a remote signer', lede: '', fields: { code: { label: 'Pairing code from your signer app', placeholder: 'paste the code your signer shows' } } },
+  remote: { title: 'Connect a remote signer', lede: '', fields: { code: { label: 'Pairing code from your signer app', placeholder: 'bunker://...' } } },
   passkey: { title: 'Passkey', lede: '' },
   readonly: { title: 'Read-only', lede: '', fields: { person: { label: 'Identity', placeholder: 'Paste any form of it' } } },
   local: {

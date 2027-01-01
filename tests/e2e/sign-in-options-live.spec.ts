@@ -94,7 +94,7 @@ for (const signer of (process.env.SIGNERS?.split(',') ?? ['kernl', 'sigport', 's
       await expect(page.locator('section.signin')).toHaveAttribute('data-signer', signer);
       await expect(page.getByRole('button', { name: /^Try the preview/ })).toBeVisible();
       await page.getByRole('button', { name: /^Remote signer/ }).click();
-      await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+      await page.getByRole('button', { name: 'Scan the QR code (Amber)' }).click();
       await expect(page.getByRole('img', { name: 'Pairing code as a QR code' })).toBeVisible();
       await expect(page.getByText('The preview never reaches the network, so no signer can answer here.')).toBeVisible();
       await page.getByRole('button', { name: 'Back' }).click();
