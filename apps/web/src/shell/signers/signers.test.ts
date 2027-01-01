@@ -5,7 +5,7 @@ import { firstValueFrom, isObservable } from 'rxjs';
 import type { ShellKernl } from '../contract';
 import { loadSigner } from './index';
 import { kernlSigner } from './kernl';
-import { OFFLINE_PAIRING, OFFLINE_POOL, PREVIEW_OFFLINE, explainSignIn, pairingRelays, throwawayName } from './shared';
+import { OFFLINE_PAIRING, OFFLINE_POOL, PAIRING_RELAYS, PREVIEW_OFFLINE, explainSignIn, pairingRelays, throwawayName } from './shared';
 import { act, connectWith, rowsOf, sigportPlan, sigportSigner } from './sigport';
 
 const PUBKEY = 'ab'.repeat(32);
@@ -33,9 +33,9 @@ describe('choosing the signer', () => {
 });
 
 describe('what both signers share', () => {
-  it('pairs on the outbox, else the discovery relays, and names a throwaway by mode', () => {
-    expect(pairingRelays({ kernl: { relays: relays(['wss://out.test'], ['wss://disc.test']) } as unknown as ShellKernl, mode: 'live' })).toEqual(['wss://out.test']);
-    expect(pairingRelays({ kernl: shell(), mode: 'live' })).toEqual(['wss://discovery.test']);
+  it('pairs on relays that carry NIP-46 whatever the shell tiers hold, and names a throwaway by mode', () => {
+    expect(pairingRelays()).toEqual([...PAIRING_RELAYS]);
+    expect(pairingRelays()).not.toContain('wss://purplepag.es');
     expect(throwawayName({ kernl: shell(), mode: 'preview' })).toBe('Preview identity');
     expect(throwawayName({ kernl: shell(), mode: 'live' })).toBe('Just looking');
   });
@@ -105,6 +105,7 @@ describe.each(SIGNERS)('the $id signer', (signer) => {
     const account = await open('preview').pairRemote((code) => shown.push(code), new AbortController().signal);
     expect(account).toMatchObject({ type: 'nostr-connect', pubkey: PUBKEY });
     expect(shown[0]).toMatch(/^nostrconnect:\/\//);
+    expect(new URL(shown[0]!).searchParams.getAll('relay')).toEqual([...PAIRING_RELAYS]);
 
     // The live shell lends its pool to every remote signer at boot.
     Object.assign(NostrConnectSigner, { subscriptionMethod: OFFLINE_PAIRING.subscriptionMethod, publishMethod: OFFLINE_PAIRING.publishMethod });

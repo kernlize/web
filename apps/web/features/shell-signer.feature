@@ -53,6 +53,15 @@ Feature: The shell's signer
       | two passwords that differ             | invalid:password-mismatch    |
       | a pairing code without its scheme     | invalid:pairing-code         |
 
+  Scenario Outline: a pairing code names relays that carry NIP-46
+    When the "<signer>" signer shows a pairing code
+    Then the pairing code names the relays "wss://bucket.coracle.social,wss://relay.primal.net,wss://relay.ditto.pub"
+
+    Examples:
+      | signer  |
+      | kernl   |
+      | sigport |
+
   Scenario Outline: a wallet identity kept through one signer is restored by the other
     Given a "<type>" identity kept by the "<from>" signer
     When the shell restarts with the "<to>" signer

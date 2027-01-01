@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { IAccount } from 'applesauce-accounts';
 import type { Adapter, View } from '@sigport/core';
 import type { ShellKernl, StorageLike } from '../contract';
-import { PREVIEW_OFFLINE, PREVIEW_WAITING, SIGN_IN_REASONS } from './shared';
+import { PAIRING_RELAYS, PREVIEW_OFFLINE, PREVIEW_WAITING, SIGN_IN_REASONS } from './shared';
 import { APP } from './sigport';
 import { KERNL_PARTS, KERNL_STRINGS, KERNL_VIEWS } from './sigport-skin';
 
@@ -104,15 +104,15 @@ describe("sigport's panel", () => {
     expect(sigportPanelSigner.accounts!(memory(), 'live')).not.toBe(manager);
   });
 
-  it('pairs on no relay until a screen is drawn, then on that screen’s', async () => {
+  it('pairs on relays that carry NIP-46, whatever screen it is drawn on', async () => {
     const { sigportPanelSigner, panelSession } = await fresh();
     page();
     const sigport = panelSession(memory(), 'preview');
     const start = () => viewOf(sigport.adapter('remote')).pairing!.start(pairingStart);
-    expect(relaysOf((await start()).uri)).toEqual([]);
+    expect(relaysOf((await start()).uri)).toEqual([...PAIRING_RELAYS]);
     const target = { append: vi.fn() };
     sigportPanelSigner.screen!(target as unknown as HTMLElement, { kernl: kernl(['wss://out.test']), mode: 'preview' }, vi.fn());
-    expect(relaysOf((await start()).uri)).toEqual(['wss://out.test']);
+    expect(relaysOf((await start()).uri)).toEqual([...PAIRING_RELAYS]);
     await vi.waitFor(() => expect(target.append).toHaveBeenCalledOnce());
   });
 

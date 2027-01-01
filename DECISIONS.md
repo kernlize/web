@@ -1509,3 +1509,13 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** An applet that publishes a note now waits for the person, and an applet that publishes many may be allowed for five minutes, ten minutes, an hour or a day at a time; a chat applet that sends through the `dm` domain is unaffected, because the shell's own messaging backends sign for it and never passed this gate. `sign.replace`'s answer is a breaking change for every host that draws it, as is `ASK_REFUSALS['sign.replace']` now being `'deny'`: both are minor on 0.x. The lease is per window rather than per applet, so a second window asks again; that is the conservative side of the trade and can be widened without changing the ask. A relay publish whose authorization the firewall cancels still leaves the applet with no answer at all, because kehto's runtime drops the rejection (`void authorizeRelay`) — unchanged here, and worth an upstream report.
 
 **Reversal cost.** Low. One early return in `createSigningConsent`, the lease map beside it, one ask field and the dialog's choices.
+
+## D-097 · A pairing code names NIP-46 relays, not the shell's lookup or outbox tiers
+
+**Context.** The remote-signer QR pairing code (`nostrconnect://`) took its relays from `pairingRelays`, which used the person's `outbox` tier and, when that was empty, the `discovery` tier (`wss://purplepag.es`, `wss://relay.nos.social`). Those lookup relays refuse kind 24133; a signer app such as Amber approves the code and then cannot publish its connect reply, so it reverts the approval while the shell waits. An outbox relay may refuse the kind too.
+
+**Decision.** A pairing code names a fixed, known NIP-46 relay set (`PAIRING_RELAYS` in `apps/web/src/shell/signers/shared.ts`): `wss://bucket.coracle.social`, `wss://relay.primal.net`, `wss://relay.ditto.pub`. All three signer modules — kernl's, sigport's and sigport's own panel — take the list from there, whatever the shell's relay tiers hold. `connectRemote`, given a `bunker://` code, still uses the relays that code itself names.
+
+**Consequences.** QR pairing works before sign-in and regardless of configured relay tiers. The pairing exchange visits those three public relays, which learn the client and signer public keys and the encrypted NIP-46 messages, as the signer app's own relays would. A host that wants different pairing relays cannot set them through the tiers; that would be a signer option if needed.
+
+**Reversal cost.** Low: change the constant, or make it an option on `SignerContext` and pass it from the host.
