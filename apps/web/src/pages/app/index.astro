@@ -13,8 +13,9 @@ const description =
   <section class="shell" aria-labelledby="shell-title">
     <h1 id="shell-title" class="visually-hidden">kernl shell</h1>
     <div id="shell-root">
+      <p class="shell-boot shell-muted" id="shell-boot" role="status">Starting the shell…</p>
       <Shell client:only="svelte" />
-      <noscript><p>The shell needs scripts to run applets. Enable them and reload.</p></noscript>
+      <noscript><style is:inline>.shell-boot{display:none}</style><p>The shell needs scripts to run applets. Enable them and reload.</p></noscript>
     </div>
   </section>
 </Site>
@@ -31,5 +32,20 @@ const description =
     overflow: hidden;
     clip: rect(0 0 0 0);
     white-space: nowrap;
+  }
+
+  /* The shell script loads on demand; until it mounts, this is the shell's own boot screen, painted with the page. */
+  .shell-boot {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    max-width: none;
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink-muted);
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
   }
 </style>

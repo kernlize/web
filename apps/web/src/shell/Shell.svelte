@@ -123,6 +123,8 @@
   ];
 
   onMount(() => {
+    // The page paints its own boot screen before this island loads; the shell's boot state takes over from here.
+    document.getElementById('shell-boot')?.remove();
     const cleanups: (() => void)[] = [];
     const opened = shellTheme(readToken);
     const search = new URLSearchParams(location.search);
@@ -309,6 +311,7 @@
     inset: 0;
     display: grid;
     place-items: center;
+    max-width: none;
     margin: 0;
     font-family: var(--font-mono);
     font-size: 0.85rem;
