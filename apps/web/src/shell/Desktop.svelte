@@ -322,7 +322,7 @@
     if (askedForApplet || restoring) return;
     restoring = true;
     untrack(() => {
-      void restoreWindows(readWindowSession(storage), { kernl, windows, storage, onproblem, onprogress: (pending) => (reopening = pending) }).finally(() => (restored = true));
+      void restoreWindows(readWindowSession(storage), { kernl, windows, storage, onproblem, attended: () => windows.focusedId !== null, onprogress: (pending) => (reopening = pending) }).finally(() => (restored = true));
     });
   });
 </script>

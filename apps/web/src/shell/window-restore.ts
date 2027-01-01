@@ -122,6 +122,12 @@ export interface RestoreDeps {
   };
   /** Say which windows are still to be tried, before the first attempt and after each one, so the desktop can say it is reopening them. */
   readonly onprogress?: (pending: readonly string[]) => void;
+  /**
+   * Whether the person has already taken the desktop themselves while the windows were coming back —
+   * opened the launcher, focused a window — so no remembered window is brought in front of what they
+   * are doing. Read last, before the focus is applied.
+   */
+  readonly attended?: () => boolean;
   /** Say once, in one notice, which applets did not come back. */
   readonly onproblem: (title: string, body: string) => void;
   /** Where a reason the person cannot act on is left; the console by default. */
@@ -204,7 +210,9 @@ export async function restoreWindows(remembered: readonly RememberedWindow[], de
   // Minimised first, then focus: focusing shows a window, and one that was left minimised stays so.
   for (const win of opened) if (win.minimised) deps.windows.minimise(win.id);
   const front = opened.find((win) => win.focused && !win.minimised);
-  if (front) deps.windows.focus(front.id);
+  // Opening one at a time means the person can be in the launcher before the last one comes back; a
+  // remembered window then joins the desktop behind them rather than taking the front from them.
+  if (front && !deps.attended?.()) deps.windows.focus(front.id);
   if (failed.length > 0) {
     writeWindowSession(deps.storage, remembered.filter((entry) => !dropped.has(entry)));
     deps.onproblem('Some applets were not opened again', `${nameList(failed)} did not open again. Open ${failed.length === 1 ? 'it' : 'them'} from Open an applet.`);

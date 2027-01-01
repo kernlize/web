@@ -23,6 +23,8 @@ interface RestoreScratch {
   readonly warnings: unknown[];
   /** What the restore said was still to reopen, one entry per call, the last one empty. */
   readonly pending: Array<readonly string[]>;
+  /** Whether the person had already gone somewhere of their own while the restore ran. */
+  elsewhere: boolean;
   focused: string | null;
   report: { opened: readonly string[]; failed: readonly string[] } | null;
 }
@@ -33,7 +35,7 @@ interface RestoreWorld {
 
 function scratchOf(world: RestoreWorld): RestoreScratch {
   if (world.restore) return world.restore;
-  const scratch: RestoreScratch = { items: new Map(), applets: new Map(), opened: [], minimised: new Set(), problems: [], warnings: [], pending: [], focused: null, report: null };
+  const scratch: RestoreScratch = { items: new Map(), applets: new Map(), opened: [], minimised: new Set(), problems: [], warnings: [], pending: [], elsewhere: false, focused: null, report: null };
   world.restore = scratch;
   return scratch;
 }
@@ -130,6 +132,8 @@ Given('the shell last left the windows {string}', (world: RestoreWorld, list: st
   writeWindowSession(storageOf(world), session);
 });
 
+Given('the person is already in a window of their own', (world: RestoreWorld) => void (scratchOf(world).elsewhere = true));
+
 When('the shell writes down its windows {string}', (world: RestoreWorld, list: string) => {
   const session: SessionWindow[] = parseWindows(list).map(({ name, minimised, focused, stopped }) => ({
     plan: { summary: { address: `naddr1${name}`, title: name } },
@@ -155,6 +159,7 @@ async function restore(world: RestoreWorld, catching: boolean): Promise<void> {
       focus: (id: string) => void (scratch.focused = id),
     },
     onproblem: (title: string, body: string) => void scratch.problems.push({ title, body }),
+    attended: () => scratch.elsewhere,
     onprogress: (pending: readonly string[]) => void scratch.pending.push([...pending]),
     ...(catching ? { warn: (_message: string, reason: unknown) => void scratch.warnings.push(reason) } : {}),
   };

@@ -16,6 +16,15 @@ Feature: The windows a page reload opens again
     And the applet "notes" has the person's attention
     And the person was told nothing about the restore
 
+  Scenario: a window the person opened while the restore ran keeps their attention
+    Given an empty shell storage for the window session
+    And the applet "notes" can be opened again
+    And the shell last left the windows "notes focused"
+    And the person is already in a window of their own
+    When the shell restores its windows
+    Then the shell opened the applets "notes"
+    And no window has the person's attention
+
   Scenario: the desktop says which applets it is reopening while it does
     Given an empty shell storage for the window session
     And the applet "notes" can be opened again
