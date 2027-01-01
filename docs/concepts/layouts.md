@@ -101,6 +101,7 @@ The shell app decides its window management in one file, `apps/web/src/shell/win
 
 - `createShellLayouts()` is kernl's five layouts with 8 px between windows and none at the desktop edge. The bar's layout control steps through them in order.
 - `createShellWindowManager(storage)` is `createWindowManager` with those layouts, starting in the layout stored under `kernl:layout:v1` and storing the next choice there ([Persistence](./persistence.md)).
+- The applet windows the person has open are written down beside the layout, under `kernl:windows:v1`, and `restoreWindows` opens them again after a refresh, in opening order, with the same window focused and the same ones minimised ([D-094](../decisions.md#d-094)). Where each window sits is not written down: the layout places them, and only a freeform layout keeps a rectangle of its own.
 
 The rest of the shell knows the manager only through the `WindowManager` interface: `WindowStore` keeps which applet is in which window and passes the person's actions on, and the components draw what the manager publishes. To add or change a layout, see [Change the shell's layout](../how-tos/change-the-shells-layout.md); to replace the manager, see [Write your own window manager](../how-tos/write-a-window-manager.md).
 
