@@ -217,6 +217,11 @@ test('the layout control steps through every layout, and the windows follow with
   expect(applets).toHaveLength(2);
   for (const applet of applets) await applet.evaluate(() => Object.assign(window, { sinceTheStart: true }));
 
+  await expect(control).toHaveAccessibleName('Layout: stacked. Switch to floating');
+  await expect(page.getByRole('button', { name: /^Resize / })).toHaveCount(0);
+  expect(await windowRects(page)).toEqual({ Pulse: { x: 0, y: 0, w: 1440, h: height } });
+
+  await control.click();
   await expect(control).toHaveAccessibleName('Layout: floating. Switch to tiled');
   await expect(page.getByRole('button', { name: /^Resize / })).toHaveCount(2);
   const floating = await windowRects(page);
@@ -255,7 +260,10 @@ test('the layout control steps through every layout, and the windows follow with
 
 test('a minimised window leaves the arrangement and comes back from its tab', async ({ page }) => {
   await startWithNotesAndPulse(page);
-  await page.getByRole('button', { name: /^Layout:/ }).click();
+  const control = page.getByRole('button', { name: /^Layout:/ });
+  await control.click();
+  await control.click();
+  await expect(control).toHaveAccessibleName('Layout: tiled. Switch to columns');
   await page.getByRole('button', { name: 'Minimise Notes' }).click();
   const width = (await page.locator('.desk').boundingBox())?.width;
   await expect.poll(async () => (await windowRects(page)).Pulse?.w).toBe(width);

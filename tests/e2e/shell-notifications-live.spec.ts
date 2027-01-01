@@ -84,7 +84,7 @@ const popups = (page: Page) => page.locator('.notice.popup');
 async function remindWhileAway(page: Page): Promise<void> {
   await applet(page).getByRole('button', { name: 'Remind later' }).click();
   await expect(applet(page).locator('#out')).toHaveText('waiting');
-  await page.locator('.wallpaper').click({ position: { x: 5, y: 5 }, force: true });
+  await page.locator('.wallpaper').dispatchEvent('pointerdown');
 }
 
 test.use({ expectedConsoleError: /WebSocket|ERR_CONNECTION|NS_ERROR|can.t establish a connection/i });
@@ -167,7 +167,7 @@ test('Never mutes the applet, and a badge shows on its window', async ({ page })
 test("muting from the group's header refuses the next one, and switching pop-ups off keeps them in the list", async ({ page }) => {
   await recordNotifications(page, 'denied');
   await runApplet(page);
-  await page.locator('.wallpaper').click({ position: { x: 5, y: 5 }, force: true });
+  await page.locator('.wallpaper').dispatchEvent('pointerdown');
   await bell(page).click();
   await panel(page).getByRole('button', { name: 'Notification settings' }).click();
   await panel(page).getByRole('checkbox', { name: 'Pop-ups in kernl' }).uncheck();

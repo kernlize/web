@@ -46,8 +46,11 @@ test('Settings is a window: listed in the bar, minimised and brought back, tiled
   expect(floating.y + floating.height).toBeLessThanOrEqual(desk.y + desk.height + 1);
 
   // Tiled, the two windows share the desktop without covering each other.
-  await page.getByRole('button', { name: /^Layout:/ }).click();
-  await expect(page.getByRole('button', { name: /^Layout:/ })).toHaveAccessibleName(/^Layout: tiled/);
+  const layout = page.getByRole('button', { name: /^Layout:/ });
+  await expect(layout).toHaveAccessibleName(/^Layout: stacked/);
+  await layout.click();
+  await layout.click();
+  await expect(layout).toHaveAccessibleName(/^Layout: tiled/);
   const left = (await applet.boundingBox())!;
   const right = (await settings.boundingBox())!;
   expect(left.x + left.width).toBeLessThanOrEqual(right.x);
@@ -152,6 +155,8 @@ test('another part of the shell opens Settings at the section it names', async (
 
 test('in a narrow window the tabs become a row across the top and nothing overflows the window', async ({ page }) => {
   await preview(page);
+  // Only Floating has resize handles and keeps the window's own width.
+  await page.getByRole('button', { name: /^Layout: stacked\./ }).click();
   const settings = await openSettings(page);
   const tabs = settings.getByRole('tablist', { name: 'Settings sections' });
   await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');

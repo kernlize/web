@@ -191,8 +191,9 @@ test("an author's name in the store shows their profile and applets, and Authors
   await expect(asked).toHaveText([`Asked to open the profile of ${applet.pubkey}`]);
   await proof(page, 'profile');
 
+  // People is in front in Stacked; bring the store window back to continue where it was.
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Applets', exact: true }).click();
   // In the review, where grants are chosen, the byline asks for the profile directly, now with no question.
-  // People sits over the store, so clicks are dispatched to the buttons rather than at their position.
   await theirs.getByRole('button', { name: 'Open Feed applet' }).dispatchEvent('click');
   await expect(store.getByRole('button', { name: 'Run' })).toBeVisible();
   await expect(store.getByRole('heading', { name: 'Feed applet', level: 3 })).toBeVisible();

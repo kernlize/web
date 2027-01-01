@@ -16,13 +16,13 @@ The bar's layout control shows the layout in use. Each click switches to the nex
 
 | Id | Shown as | Arrangement |
 | --- | --- | --- |
-| `floating` | floating | Each window keeps its own rectangle. The only layout in which windows can be dragged and resized. The default. |
+| `floating` | floating | Each window keeps its own rectangle. The only layout in which windows can be dragged and resized. |
 | `dwindle` | tiled | Each window after the first takes half of what is left, splitting into columns, then rows, in turn. |
 | `columns` | columns | Equal-width columns, in opening order. |
 | `master-stack` | main and stack | The front-most window takes six tenths of the width on the left; the rest stack on the right. |
-| `stacked` | stacked | One window fills the desktop. Pick another from the tab strip to switch without closing or reloading either window. |
+| `stacked` | stacked | One window fills the desktop. Pick another from the tab strip to switch without closing or reloading either window. The default. |
 
-The choice is kept under `kernl:layout:v1` as the layout's id ([Persistence](../concepts/persistence.md#keys-the-shell-app-writes)). At 720 px wide or less windows fill the desktop in every layout; Stacked still hides every window behind the front one ([Layouts](../concepts/layouts.md#narrow-desktops)).
+The choice is kept under `kernl:layout:v1` as the layout's id ([Persistence](../concepts/persistence.md#keys-the-shell-app-writes)). With nothing stored, or an id the shell does not offer, `createShellWindowManager` starts in `DEFAULT_SHELL_LAYOUT` (`stacked`, [D-095](../decisions.md#d-095)). At 720 px wide or less windows fill the desktop in every layout; Stacked still hides every window behind the front one ([Layouts](../concepts/layouts.md#narrow-desktops)).
 
 ## Change the spacing
 
@@ -38,7 +38,7 @@ export function createShellLayouts(): LayoutRegistry {
 
 ## Choose which layouts are offered
 
-To drop a layout, reorder them, or give one its own options, build the registry yourself. The first layout registered is the one a person starts in when they have not chosen yet.
+To drop a layout, reorder them, or give one its own options, build the registry yourself. The first layout registered is the manager's fallback when no starting layout is named; the shell names `DEFAULT_SHELL_LAYOUT` (`stacked`) instead, so reordering the list changes the control's order without changing where the shell starts.
 
 ```ts
 import { createColumnsLayout, createLayoutRegistry, createMasterStackLayout, floatingLayout, type LayoutRegistry } from '@kernlize/core/wm';

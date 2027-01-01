@@ -19,8 +19,11 @@ const core = (await import(pathToFileURL(resolve(import.meta.dirname, '../../pac
 const ACCOUNT = getPublicKey(generateSecretKey());
 const ADDRESS = nip19.naddrEncode({ kind: 35128, pubkey: ACCOUNT, identifier: 'probe', relays: ['wss://relay.example.org'] });
 
-async function offline(page: Page): Promise<void> {
-  await page.routeWebSocket(/.*/, (socket) => socket.close());
+async function offline(page: Page, mode: 'close' | 'silent' = 'close'): Promise<void> {
+  await page.routeWebSocket(/.*/, (socket) => {
+    if (mode === 'close') socket.close();
+    else socket.onMessage(() => undefined);
+  });
 }
 
 async function signInReadOnly(page: Page, path = '/app/'): Promise<void> {
@@ -33,9 +36,8 @@ async function signInReadOnly(page: Page, path = '/app/'): Promise<void> {
   await expect(page.locator('[data-phase="desktop"]')).toBeVisible();
 }
 
-test.beforeEach(async ({ page }) => offline(page));
-
 test('the live sign-in names no protocol', async ({ page }) => {
+  await offline(page);
   await page.goto('/app/');
   await expect(page.getByRole('heading', { name: 'Who is at the keyboard?' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Try the preview' })).toHaveCount(0);
@@ -50,6 +52,7 @@ test('the live sign-in names no protocol', async ({ page }) => {
 });
 
 test('the live settings show every default relay and file server by its own host, in words that name no protocol', async ({ page }) => {
+  await offline(page);
   await signInReadOnly(page);
   await expectClean(page, 'live desktop');
   // Every section is read once, which also draws it: the lists below are spread over Servers and Connections.
@@ -84,16 +87,18 @@ test('the live settings show every default relay and file server by its own host
   await expectClean(page, 'live guard');
 });
 
-test('the live launcher never shows the address it was asked to open', async ({ page }) => {
+test('a link shows what it is opening, and never shows the address it was asked to open', async ({ page }) => {
+  await offline(page, 'silent');
   await signInReadOnly(page, `/app/?open=${encodeURIComponent(ADDRESS)}`);
-  const field = page.getByRole('searchbox', { name: 'Find an applet' });
-  await expect(field).toBeVisible();
-  await expect(field).toHaveValue('');
-  await expectClean(page, 'live launcher opened from a link');
-  // Offline, the lookup either keeps waiting for servers that never answer or gives up with a reason in plain words.
-  await page.waitForTimeout(5000);
-  await expect(field).toHaveValue('');
-  await expectClean(page, 'live launcher after the lookup');
+  const opening = page.getByRole('region', { name: 'Opening from a link' });
+  await expect(opening).toBeVisible();
+  await expect(opening).toContainText('Looking for probe');
+  await expect(opening).toContainText(`${ACCOUNT.slice(0, 8)}…${ACCOUNT.slice(-4)}`);
+  await expect(opening).toContainText('relay.example.org');
+  await expect(opening).toContainText('Looking for the signed release and checking its identity…');
+  expect(await page.locator('body').innerText()).not.toContain(ADDRESS);
+  expect(await page.locator('body').innerText()).not.toContain(encodeURIComponent(ADDRESS));
+  await expectClean(page, 'opening from a link');
 });
 
 test('every reason the core gives for an unavailable provider has plain words', () => {

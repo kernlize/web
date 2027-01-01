@@ -20,6 +20,11 @@ Feature: Opening a stack
     Then the shell found 2 applets in order
     And the shell has not planned anything
 
+  Scenario: a lookup from a link reports each applet as it settles, in stack order
+    Given the preview stack "basics" names an applet the preview does not have
+    When the shell watches the preview stack "basics" being looked up
+    Then the lookup reported "notes:found, ghost:missed"
+
   Scenario: installing a stack opens only the applets its publisher marked
     When the shell opens the applets the preview stack "basics" starts with
     Then the shell planned 1 applet

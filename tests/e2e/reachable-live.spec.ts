@@ -1,4 +1,6 @@
 import type { Page } from '@playwright/test';
+import { matchFilters, type Filter } from 'nostr-tools';
+import { finalizeEvent, generateSecretKey } from 'nostr-tools/pure';
 import { expect, expectReachable, openSettings, SETTINGS_SECTIONS, test } from './fixtures';
 import { requestProfile, startNotesFromStack } from './intent-review';
 import { fakeNetwork, generalRelays, signApplet } from './live-network';
@@ -67,6 +69,44 @@ async function wheelReaches(page: Page, first: ReturnType<Page['locator']>, last
   await expect(last, 'the last thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
   for (let step = 0; step < 30 && !(await fullyInView(first)); step++) await page.mouse.wheel(0, -400);
   await expect(first, 'the first thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
+}
+
+/**
+ * The loading screen's status line is drawn where the person is looking, not pinned over the page:
+ * the landing page's stylesheet gives any `.stage` element `position: fixed` and no opacity.
+ */
+async function expectStatusOnScreen(opening: ReturnType<Page['getByRole']>): Promise<void> {
+  const status = opening.getByRole('status');
+  await expect(status).toBeVisible();
+  await expect(status, 'the status line is drawn, not left invisible over the page').toHaveCSS('opacity', '1');
+}
+
+/** A stack a relay answers while every applet lookup stays open, so the loading screen is the screen under test. */
+async function holdStack(page: Page): Promise<{ readonly title: string; readonly description: string; readonly address: string }> {
+  const relay = 'relay.napplet.soy';
+  const blobs = 'https://blobs.test';
+  const applets = Array.from({ length: 4 }, (_, index) => signApplet({ servers: [blobs], title: `Applet ${index + 1}`, requires: [], optional: [], html: BLANK }));
+  const members = applets.map(({ pubkey }) => `35129:${pubkey}:feed`);
+  const title = 'Walking Stack';
+  const description = 'A stack for checking the loading screen at every window size.';
+  const stack = finalizeEvent({
+    kind: 30267,
+    created_at: 1_790_000_000,
+    content: '',
+    tags: [['d', 'walk'], ['title', title], ['description', description], ...members.map((member) => ['a', member, `wss://${relay}`]), ['start', members[0]!]],
+  }, generateSecretKey());
+  await page.routeWebSocket(/^wss:\/\//, (socket) => {
+    socket.onMessage((raw) => {
+      const [verb, id, ...filters] = JSON.parse(String(raw)) as [string, string, ...Filter[]];
+      if (verb !== 'REQ') return;
+      // Hold every manifest request open: the loading screen stays while the walk checks it.
+      if (filters.some((filter) => filter.kinds?.includes(35129))) return;
+      const onRelay = new URL(socket.url()).hostname === relay;
+      if (onRelay && matchFilters(filters, stack)) socket.send(JSON.stringify(['EVENT', id, stack]));
+      socket.send(JSON.stringify(['EOSE', id]));
+    });
+  });
+  return { title, description, address: `30267:${stack.pubkey}:walk` };
 }
 
 const proofs = process.env.KERNL_PROOFS_DIR;
@@ -265,6 +305,34 @@ for (const size of WINDOWS) {
       await wheelReaches(page, heading, review.getByRole('button', { name: 'Open and deliver request' }));
       await wheelReaches(page, heading, review.getByRole('checkbox', { name: 'Remember grants' }));
       await proof(page, `handler-grants-${size.width}x${size.height}`);
+    });
+
+    test('the loading screen for a linked applet is reachable', async ({ page }) => {
+      const applet = signApplet({ servers: ['https://blobs.test'], requires: [], optional: [], html: BLANK });
+      await fakeNetwork(page, applet, { 'catalogue.test': 'silent', ...generalRelays('silent') }, { 'blobs.test': 'has' });
+      await page.goto(`/app/?open=${encodeURIComponent(applet.address(['wss://catalogue.test']))}`);
+      await createIdentity(page);
+      const opening = page.getByRole('region', { name: 'Opening from a link' });
+      await expect(opening).toBeVisible();
+      await expect(opening).toContainText('Looking for the signed release and checking its identity…');
+      await proof(page, `opening-applet-${size.width}x${size.height}`);
+      await expectReachable(page, 'opening from a link: applet');
+      await wheelReaches(page, opening.getByRole('heading'), opening.locator('.facts > div').last());
+      await expectStatusOnScreen(opening);
+    });
+
+    test('the loading screen for a linked stack is reachable', async ({ page }) => {
+      const { title, description, address } = await holdStack(page);
+      await page.goto(`/app/?open=${encodeURIComponent(address)}`);
+      await createIdentity(page);
+      const opening = page.getByRole('region', { name: 'Opening from a link' });
+      await expect(opening).toBeVisible();
+      await expect(opening).toContainText(`Looking up the applets in ${title}`);
+      await expect(opening).toContainText(description);
+      await proof(page, `opening-stack-${size.width}x${size.height}`);
+      await expectReachable(page, 'opening from a link: stack');
+      await wheelReaches(page, opening.getByRole('heading'), opening.getByRole('list', { name: `Applets in ${title}` }).getByRole('listitem').last());
+      await expectStatusOnScreen(opening);
     });
   });
 }

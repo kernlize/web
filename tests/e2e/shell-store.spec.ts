@@ -65,7 +65,8 @@ test('in the preview, the store names the samples publisher, whose name shows th
   await expect(chooser).toHaveCount(0);
   await expect(page.frameLocator('iframe[data-window-id]').first().getByText(/^Another applet asked this applet to open a profile for [0-9a-f]{8}….$/)).toBeVisible();
 
-  // Profiles now sits over the store, so the click is dispatched to the button rather than at its position.
+  // Profiles now sits over the store in Stacked; bring the store window back before using its buttons.
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Applets', exact: true }).click();
   await page.getByRole('region', { name: 'Applets window' }).getByRole('button', { name: 'Open Notes' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Run' }).dispatchEvent('click');
   await page.getByRole('button', { name: 'Info for Notes' }).click();
@@ -101,10 +102,11 @@ test('an applet asks for a profile, the user picks a handler from the store, and
   const profiles = page.frameLocator('iframe[data-window-id]').nth(1);
   await expect(profiles.locator('#granted')).toHaveText(/^Granted:/);
   await expect(profiles.getByText('Another applet asked this applet to open a profile for decade00….')).toBeVisible();
+  // Profiles is in front in Stacked; bring Notes back to read its answer and ask again.
+  await page.getByRole('list', { name: 'Open windows' }).getByRole('button', { name: 'Notes', exact: true }).click();
   await expect(notes.getByText('Profiles is taking it.')).toBeVisible();
 
   // The choice was remembered: asking again goes straight to the open Profiles window, no chooser.
-  // Profiles now sits over Notes, so the click is dispatched to the button rather than at its position.
   await notes.getByRole('button', { name: 'Open a profile' }).dispatchEvent('click');
   await expect(profiles.getByText('Another applet asked this applet to open a profile for decade00….')).toHaveCount(2);
   await expect(page.getByRole('dialog', { name: 'Choose an applet' })).toHaveCount(0);
@@ -121,6 +123,8 @@ test('the store is a window like any other: inside the desktop, scrolled to its 
   await page.getByRole('button', { name: 'Open an applet' }).click();
   const store = page.getByRole('region', { name: 'Applets window' });
   await expect(store.getByRole('list', { name: 'Applets' }).getByRole('listitem')).toHaveCount(3);
+  // Moving a window is Floating's: the default Stacked fills the desktop.
+  await page.getByRole('button', { name: /^Layout: stacked\./ }).click();
   const desk = (await page.locator('.desk').boundingBox())!;
   const box = (await store.boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(desk.x);
@@ -196,6 +200,42 @@ test('the stacks tab lists the stacks people published and opens only the applet
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(tabs.getByRole('button', { name: 'Profiles', exact: true })).toHaveAttribute('aria-current', 'true');
   await expect(group).toContainText('Notes');
+});
+
+test('a stack hands over its address and a link that opens it, both on the clipboard', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`${base}/app/?preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await page.getByRole('button', { name: 'Open an applet' }).click();
+  await page.getByRole('tab', { name: 'Stacks' }).click();
+  const stack = page.getByRole('list', { name: 'Stacks' }).getByRole('listitem').first();
+  const clipboard = (): Promise<string> => page.evaluate(() => navigator.clipboard.readText());
+
+  // The address stays off the page (D-006), so the button says only that it went.
+  await stack.getByRole('button', { name: 'Info for Basics' }).click();
+  await expect(stack.getByRole('button', { name: 'Copy the address of Basics' })).toHaveText('Copy address');
+  await stack.getByRole('button', { name: 'Copy the address of Basics' }).click();
+  await expect(stack.getByRole('button', { name: 'Copy the address of Basics' })).toHaveText('Copied');
+  const address = await clipboard();
+  expect(address).toMatch(/^30267:[0-9a-f]{64}:[^:]+$/);
+
+  // Both hands-over stay on screen where the bar folds, with the panel open (D-084).
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const name of ['Copy the address of Basics', 'Copy a link to Basics']) await expect(stack.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  // The link is the whole point of the address: it is the query URL, ready to paste.
+  await stack.getByRole('button', { name: 'Copy a link to Basics' }).click();
+  await expect(stack.getByRole('button', { name: 'Copy a link to Basics' })).toHaveText('Copied');
+  const link = await clipboard();
+  expect(link).toBe(`${new URL(base || page.url()).origin}/app/?open=${encodeURIComponent(address)}`);
+
+  // Following it opens the stack, not a malformed applet, and the address is consumed. The preview
+  // rides along, because a link copied from the preview names the preview's own stacks.
+  await page.goto(`${link}&preview=1`);
+  await page.getByRole('button', { name: 'Try the preview' }).click();
+  await expect(page.getByRole('article')).toContainText('Basics');
+  await expect(page).toHaveURL(/\/app\/(\?preview=1)?$/);
 });
 
 test('only the stack being opened says it is opening', async ({ page }) => {

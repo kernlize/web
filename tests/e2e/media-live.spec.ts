@@ -231,7 +231,11 @@ test("Escape leaves a video's window alone", async ({ page }) => {
 
 test('a video window takes its place in a tiled layout', async ({ page }) => {
   const frame = await open(page);
-  await page.getByRole('button', { name: /^Layout: floating\./ }).click();
+  const layout = page.getByRole('button', { name: /^Layout:/ });
+  await layout.click();
+  await expect(layout).toHaveAccessibleName(/^Layout: floating\./);
+  await layout.click();
+  await expect(layout).toHaveAccessibleName(/^Layout: tiled\./);
   await frame.locator('#clip').click();
   await expect(page.getByRole('region', { name: 'Test card window' }).locator('video')).toBeVisible();
   await advances(page, '[aria-label="Test card window"] video');
