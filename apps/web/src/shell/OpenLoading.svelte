@@ -79,7 +79,8 @@
       </div>
       <div><dt>Relays</dt><dd>{relayWords}</dd></div>
     </dl>
-    <p class="stage" role="status"><span class="pulse" aria-hidden="true"></span>{target.builtin ? 'Starting the signed copy…' : 'Looking for the signed release and checking its identity…'}</p>
+    <!-- Not `stage`: the landing page's motion stylesheet pins and hides any `.stage` element. -->
+    <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>{target.builtin ? 'Starting the signed copy…' : 'Looking for the signed release and checking its identity…'}</p>
   {:else if stack}
     {@const total = stack.members.length}
     {@const opens = entryPointsOf(stack).length}
@@ -103,7 +104,7 @@
         </li>
       {/each}
     </ul>
-    <p class="stage" role="status">
+    <p class="status" role="status">
       <span class="pulse" aria-hidden="true"></span>
       {checked < total ? `Checking applet ${Math.min(checked + 1, total)} of ${total}…` : 'Every applet is checked. Showing what they ask for…'}
     </p>
@@ -117,7 +118,7 @@
       </div>
       <div><dt>Relays</dt><dd>{relayWords}</dd></div>
     </dl>
-    <p class="stage" role="status"><span class="pulse" aria-hidden="true"></span>Looking for the stack…</p>
+    <p class="status" role="status"><span class="pulse" aria-hidden="true"></span>Looking for the stack…</p>
   {/if}
 </section>
 
@@ -166,7 +167,7 @@
   .description,
   .by,
   .count,
-  .stage {
+  .status {
     margin: 0;
   }
 
@@ -215,7 +216,7 @@
     font-size: 0.82rem;
   }
 
-  .stage {
+  .status {
     display: flex;
     align-items: center;
     gap: 0.55rem;

@@ -71,6 +71,16 @@ async function wheelReaches(page: Page, first: ReturnType<Page['locator']>, last
   await expect(first, 'the first thing on the surface, reached by the wheel').toBeInViewport({ ratio: 1 });
 }
 
+/**
+ * The loading screen's status line is drawn where the person is looking, not pinned over the page:
+ * the landing page's stylesheet gives any `.stage` element `position: fixed` and no opacity.
+ */
+async function expectStatusOnScreen(opening: ReturnType<Page['getByRole']>): Promise<void> {
+  const status = opening.getByRole('status');
+  await expect(status).toBeVisible();
+  await expect(status, 'the status line is drawn, not left invisible over the page').toHaveCSS('opacity', '1');
+}
+
 /** A stack a relay answers while every applet lookup stays open, so the loading screen is the screen under test. */
 async function holdStack(page: Page): Promise<{ readonly title: string; readonly description: string; readonly address: string }> {
   const relay = 'relay.napplet.soy';
@@ -308,6 +318,7 @@ for (const size of WINDOWS) {
       await proof(page, `opening-applet-${size.width}x${size.height}`);
       await expectReachable(page, 'opening from a link: applet');
       await wheelReaches(page, opening.getByRole('heading'), opening.locator('.facts > div').last());
+      await expectStatusOnScreen(opening);
     });
 
     test('the loading screen for a linked stack is reachable', async ({ page }) => {
@@ -321,6 +332,7 @@ for (const size of WINDOWS) {
       await proof(page, `opening-stack-${size.width}x${size.height}`);
       await expectReachable(page, 'opening from a link: stack');
       await wheelReaches(page, opening.getByRole('heading'), opening.getByRole('list', { name: `Applets in ${title}` }).getByRole('listitem').last());
+      await expectStatusOnScreen(opening);
     });
   });
 }
