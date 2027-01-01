@@ -1,5 +1,5 @@
 import type { ConnectedEventCache } from '../cache/connect.js';
-import { loadStacks, streamStacks, type AppletStacks, type LoadStacksOptions } from '../stacks/fetch.js';
+import { findStack, loadStacks, streamStacks, type AppletStacks, type LoadStacksOptions } from '../stacks/fetch.js';
 import type { KernlModule } from '@kernlize/kernel';
 
 /**
@@ -26,6 +26,7 @@ export function stacksModule(): KernlModule<'stacks', AppletStacks> {
         api: {
           load: (options) => loadStacks(context.pool, context.tiers, { ...cached, ...options }),
           stream: (options) => streamStacks(context.pool, context.tiers, { ...cached, ...options }),
+          find: (pointer, options) => findStack(context.pool, context.tiers, pointer, { ...cached, ...options }),
         },
       };
     },
