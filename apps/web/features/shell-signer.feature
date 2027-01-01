@@ -13,18 +13,18 @@ Feature: The shell's signer
   Scenario Outline: both signers list the same ways in for the same browser
     Given a browser for signing in with <what>
     Then the "kernl" and "sigport" signers list the same ways to sign in
-    And the first way to sign in is "<first>"
+    And the first way to sign in is "remote"
 
     Examples:
-      | what                                 | first     |
-      | nothing                              | passkey   |
-      | no passkeys                          | look      |
-      | a signing extension                  | extension |
-      | a signing extension and OneKey       | extension |
-      | OneKey                               | onekey    |
-      | OneKey and OKX Wallet                | onekey    |
-      | OKX Wallet that cannot sign          | passkey   |
-      | MetaMask                             | passkey   |
+      | what                                 |
+      | nothing                              |
+      | no passkeys                          |
+      | a signing extension                  |
+      | a signing extension and OneKey       |
+      | OneKey                               |
+      | OneKey and OKX Wallet                |
+      | OKX Wallet that cannot sign          |
+      | MetaMask                             |
 
   Scenario Outline: an identity kept through one signer is restored by the other
     Given a local identity made with "correct horse battery" through the "<from>" signer
@@ -52,6 +52,15 @@ Feature: The shell's signer
       | a password of 11 characters           | Use at least 12 characters.  |
       | two passwords that differ             | invalid:password-mismatch    |
       | a pairing code without its scheme     | invalid:pairing-code         |
+
+  Scenario Outline: a pairing code names relays that carry NIP-46
+    When the "<signer>" signer shows a pairing code
+    Then the pairing code names the relays "wss://bucket.coracle.social,wss://relay.primal.net,wss://relay.ditto.pub"
+
+    Examples:
+      | signer  |
+      | kernl   |
+      | sigport |
 
   Scenario Outline: a wallet identity kept through one signer is restored by the other
     Given a "<type>" identity kept by the "<from>" signer

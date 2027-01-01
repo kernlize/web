@@ -12,10 +12,19 @@ export const SNAP_ID: string | undefined = import.meta.env.PUBLIC_KERNL_IDENTITY
 /** The Snap as both signers' MetaMask options take it: named when the build names one, else absent. */
 export const SNAP_OPTIONS: { readonly snapId?: string } = Object.fromEntries(Object.entries({ snapId: SNAP_ID }).filter(([, value]) => value));
 
-/** The relays a pairing code names: the person's outbox, else the discovery relays. */
-export function pairingRelays({ kernl }: SignerContext): string[] {
-  const tiers = kernl.relays.get();
-  return [...(tiers.outbox.length ? tiers.outbox : tiers.discovery)];
+/**
+ * Relays that carry NIP-46 (kind 24133). The shell's lookup and outbox tiers may refuse
+ * that kind, so a pairing code names these whatever the shell's own tiers hold.
+ */
+export const PAIRING_RELAYS: readonly string[] = Object.freeze([
+  'wss://bucket.coracle.social',
+  'wss://relay.primal.net',
+  'wss://relay.ditto.pub',
+]);
+
+/** The relays a pairing code names, a fresh list each time. */
+export function pairingRelays(): string[] {
+  return [...PAIRING_RELAYS];
 }
 
 /** The preview has no network: its signer listens on nothing, so the code shows but nobody answers. */

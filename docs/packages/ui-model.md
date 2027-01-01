@@ -112,14 +112,14 @@ notices.push({ title: 'Saved', tone: 'info' });
 
 ## Sign-in options
 
-`planSignIn(detection)` orders the ways to sign in by what `detectSignIn` found ([D-080](../decisions.md#d-080)): `shown` is the list, each row `top`, `likely` or `quiet`, and `others` are the wallets and passkey that cannot be used here, each with a download or info `link`.
+`planSignIn(detection)` lists the ways to sign in ([D-098](../decisions.md#d-098)): the remote signer first, then the signing extension (disabled when absent), then any wallet that is ready, a passkey when the device has one, a new local identity, looking around and a read-only identity. Each row is `top`, `likely` or `quiet`; `others` are the wallets and passkey that cannot be used here, each with a download or info `link`.
 
 ```ts
 import { detectSignIn } from '@kernlize/kernel';
 import { planSignIn } from '@kernlize/ui-model';
 
 const plan = planSignIn(await detectSignIn());
-plan.shown.map((option) => option.method); // ['passkey', 'look', 'create', 'remote', 'readonly', 'extension'] for a newcomer
+plan.shown.map((option) => option.method); // ['remote', 'extension', 'passkey', 'create', 'look', 'readonly'] on a device with passkeys and no wallets
 ```
 
 ## Exports

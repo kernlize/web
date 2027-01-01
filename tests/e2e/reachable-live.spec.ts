@@ -130,7 +130,7 @@ for (const size of WINDOWS) {
       }
       await page.getByRole('button', { name: 'Back' }).click();
       await page.getByRole('button', { name: /^Remote signer/ }).click();
-      await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+      await page.getByRole('button', { name: 'Scan the QR code (Amber)' }).click();
       await expectReachable(page, 'panel, pairing');
     });
 

@@ -28,7 +28,7 @@ function open(context: SignerContext): SignerSession {
       return new NostrConnectAccount(await signer.getPublicKey(), signer);
     },
     async pairRemote(show, signal) {
-      const signer = new NostrConnectSigner({ relays: pairingRelays(context), ...(context.mode === 'preview' ? OFFLINE_PAIRING : {}) });
+      const signer = new NostrConnectSigner({ relays: pairingRelays(), ...(context.mode === 'preview' ? OFFLINE_PAIRING : {}) });
       show(signer.getNostrConnectURI({ name: 'kernl', url: location.origin }));
       try {
         await signer.waitForSigner(signal);

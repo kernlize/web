@@ -16,6 +16,7 @@ interface SignerWorld {
   signerStorage?: StorageLike & { readonly entries: Map<string, string> };
   signerAccounts?: AccountManager;
   signerMade?: IAccount;
+  signerPairing?: string;
 }
 
 const SIGNERS: Readonly<Record<SignerId, SignerModule>> = { kernl: kernlSigner, sigport: sigportSigner, 'sigport-panel': sigportPanelSigner };
@@ -199,6 +200,24 @@ const REFUSALS: Readonly<Record<string, (session: SignerSession) => Promise<unkn
   'two passwords that differ': (session) => session.createLocal('correct horse battery', 'correct horse battered'),
   'a pairing code without its scheme': (session) => session.connectRemote('abcdef?relay=wss://relay.example'),
 };
+
+When('the {string} signer shows a pairing code', async (world: SignerWorld, from: string) => {
+  // The pairing code needs an origin only to name itself; the traffic stays in the preview.
+  vi.stubGlobal('location', { origin: '' });
+  const controller = new AbortController();
+  let code = '';
+  // The preview needs no network: its pairing signer listens on nothing, and aborting ends the wait.
+  const waiting = SIGNERS[from as SignerId].open({ kernl: {} as ShellKernl, mode: 'preview' }).pairRemote((shown) => {
+    code = shown;
+    queueMicrotask(() => controller.abort());
+  }, controller.signal);
+  await waiting;
+  world.signerPairing = code;
+});
+
+Then('the pairing code names the relays {string}', (world: SignerWorld, expected: string) => {
+  expect(new URL(world.signerPairing ?? '').searchParams.getAll('relay')).toEqual(expected.split(','));
+});
 
 Then('the {string} and {string} signers both refuse {} as {string}', async (_world: SignerWorld, first: string, second: string, input: string, reason: string) => {
   const refuse = REFUSALS[input];

@@ -63,12 +63,15 @@ The first load shows the shell with no account. `boot.ts` has called `createKern
 
 ## 3. Sign in
 
-Under "Sign in another way", pick one:
+Under "Sign in another way", pick one, in the order the list shows them (D-098):
 
-- **Use a browser extension** (button **Use**, shown only when an extension is present). The shell wraps the extension in an applesauce `ExtensionAccount`; your key stays in the extension.
-- **Connect a remote signer** (button **Connect**). Either paste the code your signer app shows (a `bunker://` URI) into "Pairing code from your signer app" and click **Connect**, or click **Or pair from the signer**: the shell shows a QR code to scan with your signer app and a **Copy pairing code** button for pasting it there instead (a `nostrconnect://` URI), then waits with "Waiting for the signer to accept…". Either way the shell holds a `NostrConnectAccount` over an applesauce `NostrConnectSigner` that talks through the shell's own `RelayPool`.
-- **Read-only** (button **Choose**). Paste a public key into "Account id" and click **Continue**. The session is `readOnly`: applets you grant *your account* see that public key, and every write is refused because `createAuthHooks` returns no signer.
+- **Connect a remote signer** (button **Connect**). Either paste the code your signer app shows (a `bunker://` URI, the field's own placeholder) into "Pairing code from your signer app" and click **Connect**, or click **Scan the QR code (Amber)**: the shell shows a QR code to scan with your signer app and a **Copy pairing code** button for pasting it there instead (a `nostrconnect://` URI), then waits with "Waiting for the signer to accept…". The pairing code names three public relays that carry NIP-46 (kind 24133), independent of the configured relay tiers; a `bunker://` code uses the relays it names itself. Either way the shell holds a `NostrConnectAccount` over an applesauce `NostrConnectSigner` that talks through the shell's own `RelayPool`.
+- **Use a browser extension** (button **Use**, shown disabled when no extension is present). The shell wraps the extension in an applesauce `ExtensionAccount`; your key stays in the extension.
+- **A wallet that can sign here** — OneKey, OKX Wallet, or MetaMask where a build names its Snap — signs in through its own provider, and is listed only while it is ready. One that is missing, out of date or unable to sign waits behind "Other sign-in options" with a link to get it or read about it.
+- **Passkey**. Use the device's screen lock to make or use a passkey-derived identity; when the device cannot use one it waits behind "Other sign-in options".
 - **Create a local account** (button **Create**). Choose a password, repeat it, and click **Create and sign in**. The shell generates a key inside an applesauce `PasswordSigner` and persists it as a `PasswordAccount`, whose serialised form is NIP-49 encrypted. A plaintext-key account is refused by `KernlAccountManager` with `denied:plaintext-key-persistence`.
+- **Just look around** signs in with a throwaway identity that is gone when the tab closes.
+- **Read-only** (button **Choose**). Paste a public key into "Account id" and click **Continue**. The session is `readOnly`: applets you grant *your account* see that public key, and every write is refused because `createAuthHooks` returns no signer.
 
 Each path ends in `kernl.login(account)`, which adds the account to the `AccountManager` if it is new, makes it active and emits a `Session` on `kernl.session$`. Accounts and the active choice persist at `kernl:accounts:v1` and `kernl:active-account:v1`, so the next load lists the account under "Remembered accounts" with a **Sign in** button (a password account asks to be unlocked). Nothing is fetched at sign-in: profile, follows and relay list are loaded from the `discovery` tier the first time an applet or the shell asks for them.
 

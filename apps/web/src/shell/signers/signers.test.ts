@@ -5,8 +5,8 @@ import { firstValueFrom, isObservable } from 'rxjs';
 import type { ShellKernl } from '../contract';
 import { loadSigner } from './index';
 import { kernlSigner } from './kernl';
-import { OFFLINE_PAIRING, OFFLINE_POOL, PREVIEW_OFFLINE, explainSignIn, pairingRelays, throwawayName } from './shared';
-import { act, connectWith, rowsOf, sigportPlan, sigportSigner } from './sigport';
+import { OFFLINE_PAIRING, OFFLINE_POOL, PAIRING_RELAYS, PREVIEW_OFFLINE, explainSignIn, pairingRelays, throwawayName } from './shared';
+import { act, connectWith, kernlDetection, kernlPlan, rowsOf, sigportPlan, sigportSigner } from './sigport';
 
 const PUBKEY = 'ab'.repeat(32);
 const relays = (outbox: string[], discovery: string[]) => ({ get: () => ({ outbox, discovery }) });
@@ -33,9 +33,9 @@ describe('choosing the signer', () => {
 });
 
 describe('what both signers share', () => {
-  it('pairs on the outbox, else the discovery relays, and names a throwaway by mode', () => {
-    expect(pairingRelays({ kernl: { relays: relays(['wss://out.test'], ['wss://disc.test']) } as unknown as ShellKernl, mode: 'live' })).toEqual(['wss://out.test']);
-    expect(pairingRelays({ kernl: shell(), mode: 'live' })).toEqual(['wss://discovery.test']);
+  it('pairs on relays that carry NIP-46 whatever the shell tiers hold, and names a throwaway by mode', () => {
+    expect(pairingRelays()).toEqual([...PAIRING_RELAYS]);
+    expect(pairingRelays()).not.toContain('wss://purplepag.es');
     expect(throwawayName({ kernl: shell(), mode: 'preview' })).toBe('Preview identity');
     expect(throwawayName({ kernl: shell(), mode: 'live' })).toBe('Just looking');
   });
@@ -74,9 +74,9 @@ describe.each(SIGNERS)('the $id signer', (signer) => {
     expect(await open().connect('okx')).toMatchObject({ type: 'okx', pubkey: PUBKEY });
   });
 
-  it('plans the list from the page, and asks the device for a passkey', async () => {
+  it('plans the list from the page, with the remote signer first, and asks the device for a passkey', async () => {
     vi.stubGlobal('navigator', { credentials: { create: async () => null, get: async () => null } });
-    expect((await open().plan()).shown[0]).toMatchObject({ method: 'look', emphasis: 'top' });
+    expect((await open().plan()).shown[0]).toMatchObject({ method: 'remote', emphasis: 'top' });
     await expect(open().createPasskey('alice')).rejects.toThrow('denied:passkey-cancelled');
     await expect(open().usePasskey()).rejects.toThrow('denied:passkey-cancelled');
   });
@@ -105,6 +105,7 @@ describe.each(SIGNERS)('the $id signer', (signer) => {
     const account = await open('preview').pairRemote((code) => shown.push(code), new AbortController().signal);
     expect(account).toMatchObject({ type: 'nostr-connect', pubkey: PUBKEY });
     expect(shown[0]).toMatch(/^nostrconnect:\/\//);
+    expect(new URL(shown[0]!).searchParams.getAll('relay')).toEqual([...PAIRING_RELAYS]);
 
     // The live shell lends its pool to every remote signer at boot.
     Object.assign(NostrConnectSigner, { subscriptionMethod: OFFLINE_PAIRING.subscriptionMethod, publishMethod: OFFLINE_PAIRING.publishMethod });
@@ -158,11 +159,55 @@ describe('the sigport signer', () => {
     await expect(connectWith('local')).rejects.toThrow('unavailable:local');
   });
 
-  it('leaves out a row its list has no place for, and keeps a disabled row its link', () => {
+  it('leaves out a row its list has no place for, and keeps only the state and link a row has', () => {
     const link = { kind: 'info', href: 'https://example.org' } as const;
-    expect(rowsOf([{ id: 'elsewhere', kind: 'look', emphasis: 'quiet', usable: true }, { id: 'passkey', kind: 'passkey', emphasis: 'quiet', usable: false, state: 'unsupported', link }])).toEqual([
+    expect(rowsOf([{ id: 'elsewhere', kind: 'look', emphasis: 'quiet', usable: true }, { id: 'local', kind: 'create', emphasis: 'likely', usable: true }, { id: 'passkey', kind: 'passkey', emphasis: 'quiet', usable: false, state: 'unsupported', link }])).toEqual([
+      { method: 'create', emphasis: 'likely', usable: true },
       { method: 'passkey', emphasis: 'quiet', usable: false, state: 'unsupported', link },
     ]);
+  });
+
+  it("reads what sigport's adapters found in kernl's terms", () => {
+    expect(
+      kernlDetection([
+        { id: 'extension', kind: 'extension', availability: 'ready' },
+        { id: 'metamask', kind: 'wallet', availability: 'outdated' },
+        { id: 'onekey', kind: 'wallet', availability: 'possible' },
+        { id: 'okx', kind: 'wallet', availability: 'unsupported' },
+        { id: 'passkey', kind: 'passkey', availability: 'ready' },
+      ]),
+    ).toEqual({ extension: true, metamask: 'outdated', onekey: 'missing', okx: 'unsupported', passkey: 'ready' });
+    expect(kernlDetection([{ id: 'extension', kind: 'extension', availability: 'missing' }])).toEqual({ extension: false, metamask: 'missing', onekey: 'missing', okx: 'missing', passkey: 'unsupported' });
+  });
+
+  it("draws kernl's list in kernl's order as rows of sigport's panel", () => {
+    const found = [
+      { id: 'extension', kind: 'extension', availability: 'missing' },
+      { id: 'metamask', kind: 'wallet', availability: 'unsupported' },
+      { id: 'onekey', kind: 'wallet', availability: 'ready' },
+      { id: 'okx', kind: 'wallet', availability: 'missing' },
+      { id: 'passkey', kind: 'passkey', availability: 'ready' },
+      { id: 'remote', kind: 'remote', availability: 'ready' },
+      { id: 'local', kind: 'create', availability: 'ready' },
+      { id: 'readonly', kind: 'readonly', availability: 'ready' },
+      { id: 'guest', kind: 'look', availability: 'ready' },
+    ] as const;
+    const plan = kernlPlan(found);
+    expect(plan.shown).toEqual([
+      { id: 'remote', kind: 'remote', emphasis: 'top', usable: true },
+      { id: 'extension', kind: 'extension', emphasis: 'quiet', usable: false, state: 'missing', link: { kind: 'info', href: 'https://github.com/nostr-protocol/nips/blob/master/07.md' } },
+      { id: 'onekey', kind: 'wallet', emphasis: 'likely', usable: true },
+      { id: 'passkey', kind: 'passkey', emphasis: 'likely', usable: true },
+      { id: 'local', kind: 'create', emphasis: 'likely', usable: true },
+      { id: 'guest', kind: 'look', emphasis: 'likely', usable: true },
+      { id: 'readonly', kind: 'readonly', emphasis: 'quiet', usable: true },
+    ]);
+    expect(plan.others).toEqual([
+      { id: 'metamask', kind: 'wallet', emphasis: 'quiet', usable: false, state: 'unsupported', link: { kind: 'info', href: 'https://docs.metamask.io/snaps/' } },
+      { id: 'okx', kind: 'wallet', emphasis: 'quiet', usable: false, state: 'missing', link: { kind: 'download', href: 'https://web3.okx.com/download' } },
+    ]);
+    // A signer the page was not asked about has no row to draw.
+    expect(kernlPlan([])).toEqual({ shown: [], others: [] });
   });
 
   it('counts a way in whose detection throws as unsupported', async () => {

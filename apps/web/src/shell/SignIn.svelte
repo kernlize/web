@@ -195,10 +195,10 @@
         {:else if method === 'remote'}
           <h3>Connect a remote signer</h3>
           <form onsubmit={(event) => (event.preventDefault(), connectRemote())}>
-            <label class="shell-field"><span>Pairing code from your signer app</span><input class="shell-input mono" type="text" bind:value={remoteCode} placeholder="paste the code your signer shows" autocomplete="off" spellcheck="false" /></label>
+            <label class="shell-field"><span>Pairing code from your signer app</span><input class="shell-input mono" type="text" bind:value={remoteCode} placeholder="bunker://..." autocomplete="off" spellcheck="false" /></label>
             <div class="shell-actions">
               <button type="submit" class="shell-button primary" disabled={busy || !remoteCode.trim()}>Connect</button>
-              <button type="button" class="shell-button" onclick={pair} disabled={busy}>Or pair from the signer</button>
+              <button type="button" class="shell-button" onclick={pair} disabled={busy}>Scan the QR code (Amber)</button>
               <button type="button" class="shell-button quiet" onclick={cancel}>Back</button>
             </div>
           </form>

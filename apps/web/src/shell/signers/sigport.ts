@@ -1,6 +1,6 @@
 import type { IAccount } from 'applesauce-accounts';
-import { OkxIdentity } from '@kernlize/core';
-import { createAccounts, defineAdapter, planSignIn, providerState, type ActionContext, type Adapter, type AppInfo, type Availability, type Detected, type PageScope, type PlannedOption, type View } from '@sigport/core';
+import { OkxIdentity, type SignInDetection, type WalletState } from '@kernlize/core';
+import { createAccounts, defineAdapter, providerState, type ActionContext, type Adapter, type AppInfo, type Availability, type Detected, type PageScope, type Plan, type PlannedOption, type View } from '@sigport/core';
 import { extension } from '@sigport/core/adapters/extension';
 import { guest } from '@sigport/core/adapters/guest';
 import { local } from '@sigport/core/adapters/local';
@@ -9,7 +9,7 @@ import { onekey } from '@sigport/core/adapters/onekey';
 import { passkey } from '@sigport/core/adapters/passkey';
 import { readonly } from '@sigport/core/adapters/readonly';
 import { remote, type RemoteOptions } from '@sigport/core/adapters/remote';
-import type { SignInMethod, SignInOption, SignInPlan } from '@kernlize/ui-model';
+import { planSignIn, type SignInMethod, type SignInOption, type SignInPlan } from '@kernlize/ui-model';
 import type { SignerContext, SignerModule, SignerSession } from './contract';
 import { MIN_PASSWORD, OFFLINE_POOL, SNAP_OPTIONS, pairingRelays, throwawayName } from './shared';
 
@@ -29,6 +29,19 @@ const METHOD_OF: Readonly<Record<string, SignInMethod>> = {
   local: 'create',
   readonly: 'readonly',
   guest: 'look',
+};
+
+/** The rows of kernl's list against sigport's adapter ids. */
+const ADAPTER_OF: Readonly<Record<SignInMethod, string>> = {
+  extension: 'extension',
+  metamask: 'metamask',
+  onekey: 'onekey',
+  okx: 'okx',
+  passkey: 'passkey',
+  remote: 'remote',
+  create: 'local',
+  readonly: 'readonly',
+  look: 'guest',
 };
 
 /**
@@ -133,19 +146,69 @@ export function rowsOf(options: readonly PlannedOption[]): SignInOption[] {
 }
 
 /**
- * Order the ways in with sigport's own planner, over what sigport's adapters find in the page.
+ * What kernl's list reads from what sigport's adapters found in the page: the extension and the
+ * passkey are present or not, and a wallet is ready, out of date, unable to sign or not here.
+ *
+ * @param detected - What sigport's adapters found in the page.
+ * @returns The same page in kernl's terms.
+ * @example
+ * ```ts
+ * kernlDetection([{ id: 'extension', kind: 'extension', availability: 'ready' }]).extension; // true
+ * ```
+ */
+export function kernlDetection(detected: readonly Detected[]): SignInDetection {
+  const state = (id: string): WalletState => {
+    const availability = detected.find((entry) => entry.id === id)?.availability;
+    return availability === 'ready' || availability === 'outdated' || availability === 'unsupported' ? availability : 'missing';
+  };
+  return {
+    extension: state('extension') === 'ready',
+    metamask: state('metamask'),
+    onekey: state('onekey'),
+    okx: state('okx'),
+    passkey: state('passkey') === 'ready' ? 'ready' : 'unsupported',
+  };
+}
+
+/** kernl's rows as rows of sigport's plan; a row of an adapter sigport did not look at is left out. */
+function plannedRows(options: readonly SignInOption[], detected: readonly Detected[]): PlannedOption[] {
+  return options.flatMap((option) => {
+    const id = ADAPTER_OF[option.method];
+    const kind = detected.find((entry) => entry.id === id)?.kind;
+    if (!kind) return [];
+    return [{ id, kind, emphasis: option.emphasis, usable: option.usable, ...(option.state ? { state: option.state } : {}), ...(option.link ? { link: option.link } : {}) }];
+  });
+}
+
+/**
+ * Order the ways in with kernl's list, in sigport's terms: sigport's own panel draws the same ways
+ * in the same order as kernl's screen (D-098).
+ *
+ * @param detected - What sigport's adapters found in the page.
+ * @returns The list as rows of sigport's plan.
+ * @example
+ * ```ts
+ * createSigport({ adapters: ADAPTERS, plan: kernlPlan });
+ * ```
+ */
+export function kernlPlan(detected: readonly Detected[]): Plan {
+  const plan = planSignIn(kernlDetection(detected));
+  return { shown: plannedRows(plan.shown, detected), others: plannedRows(plan.others, detected) };
+}
+
+/**
+ * Order the ways in with kernl's own list, over what sigport's adapters find in the page.
  *
  * @param scope - The page to read; `globalThis` by default.
  * @returns The list in kernl's terms.
  * @example
  * ```ts
  * const plan = await sigportPlan();
- * plan.shown[0]?.method; // 'extension' in a browser with a signing extension
+ * plan.shown[0]?.method; // 'remote'
  * ```
  */
 export async function sigportPlan(scope: PageScope = globalThis as PageScope): Promise<SignInPlan> {
-  const plan = planSignIn(await Promise.all(ADAPTERS.map((adapter) => detect(adapter, scope))));
-  return { shown: rowsOf(plan.shown), others: rowsOf(plan.others) };
+  return planSignIn(kernlDetection(await Promise.all(ADAPTERS.map((adapter) => detect(adapter, scope)))));
 }
 
 /**
@@ -177,7 +240,7 @@ function open(screen: SignerContext): SignerSession {
     createPasskey: (name) => act(passkeys, 'create', { name }),
     connectRemote: (code) => act(remote({ apps: false }), 'connect', { code }),
     async pairRemote(show, signal) {
-      const { pairing } = remote({ apps: false, relays: pairingRelays(screen), ...(screen.mode === 'preview' ? { pool: OFFLINE_POOL as RemotePool } : {}) }).view(APP());
+      const { pairing } = remote({ apps: false, relays: pairingRelays(), ...(screen.mode === 'preview' ? { pool: OFFLINE_POOL as RemotePool } : {}) }).view(APP());
       const started = await pairing.start(context({}, signal));
       show(started.uri);
       try {

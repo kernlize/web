@@ -4,17 +4,15 @@ import { guest } from '@sigport/core/adapters/guest';
 import { remote, type RemoteOptions } from '@sigport/core/adapters/remote';
 import { OFFLINE_POOL, PREVIEW_WAITING, explainSignIn, pairingRelays } from './shared';
 import type { BootMode, StorageLike } from '../contract';
-import type { SignerContext, SignerModule } from './contract';
-import { ADAPTERS, APP, sigportSigner } from './sigport';
+import type { SignerModule } from './contract';
+import { ADAPTERS, APP, kernlPlan, sigportSigner } from './sigport';
 import { KERNL_PARTS, KERNL_STRINGS, KERNL_VIEWS } from './sigport-skin';
 
 let shared: { storage: StorageLike; sigport: Sigport } | undefined;
-/** The screen the panel is drawn on, which names the relays a pairing code asks the signer to answer on. */
-let drawn: SignerContext | undefined;
 
 /**
- * sigport's remote signer, pairing the way kernl's own screen does: the code names the person's
- * relays, read when the code is made, and nothing checks them first. The view names no relays, so
+ * sigport's remote signer, pairing the way kernl's own screen does: the code names relays that carry
+ * NIP-46, read when the code is made, and nothing checks them first. The view names no relays, so
  * sigport neither probes them nor draws a list of them. The preview's code goes through a pool that
  * reaches no relay.
  */
@@ -47,12 +45,13 @@ export function panelMessages(mode: BootMode): Readonly<Record<string, string>> 
 
 /**
  * One sigport session per storage: the kernel keeps identities with its manager, and the panel signs in
- * through it. A pairing code asks for the relays of the screen the panel was last drawn on.
+ * through it. A pairing code asks for the relays that carry NIP-46, as both screens' do, and the list is
+ * kernl's, in kernl's order.
  */
 export function panelSession(storage: StorageLike, mode: BootMode): Sigport {
   if (shared?.storage !== storage) {
-    const adapters = panelAdapters(mode, () => (drawn ? pairingRelays(drawn) : []));
-    shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP(), messages: panelMessages(mode) }) };
+    const adapters = panelAdapters(mode, pairingRelays);
+    shared = { storage, sigport: createSigport({ adapters, storage, namespace: 'kernl', app: APP(), messages: panelMessages(mode), plan: kernlPlan }) };
   }
   return shared.sigport;
 }
@@ -69,7 +68,6 @@ export const sigportPanelSigner: SignerModule = {
     let panel: HTMLElement | undefined;
     // Closed before the element has loaded: nothing is drawn after the screen is gone.
     let closed = false;
-    drawn = context;
     const signedIn = (event: Event): void => void adopt((event as CustomEvent<{ account: IAccount }>).detail.account);
     void import('@sigport/elements/define').then(() => {
       if (closed) return;

@@ -80,7 +80,7 @@ const SCREENS: readonly Screen[] = [
     name: 'remote-pairing',
     reach: async (page) => {
       await page.getByRole('button', { name: /^Remote signer/ }).click();
-      await page.getByRole('button', { name: 'Or pair from the signer' }).click();
+      await page.getByRole('button', { name: 'Scan the QR code (Amber)' }).click();
       await expect(page.getByRole('img', { name: 'Pairing code as a QR code' })).toBeVisible();
     },
   },

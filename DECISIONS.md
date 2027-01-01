@@ -1327,6 +1327,8 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** Medium. The identity types are registered in `createKernlAccounts` and remembered by type; removing one strands identities people saved with it. The ordering is one function, `planSignIn`.
 
+**Superseded in part by D-098.** The sign-in list now puts the remote signer first, whatever the page holds.
+
 ## D-081 · Notifications: a kernel sink, a module that fills it, and one path for every notice
 
 **Context.** NAP-NOTIFY is a floor domain (D-061), answered by kehto's `createNotifyService` with one hook wired: `present` became a toast through `KernlHost.notify`. kernl's own notices went the same way, from five places, as a title and a tone. The person could not see what they had missed, mute an applet, choose what pops up or reaches the system, or be asked when an applet requests permission. A host could not change any of it without replacing the floor.
@@ -1461,6 +1463,8 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 
 **Reversal cost.** Low. Deleting `signers/sigport.ts`, `sigport-panel.ts`, `sigport-skin.ts` and their loader entries leaves kernl's signer behind the same seam.
 
+**Superseded in part by D-098.** Both signer modules list the ways in through kernl's planner, and sigport's own panel draws it too.
+
 ## D-090 · Applets ask the person for files; shared files in this browser are an extra
 
 **Context.** NAP-FS ([napplet/naps PR #88](https://github.com/napplet/naps/pull/88) @ `bd1b9e9`) defines `window.napplet.fs`: virtual paths, range reads and writes, folders, moves, advisory watches and user-mediated pickers over a runtime-owned filesystem. kehto 0.36 ships the wire half: `createFsService` owns correlation, per-window watch ids, kehto's path syntax check and the approval step, and asks a host `FsBackend` for policy, persistence and pickers. Every browser can let a person pick a file and save one. Some also offer an origin-private file system (OPFS) that a page can write without asking the operating system, which is enough for applets to share files between themselves; it is not the person's disk.
@@ -1509,3 +1513,33 @@ The preview keeps its storage under the `preview:` prefix, apart from the live s
 **Consequences.** An applet that publishes a note now waits for the person, and an applet that publishes many may be allowed for five minutes, ten minutes, an hour or a day at a time; a chat applet that sends through the `dm` domain is unaffected, because the shell's own messaging backends sign for it and never passed this gate. `sign.replace`'s answer is a breaking change for every host that draws it, as is `ASK_REFUSALS['sign.replace']` now being `'deny'`: both are minor on 0.x. The lease is per window rather than per applet, so a second window asks again; that is the conservative side of the trade and can be widened without changing the ask. A relay publish whose authorization the firewall cancels still leaves the applet with no answer at all, because kehto's runtime drops the rejection (`void authorizeRelay`) — unchanged here, and worth an upstream report.
 
 **Reversal cost.** Low. One early return in `createSigningConsent`, the lease map beside it, one ask field and the dialog's choices.
+
+## D-097 · A pairing code names NIP-46 relays, not the shell's lookup or outbox tiers
+
+**Context.** The remote-signer QR pairing code (`nostrconnect://`) took its relays from `pairingRelays`, which used the person's `outbox` tier and, when that was empty, the `discovery` tier (`wss://purplepag.es`, `wss://relay.nos.social`). Those lookup relays refuse kind 24133; a signer app such as Amber approves the code and then cannot publish its connect reply, so it reverts the approval while the shell waits. An outbox relay may refuse the kind too.
+
+**Decision.** A pairing code names a fixed, known NIP-46 relay set (`PAIRING_RELAYS` in `apps/web/src/shell/signers/shared.ts`): `wss://bucket.coracle.social`, `wss://relay.primal.net`, `wss://relay.ditto.pub`. All three signer modules — kernl's, sigport's and sigport's own panel — take the list from there, whatever the shell's relay tiers hold. `connectRemote`, given a `bunker://` code, still uses the relays that code itself names.
+
+**Consequences.** QR pairing works before sign-in and regardless of configured relay tiers. The pairing exchange visits those three public relays, which learn the client and signer public keys and the encrypted NIP-46 messages, as the signer app's own relays would. A host that wants different pairing relays cannot set them through the tiers; that would be a signer option if needed.
+
+**Reversal cost.** Low: change the constant, or make it an option on `SignerContext` and pass it from the host.
+
+## D-098 · The remote signer leads the sign-in list, whatever the page holds
+
+**Context.** D-080 made the list order itself by what the page offered: an extension led, a wallet could lead, and the remote signer often sat among the quiet rows behind the likely choices. Now that remote-signer pairing works (D-097), the remote signer is the main way into kernl, and a quiet row made it look unavailable. The three signer modules (D-089) also planned the list two ways, kernl's planner and sigport's, so their rows agreed only because both happened to follow the same rules.
+
+**Decision.** `planSignIn` always orders the list this way: the remote signer (top), then the signing extension (likely when the page has one, disabled with its info link when it has none), then any wallet that is ready, in `metamask`, `onekey`, `okx` order, then a passkey when the device has one, a new local identity, looking around and a read-only identity. `others` holds every wallet that is not ready — to its download page when missing or outdated, to its explanation when it cannot sign this way — and the passkey when the device cannot use one. Every signer module plans with this list: `sigportPlan` reads what sigport's adapters found into a `SignInDetection` and asks kernl's planner, and sigport's own panel is given the same list through `createSigport({ plan })`, so all three show the same ways in the same order.
+
+**Consequences.** The remote signer is first and the extension stays second, disabled rather than moved to the end, when absent. A wallet row is drawn only when that wallet can sign here; the wallets that cannot wait behind "Other sign-in options" with their links, as before, so that toggle is there whenever any of the three is missing. Wallet rows, adapters and the identities people saved with them are unchanged. The ordering changes for every host that calls `planSignIn`, a minor bump for `@kernlize/ui-model`.
+
+**Reversal cost.** Low. The order is one list in `planSignIn`; sigport's panel takes the planner as an option and can be handed sigport's own again.
+
+## D-099 · The remote signer field names the URI shape and Amber
+
+**Context.** The remote-signer form asked people to paste "the code your signer shows" without saying what that string looks like, and its button said "Or pair from the signer", which did not say that it makes a QR code for Amber, the common signer app that the pairing code now reaches (D-097).
+
+**Decision.** The pairing-code field shows `bunker://...` as its placeholder, and the button beside **Connect** reads **Scan the QR code (Amber)**. `SignIn.svelte` and sigport's panel skin (`sigport-skin.ts`) use the same two strings, so both sign-in screens read the same. The shell's vocabulary rule keeps `bunker` denied as prose while allowing the `bunker://` scheme, which is the one place the field shows it (D-006).
+
+**Consequences.** A person sees the shape of the string to paste and knows which app scans the QR code. `tests/e2e/public-vocabulary.spec.ts` still rejects the word `bunker` outside the scheme.
+
+**Reversal cost.** Low: restore the previous placeholder and button copy, and put `bunker` back in the denylist.
